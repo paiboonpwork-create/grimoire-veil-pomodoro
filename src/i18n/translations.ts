@@ -20,7 +20,7 @@ import type {
   TalentDef,
   TalentId,
 } from '../types/game';
-import type { AmbientSoundId, BgmTrackId } from '../services/audioEngine';
+import type { BuiltinAmbientSoundId, BuiltinBgmTrackId } from '../services/audioEngine';
 
 export function tx(lang: AppLanguage, th: string, en: string): string {
   return lang === 'en' ? en : th;
@@ -337,7 +337,7 @@ export function localizeClass(cls: MageClass, lang: AppLanguage): MageClass {
 // =========================================================================
 // 2. BGM TRACKS (14) & AMBIENT SOUNDS (40)
 // =========================================================================
-const EN_BGM: Record<BgmTrackId, { label: string; desc: string }> = {
+const EN_BGM: Record<BuiltinBgmTrackId, { label: string; desc: string }> = {
   sanctum: { label: 'Sanctum Cafe Jazz (Tavern Glow)', desc: 'Warm Rhodes electric piano, wooden flute & walking bass RPG cafe vibe' },
   hearthside_brew: { label: 'Hearthside Brew (Bonus)', desc: 'Cozy smooth cafe jazz chords for effortless long reading sessions' },
   tavern_hearth: { label: 'Seaside Espresso (Bossa Nova)', desc: 'Acoustic nylon-string bossa nova & light rim click seaside coffee vibe' },
@@ -357,7 +357,7 @@ const EN_BGM: Record<BgmTrackId, { label: string; desc: string }> = {
 
 export function localizeBgm(track: BgmTrackDef, lang: AppLanguage): BgmTrackDef {
   if (lang !== 'en') return track;
-  const en = EN_BGM[track.id];
+  const en = EN_BGM[track.id as BuiltinBgmTrackId];
   return en ? { ...track, label: en.label, desc: en.desc } : track;
 }
 
@@ -369,7 +369,7 @@ export function localizeBgmCategory(id: BgmCategoryId | 'all', thLabel: string, 
   return 'Groove & Waltz';
 }
 
-const EN_AMBIENT: Record<AmbientSoundId, { label: string; shortLabel: string; desc: string }> = {
+const EN_AMBIENT: Record<BuiltinAmbientSoundId, { label: string; shortLabel: string; desc: string }> = {
   white_noise: { label: 'Pure White Noise', shortLabel: 'White Noise', desc: 'Full-spectrum sound masking to block outside distractions' },
   soft_white_noise: { label: 'Velvet Soft White Noise', shortLabel: 'Soft White', desc: 'Rolled-off gentle white noise comfortable for hours' },
   brown_noise: { label: 'Deep Brown Noise', shortLabel: 'Brown Noise', desc: 'Warm low rumble that calms racing thoughts and deepens focus' },
@@ -415,7 +415,7 @@ const EN_AMBIENT: Record<AmbientSoundId, { label: string; shortLabel: string; de
 
 export function localizeAmbient(sound: AmbientSoundDef, lang: AppLanguage): AmbientSoundDef {
   if (lang !== 'en') return sound;
-  const en = EN_AMBIENT[sound.id];
+  const en = EN_AMBIENT[sound.id as BuiltinAmbientSoundId];
   return en ? { ...sound, label: en.label, shortLabel: en.shortLabel, desc: en.desc } : sound;
 }
 

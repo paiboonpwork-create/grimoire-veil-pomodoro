@@ -9,15 +9,27 @@ import {
   xpNeededForLevel,
 } from '../engine/gameLogic';
 import { localizeClass, tx } from '../i18n/translations';
+import {
+  formatAudioDuration,
+  formatAudioSize,
+  type CustomAudioKind,
+  type CustomAudioTrack,
+} from '../services/customAudioStore';
 import type { AppLanguage, GameState } from '../types/game';
 import { Icon } from './Icon';
 
 interface ProfileViewProps {
   state: GameState;
+  customTracks: CustomAudioTrack[];
+  ambientPreviewing: boolean;
   onUpdateProfile: (patch: Partial<GameState>) => void;
   onOpenClassModal: () => void;
   onPromoteClass: () => void;
   onRequestNotifications: () => void;
+  onAddCustomAudio: (kind: CustomAudioKind, files: FileList) => Promise<void>;
+  onRenameCustomAudio: (id: string, name: string) => Promise<void>;
+  onDeleteCustomAudio: (track: CustomAudioTrack) => Promise<void>;
+  onPlayCustomAudio: (track: CustomAudioTrack) => void;
   onExportSave: () => void;
   onImportSave: (jsonText: string) => void;
   onResetProgress: () => void;
@@ -28,18 +40,55 @@ const EN_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
   state,
+  customTracks,
+  ambientPreviewing,
   onUpdateProfile,
   onOpenClassModal,
   onPromoteClass,
   onRequestNotifications,
+  onAddCustomAudio,
+  onRenameCustomAudio,
+  onDeleteCustomAudio,
+  onPlayCustomAudio,
   onExportSave,
   onImportSave,
   onResetProgress,
 }) => {
   const [openMilestone, setOpenMilestone] = useState<string | null>('foundations');
+  const [audioTab, setAudioTab] = useState<CustomAudioKind>('bgm');
+  const [uploadingAudio, setUploadingAudio] = useState(false);
+  const [editingTrackId, setEditingTrackId] = useState<string | null>(null);
+  const [editingTrackName, setEditingTrackName] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const bgmUploadRef = useRef<HTMLInputElement | null>(null);
+  const ambientUploadRef = useRef<HTMLInputElement | null>(null);
 
   const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
+  const customBgmTracks = customTracks.filter((t) => t.kind === 'bgm');
+  const customAmbientTracks = customTracks.filter((t) => t.kind === 'ambient');
+  const activeCustomList = audioTab === 'bgm' ? customBgmTracks : customAmbientTracks;
+  const totalCustomBytes = customTracks.reduce((sum, t) => sum + (t.sizeBytes || 0), 0);
+
+  const handleCustomFilePick = async (kind: CustomAudioKind, e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    setUploadingAudio(true);
+    try {
+      await onAddCustomAudio(kind, files);
+    } finally {
+      setUploadingAudio(false);
+      e.target.value = '';
+    }
+  };
+
+  const commitRename = async (id: string) => {
+    const trimmed = editingTrackName.trim();
+    if (trimmed) {
+      await onRenameCustomAudio(id, trimmed);
+    }
+    setEditingTrackId(null);
+    setEditingTrackName('');
+  };
   const classInfo = getClassDisplayInfo(state);
   const cls = classInfo.cls;
   const neededXp = xpNeededForLevel(state.level);
@@ -633,6 +682,273 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <span>{tx(lang, 'โหมดมืด (Dark UI)', 'Dark (Obsidian)')}</span>
               </button>
             </div>
+          </div>
+
+          {/* Custom MP3 Audio Library (BGM & White Noise) */}
+          <div
+            style={{
+              padding: 12,
+              borderRadius: 14,
+              background: 'var(--bg-inset)',
+              border: '1px solid var(--border-gold)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                <Icon name="music" size={15} style={{ color: 'var(--gold)', flexShrink: 0 }} />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-main)' }}>
+                    {tx(lang, 'เพิ่มไฟล์เสียง MP3 ส่วนตัว', 'Custom MP3 Audio Library')}
+                  </div>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                    {tx(lang, 'อัปโหลดเพลง BGM หรือ White Noise เก็บออฟไลน์ในเครื่อง', 'Import your own BGM or White Noise MP3s offline')}
+                  </div>
+                </div>
+              </div>
+              {customTracks.length > 0 && (
+                <span
+                  className="tabular-nums"
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    padding: '3px 7px',
+                    borderRadius: 999,
+                    background: 'var(--chip-gold-bg)',
+                    border: '1px solid var(--chip-gold-border)',
+                    color: 'var(--chip-gold-text)',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
+                  {customTracks.length} {tx(lang, 'ไฟล์', 'files')} · {formatAudioSize(totalCustomBytes)}
+                </span>
+              )}
+            </div>
+
+            {/* Segmented BGM / White Noise tabs */}
+            <div className="segmented-control">
+              <button
+                id="customAudioTabBgm"
+                onClick={() => setAudioTab('bgm')}
+                className={`segmented-btn ${audioTab === 'bgm' ? 'active' : ''}`}
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}
+              >
+                <Icon name="music" size={12} />
+                <span>{tx(lang, `เพลง BGM (${customBgmTracks.length})`, `BGM (${customBgmTracks.length})`)}</span>
+              </button>
+              <button
+                id="customAudioTabAmbient"
+                onClick={() => setAudioTab('ambient')}
+                className={`segmented-btn ${audioTab === 'ambient' ? 'active' : ''}`}
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}
+              >
+                <Icon name="headphones" size={12} />
+                <span>{tx(lang, `White Noise (${customAmbientTracks.length})`, `White Noise (${customAmbientTracks.length})`)}</span>
+              </button>
+            </div>
+
+            {/* Upload Trigger Button */}
+            <button
+              id={audioTab === 'bgm' ? 'uploadCustomBgmBtn' : 'uploadCustomAmbientBtn'}
+              disabled={uploadingAudio}
+              onClick={() => (audioTab === 'bgm' ? bgmUploadRef.current?.click() : ambientUploadRef.current?.click())}
+              className="btn-gold"
+              style={{
+                width: '100%',
+                padding: '9px 12px',
+                fontSize: 12,
+                opacity: uploadingAudio ? 0.65 : 1,
+              }}
+            >
+              <Icon name="upload" size={14} />
+              <span>
+                {uploadingAudio
+                  ? tx(lang, 'กำลังนำเข้าไฟล์เสียง...', 'Importing audio files...')
+                  : audioTab === 'bgm'
+                    ? tx(lang, 'เลือกไฟล์ MP3 เพิ่มเข้าเพลง BGM', 'Add MP3 Files to BGM')
+                    : tx(lang, 'เลือกไฟล์ MP3 เพิ่มเข้า White Noise', 'Add MP3 Files to White Noise')}
+              </span>
+            </button>
+            <input
+              ref={bgmUploadRef}
+              type="file"
+              accept="audio/mpeg,audio/mp3,audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac"
+              multiple
+              onChange={(e) => void handleCustomFilePick('bgm', e)}
+              style={{ display: 'none' }}
+            />
+            <input
+              ref={ambientUploadRef}
+              type="file"
+              accept="audio/mpeg,audio/mp3,audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac"
+              multiple
+              onChange={(e) => void handleCustomFilePick('ambient', e)}
+              style={{ display: 'none' }}
+            />
+
+            {/* Uploaded Track List */}
+            {activeCustomList.length === 0 ? (
+              <div
+                style={{
+                  padding: '10px 10px',
+                  borderRadius: 10,
+                  background: 'var(--card-item-bg)',
+                  border: '1px dashed var(--border-subtle)',
+                  fontSize: 11,
+                  color: 'var(--text-muted)',
+                  textAlign: 'center',
+                  lineHeight: 1.5,
+                }}
+              >
+                {audioTab === 'bgm'
+                  ? tx(
+                      lang,
+                      'ยังไม่มีเพลง BGM ส่วนตัว · เลือกได้หลายไฟล์พร้อมกัน (.mp3, .m4a, .wav) แล้วจะขึ้นให้เลือกใน Audio Mixer ทันที',
+                      'No custom BGM tracks yet · Pick one or more audio files (.mp3, .m4a, .wav) and they appear right in Audio Mixer.'
+                    )
+                  : tx(
+                      lang,
+                      'ยังไม่มีเสียง White Noise ส่วนตัว · เพิ่มไฟล์เสียงฝน/คาเฟ่/บรรยากาศ .mp3 เพื่อเล่นวนลูปตอนโฟกัสได้ทันที',
+                      'No custom White Noise tracks yet · Import rain, cafe, or focus ambience .mp3 files to loop during focus.'
+                    )}
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 220, overflowY: 'auto' }}>
+                {activeCustomList.map((track) => {
+                  const isPlayingNow =
+                    track.kind === 'bgm'
+                      ? state.bgmEnabled && state.bgmTrack === track.id
+                      : state.ambientSound === track.id && (ambientPreviewing || state.ambientEnabled);
+                  const isEditing = editingTrackId === track.id;
+                  const durStr = formatAudioDuration(track.durationSec);
+                  return (
+                    <div
+                      key={track.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        padding: '8px 9px',
+                        borderRadius: 11,
+                        background: isPlayingNow
+                          ? track.kind === 'bgm'
+                            ? 'var(--chip-gold-bg)'
+                            : 'var(--chip-sky-bg)'
+                          : 'var(--card-item-bg)',
+                        border: `1px solid ${
+                          isPlayingNow
+                            ? track.kind === 'bgm'
+                              ? 'var(--chip-gold-border)'
+                              : 'var(--chip-sky-border)'
+                            : 'var(--border-subtle)'
+                        }`,
+                      }}
+                    >
+                      <button
+                        onClick={() => onPlayCustomAudio(track)}
+                        aria-label={tx(lang, 'เล่นเสียงนี้', 'Play track')}
+                        style={{
+                          width: 30,
+                          height: 30,
+                          borderRadius: 9,
+                          flexShrink: 0,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          background: isPlayingNow
+                            ? track.kind === 'bgm'
+                              ? 'var(--chip-gold-active-bg)'
+                              : 'var(--chip-sky-active-bg)'
+                            : 'var(--bg-inset)',
+                          color: isPlayingNow
+                            ? track.kind === 'bgm'
+                              ? 'var(--chip-gold-active-text)'
+                              : 'var(--chip-sky-active-text)'
+                            : 'var(--text-main)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        <Icon name={isPlayingNow ? 'volume-2' : 'play'} size={13} />
+                      </button>
+
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        {isEditing ? (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                            <input
+                              type="text"
+                              value={editingTrackName}
+                              maxLength={64}
+                              autoFocus
+                              onChange={(e) => setEditingTrackName(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') void commitRename(track.id);
+                                if (e.key === 'Escape') {
+                                  setEditingTrackId(null);
+                                  setEditingTrackName('');
+                                }
+                              }}
+                              className="text-input"
+                              style={{ padding: '4px 7px', fontSize: 11 }}
+                            />
+                            <button
+                              onClick={() => void commitRename(track.id)}
+                              className="btn-subtle"
+                              style={{ padding: '4px 7px', fontSize: 10, color: 'var(--text-emerald-accent)' }}
+                            >
+                              <Icon name="check" size={12} />
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <div
+                              onClick={() => {
+                                setEditingTrackId(track.id);
+                                setEditingTrackName(track.name);
+                              }}
+                              title={tx(lang, 'แตะเพื่อเปลี่ยนชื่อ', 'Tap to rename')}
+                              style={{
+                                fontSize: 12,
+                                fontWeight: 700,
+                                color: 'var(--text-main)',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {track.name}
+                            </div>
+                            <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 1 }}>
+                              MP3{durStr ? ` · ${durStr}` : ''} · {formatAudioSize(track.sizeBytes)}
+                              {isPlayingNow ? ` · ${tx(lang, 'กำลังใช้งาน', 'Active')}` : ''}
+                            </div>
+                          </>
+                        )}
+                      </div>
+
+                      {!isEditing && (
+                        <button
+                          onClick={() => void onDeleteCustomAudio(track)}
+                          aria-label={tx(lang, 'ลบไฟล์เสียง', 'Delete audio file')}
+                          style={{
+                            padding: 6,
+                            borderRadius: 8,
+                            color: 'var(--text-crimson-accent)',
+                            background: 'transparent',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Icon name="trash" size={14} />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>

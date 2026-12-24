@@ -4,7 +4,9 @@
 // zero-noise, studio-quality Cafe Jazz, Bossa Nova & Lo-Fi playback offline.
 // =============================================================================
 
-export type BgmTrackId =
+import { customAudioStore, isCustomBgmId, type CustomBgmId } from './customAudioStore';
+
+export type BuiltinBgmTrackId =
   | 'sanctum'
   | 'hearthside_brew'
   | 'tavern_hearth'
@@ -21,7 +23,9 @@ export type BgmTrackId =
   | 'dragon_horizon'
   | 'off';
 
-const TRACK_FILES: Record<Exclude<BgmTrackId, 'off'>, string> = {
+export type BgmTrackId = BuiltinBgmTrackId | CustomBgmId;
+
+const TRACK_FILES: Record<Exclude<BuiltinBgmTrackId, 'off'>, string> = {
   sanctum: 'sanctum.mp3',
   hearthside_brew: 'hearthside_brew.mp3',
   tavern_hearth: 'tavern_hearth.mp3',
@@ -38,7 +42,7 @@ const TRACK_FILES: Record<Exclude<BgmTrackId, 'off'>, string> = {
   dragon_horizon: 'dragon_horizon.mp3',
 };
 
-function resolveTrackUrl(track: Exclude<BgmTrackId, 'off'>): string {
+function resolveTrackUrl(track: Exclude<BuiltinBgmTrackId, 'off'>): string {
   const base = import.meta.env.BASE_URL || '/';
   const normalizedBase = base.endsWith('/') ? base : `${base}/`;
   return `${normalizedBase}audio/bgm/${TRACK_FILES[track]}`;
@@ -144,9 +148,24 @@ export class LofiBgmEngine {
       return;
     }
 
-    // Fallback to sanctum if an unknown legacy/corrupted track ID was saved
-    const safeTrack: Exclude<BgmTrackId, 'off'> =
-      track in TRACK_FILES ? (track as Exclude<BgmTrackId, 'off'>) : 'sanctum';
+    let safeTrack: BgmTrackId;
+    let url: string;
+
+    if (isCustomBgmId(track)) {
+      const customUrl = customAudioStore.getBlobUrl(track);
+      if (!customUrl) {
+        // Not hydrated yet or track removed — avoid playing wrong track
+        return;
+      }
+      safeTrack = track;
+      url = customUrl;
+    } else {
+      // Fallback to sanctum if an unknown legacy/corrupted track ID was saved
+      const builtin: Exclude<BuiltinBgmTrackId, 'off'> =
+        track in TRACK_FILES ? (track as Exclude<BuiltinBgmTrackId, 'off'>) : 'sanctum';
+      safeTrack = builtin;
+      url = resolveTrackUrl(builtin);
+    }
 
     // Already playing this exact track
     if (this.running && this.currentTrack === safeTrack && this.activeAudio && !this.activeAudio.paused) {
@@ -163,7 +182,6 @@ export class LofiBgmEngine {
       this.fadeOutAndDispose(prev, 420);
     }
 
-    const url = resolveTrackUrl(safeTrack);
     const audio = new Audio(url);
     audio.loop = true;
     audio.preload = 'auto';

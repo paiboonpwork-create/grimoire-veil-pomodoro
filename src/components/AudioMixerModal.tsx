@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AMBIENT_CATEGORIES,
   AMBIENT_SOUNDS,
@@ -15,12 +15,19 @@ import {
   tx,
 } from '../i18n/translations';
 import type { AmbientSoundId, BgmTrackId } from '../services/audioEngine';
+import {
+  formatAudioDuration,
+  formatAudioSize,
+  type CustomAudioKind,
+  type CustomAudioTrack,
+} from '../services/customAudioStore';
 import type { AppLanguage, GameState } from '../types/game';
 import { Icon } from './Icon';
 
 interface AudioMixerModalProps {
   open: boolean;
   state: GameState;
+  customTracks: CustomAudioTrack[];
   ambientPreviewing: boolean;
   timerRunning: boolean;
   onClose: () => void;
@@ -32,11 +39,13 @@ interface AudioMixerModalProps {
   onToggleAmbientPreview: () => void;
   onChangeAmbientVolume: (vol: number) => void;
   onToggleSfx: () => void;
+  onAddCustomAudio: (kind: CustomAudioKind, files: FileList) => Promise<void>;
 }
 
 export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
   open,
   state,
+  customTracks,
   ambientPreviewing,
   timerRunning,
   onClose,
@@ -48,25 +57,83 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
   onToggleAmbientPreview,
   onChangeAmbientVolume,
   onToggleSfx,
+  onAddCustomAudio,
 }) => {
-  const [bgmCat, setBgmCat] = useState<BgmCategoryId | 'all'>('all');
-  const [ambientCat, setAmbientCat] = useState<AmbientCategoryId | 'all'>('all');
+  const [bgmCat, setBgmCat] = useState<BgmCategoryId | 'all' | 'custom'>('all');
+  const [ambientCat, setAmbientCat] = useState<AmbientCategoryId | 'all' | 'custom'>('all');
+  const bgmInputRef = useRef<HTMLInputElement | null>(null);
+  const ambientInputRef = useRef<HTMLInputElement | null>(null);
 
   if (!open) return null;
 
   const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
-  const allBgmTracks = BGM_TRACKS.filter((t) => t.id !== 'off');
-  const playableBgmTracks =
-    bgmCat === 'all' ? allBgmTracks : allBgmTracks.filter((t) => t.category === bgmCat);
 
-  const allAmbients = AMBIENT_SOUNDS.filter((s) => s.id !== 'off');
+  const customBgmItems = customTracks
+    .filter((t) => t.kind === 'bgm')
+    .map((t) => {
+      const dur = formatAudioDuration(t.durationSec);
+      return {
+        id: t.id as BgmTrackId,
+        label: t.name,
+        desc: `${tx(lang, 'ไฟล์ MP3 ส่วนตัว', 'Custom MP3')}${dur ? ` · ${dur}` : ''} · ${formatAudioSize(t.sizeBytes)}`,
+        icon: 'music',
+        isCustom: true,
+      };
+    });
+
+  const customAmbientItems = customTracks
+    .filter((t) => t.kind === 'ambient')
+    .map((t) => {
+      const dur = formatAudioDuration(t.durationSec);
+      return {
+        id: t.id as AmbientSoundId,
+        label: t.name,
+        shortLabel: t.name,
+        desc: `${tx(lang, 'White Noise ส่วนตัว', 'Custom MP3 Loop')}${dur ? ` · ${dur}` : ''} · ${formatAudioSize(t.sizeBytes)}`,
+        icon: 'headphones',
+        isCustom: true,
+      };
+    });
+
+  const builtinBgmTracks = BGM_TRACKS.filter((t) => t.id !== 'off').map((raw) => ({
+    ...localizeBgm(raw, lang),
+    isCustom: false,
+  }));
+
+  const allBgmTracks = [...customBgmItems, ...builtinBgmTracks];
+  const playableBgmTracks =
+    bgmCat === 'all'
+      ? allBgmTracks
+      : bgmCat === 'custom'
+        ? customBgmItems
+        : builtinBgmTracks.filter((t) => t.category === bgmCat);
+
+  const builtinAmbients = AMBIENT_SOUNDS.filter((s) => s.id !== 'off').map((raw) => ({
+    ...localizeAmbient(raw, lang),
+    isCustom: false,
+  }));
+
+  const allAmbients = [...customAmbientItems, ...builtinAmbients];
   const playableAmbients =
-    ambientCat === 'all' ? allAmbients : allAmbients.filter((s) => s.category === ambientCat);
+    ambientCat === 'all'
+      ? allAmbients
+      : ambientCat === 'custom'
+        ? customAmbientItems
+        : builtinAmbients.filter((s) => s.category === ambientCat);
 
   const handleRandomBgm = () => {
     const others = allBgmTracks.filter((t) => t.id !== state.bgmTrack);
     const pick = others[Math.floor(Math.random() * others.length)] || allBgmTracks[0];
     if (pick) onSelectBgmTrack(pick.id);
+  };
+
+  const handleQuickUpload = async (kind: CustomAudioKind, e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    await onAddCustomAudio(kind, files);
+    e.target.value = '';
+    if (kind === 'bgm') setBgmCat('custom');
+    else setAmbientCat('custom');
   };
 
   return (
@@ -86,7 +153,9 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
           }}
         >
           <div>
-            <p className="eyebrow">ARCANE SOUNDSTUDIO · 14 BGM & 40 NOISE</p>
+            <p className="eyebrow">
+              ARCANE SOUNDSTUDIO · {14 + customBgmItems.length} BGM & {40 + customAmbientItems.length} NOISE
+            </p>
             <h2 className="font-display" style={{ fontSize: 23, fontWeight: 700, margin: '2px 0 0' }}>
               {tx(lang, 'เพลงประกอบและคลื่นโฟกัส', 'Music & Focus Soundscapes')}
             </h2>
@@ -97,21 +166,43 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
         </div>
 
         <div style={{ padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14, flex: 1 }}>
-          {/* 1. RPG BGM (14 Studio Tracks) */}
+          {/* 1. RPG BGM (14 Studio Tracks + Custom MP3s) */}
           <section className="surface-inset" style={{ padding: 13, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Icon name="music" size={16} style={{ color: 'var(--gold)' }} />
-                <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                <Icon name="music" size={16} style={{ color: 'var(--gold)', flexShrink: 0 }} />
+                <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 700 }}>
-                    {tx(lang, 'เพลง Cafe Jazz & Lo-Fi (14 บทเพลง)', 'Cafe Jazz & Lo-Fi BGM (14 Tracks)')}
+                    {tx(
+                      lang,
+                      `เพลง Cafe Jazz & Lo-Fi (${14 + customBgmItems.length} บทเพลง)`,
+                      `Cafe Jazz & Lo-Fi BGM (${14 + customBgmItems.length} Tracks)`
+                    )}
                   </div>
                   <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                    {tx(lang, 'Studio Audio MP3 สมูทใส ไร้เสียงซ่า มิกซ์คู่ White Noise ได้', 'Crystal-clear offline MP3 audio · Mix freely with White Noise')}
+                    {tx(lang, 'Studio MP3 + เพิ่มไฟล์ MP3 ส่วนตัวได้ มิกซ์คู่ White Noise ได้', 'Offline MP3 + Custom MP3s · Mix freely with White Noise')}
                   </div>
                 </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+                <button
+                  id="mixerAddCustomBgmBtn"
+                  onClick={() => bgmInputRef.current?.click()}
+                  className="btn-subtle"
+                  style={{ padding: '5px 7px', fontSize: 10, color: 'var(--text-gold-accent)' }}
+                  title={tx(lang, 'เพิ่มไฟล์ MP3 เป็น BGM', 'Add custom MP3 BGM')}
+                >
+                  <Icon name="plus" size={11} />
+                  <span>MP3</span>
+                </button>
+                <input
+                  ref={bgmInputRef}
+                  type="file"
+                  accept="audio/mpeg,audio/mp3,audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac"
+                  multiple
+                  onChange={(e) => void handleQuickUpload('bgm', e)}
+                  style={{ display: 'none' }}
+                />
                 <button
                   id="mixerRandomBgmBtn"
                   onClick={handleRandomBgm}
@@ -144,6 +235,10 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
             <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
               {BGM_CATEGORIES.map((c) => {
                 const active = bgmCat === c.id;
+                const label =
+                  c.id === 'all'
+                    ? tx(lang, `ทั้งหมด (${14 + customBgmItems.length})`, `All (${14 + customBgmItems.length})`)
+                    : localizeBgmCategory(c.id, c.label, lang);
                 return (
                   <button
                     key={c.id}
@@ -158,46 +253,106 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                       color: active ? 'var(--chip-gold-text)' : 'var(--text-secondary)',
                     }}
                   >
-                    {localizeBgmCategory(c.id, c.label, lang)}
+                    {label}
                   </button>
                 );
               })}
+              <button
+                onClick={() => setBgmCat('custom')}
+                style={{
+                  padding: '4px 9px',
+                  borderRadius: 999,
+                  fontSize: 10,
+                  fontWeight: 700,
+                  background: bgmCat === 'custom' ? 'var(--chip-gold-bg)' : 'var(--card-item-bg)',
+                  border: `1px solid ${bgmCat === 'custom' ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
+                  color: bgmCat === 'custom' ? 'var(--chip-gold-text)' : 'var(--text-secondary)',
+                }}
+              >
+                {tx(lang, `ส่วนตัว (${customBgmItems.length})`, `Custom (${customBgmItems.length})`)}
+              </button>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 220, overflowY: 'auto', paddingRight: 2 }}>
-              {playableBgmTracks.map((rawTrack) => {
-                const track = localizeBgm(rawTrack, lang);
-                const selected = state.bgmTrack === track.id;
-                return (
-                  <button
-                    key={track.id}
-                    onClick={() => onSelectBgmTrack(track.id)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 10,
-                      padding: '8px 10px',
-                      borderRadius: 11,
-                      textAlign: 'left',
-                      background: selected ? 'var(--chip-gold-bg)' : 'var(--card-item-bg)',
-                      border: `1px solid ${selected ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
-                    }}
-                  >
-                    <Icon name={track.icon} size={15} style={{ color: selected ? 'var(--chip-gold-text)' : 'var(--text-muted)', flexShrink: 0 }} />
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: selected ? 'var(--chip-gold-text)' : 'var(--text-main)' }}>
-                        {track.label}
+              {playableBgmTracks.length === 0 ? (
+                <div
+                  style={{
+                    padding: '14px 10px',
+                    borderRadius: 11,
+                    background: 'var(--card-item-bg)',
+                    border: '1px dashed var(--border-subtle)',
+                    textAlign: 'center',
+                    fontSize: 11,
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  {tx(
+                    lang,
+                    'ยังไม่มีเพลง BGM ส่วนตัว กดปุ่ม "+ MP3" ด้านบนหรือเพิ่มในหน้าตั้งค่าได้เลย',
+                    'No custom BGM yet. Tap "+ MP3" above or add files in Settings.'
+                  )}
+                </div>
+              ) : (
+                playableBgmTracks.map((track) => {
+                  const selected = state.bgmTrack === track.id;
+                  return (
+                    <button
+                      key={track.id}
+                      onClick={() => onSelectBgmTrack(track.id)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        padding: '8px 10px',
+                        borderRadius: 11,
+                        textAlign: 'left',
+                        background: selected ? 'var(--chip-gold-bg)' : 'var(--card-item-bg)',
+                        border: `1px solid ${selected ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
+                      }}
+                    >
+                      <Icon name={track.icon} size={15} style={{ color: selected ? 'var(--chip-gold-text)' : 'var(--text-muted)', flexShrink: 0 }} />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                          <span
+                            style={{
+                              fontSize: 12,
+                              fontWeight: 700,
+                              color: selected ? 'var(--chip-gold-text)' : 'var(--text-main)',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {track.label}
+                          </span>
+                          {track.isCustom && (
+                            <span
+                              style={{
+                                fontSize: 9,
+                                fontWeight: 800,
+                                padding: '1px 5px',
+                                borderRadius: 999,
+                                background: 'var(--chip-gold-bg)',
+                                border: '1px solid var(--chip-gold-border)',
+                                color: 'var(--chip-gold-text)',
+                                flexShrink: 0,
+                              }}
+                            >
+                              MP3
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 1 }}>{track.desc}</div>
                       </div>
-                      <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 1 }}>{track.desc}</div>
-                    </div>
-                    {selected && state.bgmEnabled && (
-                      <span style={{ fontSize: 10, color: 'var(--chip-gold-text)', fontWeight: 800, flexShrink: 0 }}>
-                        ♪ {tx(lang, 'เล่นอยู่', 'Playing')}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+                      {selected && state.bgmEnabled && (
+                        <span style={{ fontSize: 10, color: 'var(--chip-gold-text)', fontWeight: 800, flexShrink: 0 }}>
+                          ♪ {tx(lang, 'เล่นอยู่', 'Playing')}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })
+              )}
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingTop: 2 }}>
@@ -219,36 +374,60 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
             </div>
           </section>
 
-          {/* 2. Pomodoro White Noise & Ambient Soundscapes (40 Sounds) */}
+          {/* 2. Pomodoro White Noise & Ambient Soundscapes (40 Sounds + Custom MP3s) */}
           <section className="surface-inset" style={{ padding: 13, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Icon name="headphones" size={16} style={{ color: 'var(--text-sky-accent)' }} />
-                <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                <Icon name="headphones" size={16} style={{ color: 'var(--text-sky-accent)', flexShrink: 0 }} />
+                <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 700 }}>
-                    {tx(lang, 'White Noise & บรรยากาศโฟกัส (40 เสียง)', 'White Noise & Focus Ambience (40 Sounds)')}
+                    {tx(
+                      lang,
+                      `White Noise & บรรยากาศโฟกัส (${40 + customAmbientItems.length} เสียง)`,
+                      `White Noise & Focus Ambience (${40 + customAmbientItems.length} Sounds)`
+                    )}
                   </div>
                   <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                    {tx(lang, 'ลูปไร้รอยต่อ ครบทุกสี Noise + คลื่นสมอง + ธรรมชาติ + คาเฟ่/เครื่องบิน/ยาน', 'Seamless loops · Color noises, brainwaves, nature & cozy places')}
+                    {tx(lang, 'ลูปไร้รอยต่อ ครบทุกสี Noise + คลื่นสมอง + ธรรมชาติ + ไฟล์ MP3 ส่วนตัว', 'Seamless loops · Color noises, brainwaves, nature & custom MP3s')}
                   </div>
                 </div>
               </div>
-              <button
-                id="mixerToggleAmbientBtn"
-                onClick={onToggleAmbientEnabled}
-                style={{
-                  padding: '6px 12px',
-                  borderRadius: 999,
-                  fontSize: 11,
-                  fontWeight: 700,
-                  background: state.ambientEnabled ? 'var(--chip-sky-bg)' : 'var(--card-item-bg)',
-                  border: `1px solid ${state.ambientEnabled ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
-                  color: state.ambientEnabled ? 'var(--chip-sky-text)' : 'var(--text-muted)',
-                  flexShrink: 0,
-                }}
-              >
-                {state.ambientEnabled ? tx(lang, 'เปิดอยู่', 'ON') : tx(lang, 'ปิดอยู่', 'OFF')}
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+                <button
+                  id="mixerAddCustomAmbientBtn"
+                  onClick={() => ambientInputRef.current?.click()}
+                  className="btn-subtle"
+                  style={{ padding: '5px 7px', fontSize: 10, color: 'var(--text-sky-accent)' }}
+                  title={tx(lang, 'เพิ่มไฟล์ MP3 เป็น White Noise', 'Add custom MP3 White Noise')}
+                >
+                  <Icon name="plus" size={11} />
+                  <span>MP3</span>
+                </button>
+                <input
+                  ref={ambientInputRef}
+                  type="file"
+                  accept="audio/mpeg,audio/mp3,audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac"
+                  multiple
+                  onChange={(e) => void handleQuickUpload('ambient', e)}
+                  style={{ display: 'none' }}
+                />
+                <button
+                  id="mixerToggleAmbientBtn"
+                  onClick={onToggleAmbientEnabled}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 999,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    background: state.ambientEnabled ? 'var(--chip-sky-bg)' : 'var(--card-item-bg)',
+                    border: `1px solid ${state.ambientEnabled ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
+                    color: state.ambientEnabled ? 'var(--chip-sky-text)' : 'var(--text-muted)',
+                    flexShrink: 0,
+                  }}
+                >
+                  {state.ambientEnabled ? tx(lang, 'เปิดอยู่', 'ON') : tx(lang, 'ปิดอยู่', 'OFF')}
+                </button>
+              </div>
             </div>
 
             {/* Distinct Gold Category Header Tabs */}
@@ -265,6 +444,10 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
             >
               {AMBIENT_CATEGORIES.map((c) => {
                 const active = ambientCat === c.id;
+                const label =
+                  c.id === 'all'
+                    ? tx(lang, `ทั้งหมด (${40 + customAmbientItems.length})`, `All (${40 + customAmbientItems.length})`)
+                    : localizeAmbientCategory(c.id, c.label, lang);
                 return (
                   <button
                     key={c.id}
@@ -279,10 +462,24 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                       color: active ? 'var(--chip-gold-active-text)' : 'var(--text-secondary)',
                     }}
                   >
-                    {localizeAmbientCategory(c.id, c.label, lang)}
+                    {label}
                   </button>
                 );
               })}
+              <button
+                onClick={() => setAmbientCat('custom')}
+                style={{
+                  padding: '4px 9px',
+                  borderRadius: 8,
+                  fontSize: 10,
+                  fontWeight: 800,
+                  background: ambientCat === 'custom' ? 'var(--chip-gold-active-bg)' : 'transparent',
+                  border: `1px solid ${ambientCat === 'custom' ? 'var(--chip-gold-border)' : 'transparent'}`,
+                  color: ambientCat === 'custom' ? 'var(--chip-gold-active-text)' : 'var(--text-secondary)',
+                }}
+              >
+                {tx(lang, `ส่วนตัว (${customAmbientItems.length})`, `Custom (${customAmbientItems.length})`)}
+              </button>
             </div>
 
             {/* Framed Audio File List Container */}
@@ -292,7 +489,7 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                 borderRadius: 13,
                 background: 'var(--bg-surface)',
                 border: '1px solid var(--border-subtle)',
-                display: 'grid',
+                display: playableAmbients.length === 0 ? 'block' : 'grid',
                 gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
                 gap: 7,
                 maxHeight: 240,
@@ -300,42 +497,85 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                 overflowX: 'hidden',
               }}
             >
-              {playableAmbients.map((rawSound) => {
-                const sound = localizeAmbient(rawSound, lang);
-                const selected = state.ambientSound === sound.id;
-                return (
-                  <button
-                    key={sound.id}
-                    onClick={() => onSelectAmbient(sound.id)}
-                    style={{
-                      minWidth: 0,
-                      width: '100%',
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: 7,
-                      padding: '8px 9px',
-                      borderRadius: 11,
-                      textAlign: 'left',
-                      background: selected ? 'var(--chip-sky-bg)' : 'var(--bg-inset)',
-                      border: `1.5px solid ${selected ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
-                    }}
-                  >
-                    <Icon
-                      name={sound.icon}
-                      size={15}
-                      style={{ color: selected ? 'var(--text-sky-accent)' : 'var(--text-muted)', marginTop: 1, flexShrink: 0 }}
-                    />
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: selected ? 'var(--chip-sky-text)' : 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {sound.shortLabel}
+              {playableAmbients.length === 0 ? (
+                <div
+                  style={{
+                    padding: '14px 10px',
+                    textAlign: 'center',
+                    fontSize: 11,
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  {tx(
+                    lang,
+                    'ยังไม่มีเสียง White Noise ส่วนตัว กดปุ่ม "+ MP3" ด้านบนหรือเพิ่มในหน้าตั้งค่าได้เลย',
+                    'No custom White Noise yet. Tap "+ MP3" above or add files in Settings.'
+                  )}
+                </div>
+              ) : (
+                playableAmbients.map((sound) => {
+                  const selected = state.ambientSound === sound.id;
+                  return (
+                    <button
+                      key={sound.id}
+                      onClick={() => onSelectAmbient(sound.id)}
+                      style={{
+                        minWidth: 0,
+                        width: '100%',
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 7,
+                        padding: '8px 9px',
+                        borderRadius: 11,
+                        textAlign: 'left',
+                        background: selected ? 'var(--chip-sky-bg)' : 'var(--bg-inset)',
+                        border: `1.5px solid ${selected ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
+                      }}
+                    >
+                      <Icon
+                        name={sound.icon}
+                        size={15}
+                        style={{ color: selected ? 'var(--text-sky-accent)' : 'var(--text-muted)', marginTop: 1, flexShrink: 0 }}
+                      />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                          <span
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 700,
+                              color: selected ? 'var(--chip-sky-text)' : 'var(--text-main)',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {sound.shortLabel}
+                          </span>
+                          {sound.isCustom && (
+                            <span
+                              style={{
+                                fontSize: 8.5,
+                                fontWeight: 800,
+                                padding: '1px 4px',
+                                borderRadius: 999,
+                                background: 'var(--chip-sky-bg)',
+                                border: '1px solid var(--chip-sky-border)',
+                                color: 'var(--chip-sky-text)',
+                                flexShrink: 0,
+                              }}
+                            >
+                              MP3
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.35 }}>
+                          {sound.desc}
+                        </div>
                       </div>
-                      <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.35 }}>
-                        {sound.desc}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
+                    </button>
+                  );
+                })
+              )}
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingTop: 2 }}>

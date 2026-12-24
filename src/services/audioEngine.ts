@@ -1,8 +1,9 @@
-import { LofiBgmEngine, type BgmTrackId } from './lofiBgmEngine';
+import { customAudioStore, isCustomAmbientId, type CustomAmbientId } from './customAudioStore';
+import { LofiBgmEngine, type BgmTrackId, type BuiltinBgmTrackId } from './lofiBgmEngine';
 
-export type { BgmTrackId };
+export type { BgmTrackId, BuiltinBgmTrackId };
 
-export type AmbientSoundId =
+export type BuiltinAmbientSoundId =
   // Color & Acoustic Noises (12)
   | 'white_noise'
   | 'soft_white_noise'
@@ -49,6 +50,8 @@ export type AmbientSoundId =
   | 'tibetan_bowl'
   | 'off';
 
+export type AmbientSoundId = BuiltinAmbientSoundId | CustomAmbientId;
+
 type NoiseColor = 'brown' | 'pink' | 'white' | 'blue' | 'violet';
 
 class AudioEngineService {
@@ -58,7 +61,7 @@ class AudioEngineService {
   // Cached seamless loop noise buffers (8s, DC-removed, equal-power crossfaded)
   private noiseCache: Partial<Record<NoiseColor, AudioBuffer>> = {};
 
-  // Ambient soundscape state
+  // Ambient soundscape state (procedural Web Audio)
   private ambientNodes: AudioNode[] = [];
   private ambientTimers: number[] = [];
   private ambientMasterGain: GainNode | null = null;
@@ -66,6 +69,11 @@ class AudioEngineService {
   private currentAmbient: AmbientSoundId = 'off';
   private ambientVolume = 0.55;
   private ambientSessionId = 0;
+
+  // Custom MP3 White Noise / Ambient HTML5 player state
+  private customAmbientAudio: HTMLAudioElement | null = null;
+  private customAmbientFadeRaf: number | null = null;
+  private customAmbientGen = 0;
 
   // SFX state
   private sfxEnabled = true;
@@ -98,10 +106,17 @@ class AudioEngineService {
     this.ensureContext();
   }
 
+  private targetCustomAmbientVol(): number {
+    return Math.max(0, Math.min(1, this.ambientVolume * 0.85));
+  }
+
   public setVolume(vol: number) {
     this.ambientVolume = Math.max(0, Math.min(1, vol));
     if (this.ambientMasterGain && this.ctx) {
       this.ambientMasterGain.gain.setTargetAtTime(this.ambientVolume * 0.24, this.ctx.currentTime, 0.08);
+    }
+    if (this.customAmbientAudio && this.customAmbientFadeRaf === null) {
+      this.customAmbientAudio.volume = this.targetCustomAmbientVol();
     }
   }
 
@@ -114,7 +129,9 @@ class AudioEngineService {
   }
 
   public isAmbientPlaying(): boolean {
-    return this.currentAmbient !== 'off' && this.ambientNodes.length > 0;
+    if (this.currentAmbient === 'off') return false;
+    if (this.ambientNodes.length > 0) return true;
+    return this.customAmbientAudio !== null && !this.customAmbientAudio.paused;
   }
 
   public isBgmPlaying(): boolean {
@@ -130,7 +147,7 @@ class AudioEngineService {
   }
 
   // =========================================================================
-  // REAL STUDIO AUDIO BGM ENGINE (14 MP3 TRACKS)
+  // REAL STUDIO AUDIO BGM ENGINE (14 MP3 TRACKS + CUSTOM USER MP3s)
   // =========================================================================
   public stopBgm() {
     this.lofiBgm.stop();
@@ -145,10 +162,124 @@ class AudioEngineService {
   }
 
   // =========================================================================
-  // POMODORO FOCUS SOUNDSCAPE & WHITE NOISE ENGINE (40 SEAMLESS SOUND PROFILES)
+  // POMODORO FOCUS SOUNDSCAPE & WHITE NOISE ENGINE (40 PROFILES + CUSTOM MP3s)
   // =========================================================================
+  private releaseCustomAmbientElement(el: HTMLAudioElement) {
+    try {
+      el.pause();
+      el.currentTime = 0;
+      el.removeAttribute('src');
+      el.load();
+    } catch {
+      // ignore
+    }
+  }
+
+  private stopCustomAmbient() {
+    this.customAmbientGen += 1;
+    if (this.customAmbientFadeRaf !== null) {
+      window.cancelAnimationFrame(this.customAmbientFadeRaf);
+      this.customAmbientFadeRaf = null;
+    }
+    const prev = this.customAmbientAudio;
+    this.customAmbientAudio = null;
+    if (!prev) return;
+
+    const startVol = prev.volume;
+    if (startVol <= 0.005 || prev.paused) {
+      this.releaseCustomAmbientElement(prev);
+      return;
+    }
+    const startTs = performance.now();
+    const durationMs = 240;
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - startTs) / durationMs);
+      const factor = (1 - progress) * (1 - progress);
+      try {
+        prev.volume = Math.max(0, Math.min(1, startVol * factor));
+      } catch {
+        // ignore
+      }
+      if (progress < 1) {
+        window.requestAnimationFrame(step);
+      } else {
+        this.releaseCustomAmbientElement(prev);
+      }
+    };
+    window.requestAnimationFrame(step);
+  }
+
+  private startCustomAmbient(id: CustomAmbientId) {
+    const url = customAudioStore.getBlobUrl(id);
+    if (!url) {
+      this.currentAmbient = 'off';
+      return;
+    }
+
+    const gen = ++this.customAmbientGen;
+    const audio = new Audio(url);
+    audio.loop = true;
+    audio.preload = 'auto';
+    audio.volume = 0;
+
+    this.customAmbientAudio = audio;
+    this.currentAmbient = id;
+
+    const fadeIn = () => {
+      if (gen !== this.customAmbientGen || this.customAmbientAudio !== audio) return;
+      const startTs = performance.now();
+      const durationMs = 480;
+      const tick = (now: number) => {
+        if (gen !== this.customAmbientGen || this.customAmbientAudio !== audio) {
+          this.customAmbientFadeRaf = null;
+          return;
+        }
+        const progress = Math.min(1, (now - startTs) / durationMs);
+        const eased = progress * progress * (3 - 2 * progress);
+        try {
+          audio.volume = Math.max(0, Math.min(1, this.targetCustomAmbientVol() * eased));
+        } catch {
+          // ignore
+        }
+        if (progress < 1) {
+          this.customAmbientFadeRaf = window.requestAnimationFrame(tick);
+        } else {
+          this.customAmbientFadeRaf = null;
+          try {
+            audio.volume = this.targetCustomAmbientVol();
+          } catch {
+            // ignore
+          }
+        }
+      };
+      this.customAmbientFadeRaf = window.requestAnimationFrame(tick);
+    };
+
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise
+        .then(() => {
+          if (gen !== this.customAmbientGen || this.customAmbientAudio !== audio) {
+            this.releaseCustomAmbientElement(audio);
+            return;
+          }
+          fadeIn();
+        })
+        .catch(() => {
+          if (gen === this.customAmbientGen && this.customAmbientAudio === audio) {
+            this.customAmbientAudio = null;
+            this.currentAmbient = 'off';
+            this.releaseCustomAmbientElement(audio);
+          }
+        });
+    } else {
+      fadeIn();
+    }
+  }
+
   public stopAmbient() {
     this.ambientSessionId += 1;
+    this.stopCustomAmbient();
 
     for (const tid of this.ambientTimers) {
       window.clearInterval(tid);
@@ -346,6 +477,11 @@ class AudioEngineService {
     this.stopAmbient();
     this.currentAmbient = type;
     if (type === 'off') return;
+
+    if (isCustomAmbientId(type)) {
+      this.startCustomAmbient(type);
+      return;
+    }
 
     const ctx = this.ensureContext();
     if (!ctx) return;

@@ -39,6 +39,13 @@ import {
 } from './i18n/translations';
 import { audioEngine, type AmbientSoundId, type BgmTrackId } from './services/audioEngine';
 import {
+  customAudioStore,
+  isCustomAmbientId,
+  isCustomBgmId,
+  type CustomAudioKind,
+  type CustomAudioTrack,
+} from './services/customAudioStore';
+import {
   acquireWakeLock,
   applyNativeTheme,
   cancelScheduledTimerNotification,
@@ -86,6 +93,7 @@ function getDurationForMode(state: GameState, mode: TimerMode): number {
 
 export function App() {
   const [state, setState] = useState<GameState>(() => loadGameState());
+  const [customTracks, setCustomTracks] = useState<CustomAudioTrack[]>(() => customAudioStore.getAllTracks());
   const [activeTab, setActiveTab] = useState<TabId>('home');
   const [timerMode, setTimerMode] = useState<TimerMode>(() => state.activeTimer?.mode || 'focus');
   const [remainingSeconds, setRemainingSeconds] = useState<number>(() => {
@@ -251,6 +259,35 @@ export function App() {
   // Initialize native Android status bar for active theme
   useEffect(() => {
     void initNativeShell(stateRef.current.themeMode || 'light');
+  }, []);
+
+  // Hydrate offline custom MP3 library from IndexedDB on startup
+  useEffect(() => {
+    const unsub = customAudioStore.subscribe(() => {
+      setCustomTracks(customAudioStore.getAllTracks());
+    });
+    void customAudioStore.hydrateAll().then((tracks) => {
+      setCustomTracks(tracks);
+      const cur = stateRef.current;
+      let patch: Partial<GameState> | null = null;
+      if (isCustomBgmId(cur.bgmTrack) && !tracks.some((t) => t.id === cur.bgmTrack)) {
+        patch = { ...(patch || {}), bgmTrack: 'sanctum' };
+      }
+      if (isCustomAmbientId(cur.ambientSound) && !tracks.some((t) => t.id === cur.ambientSound)) {
+        patch = { ...(patch || {}), ambientSound: 'campfire' };
+      }
+      if (patch) {
+        setState((prev) => ({ ...prev, ...patch }));
+      } else if (
+        cur.bgmEnabled &&
+        isCustomBgmId(cur.bgmTrack) &&
+        tracks.some((t) => t.id === cur.bgmTrack) &&
+        !audioEngine.isBgmPlaying()
+      ) {
+        audioEngine.startBgm(cur.bgmTrack);
+      }
+    });
+    return unsub;
   }, []);
 
   const completeCurrentTimer = useCallback(() => {
@@ -932,10 +969,15 @@ export function App() {
     setState((prev) => ({ ...prev, bgmTrack: track, bgmEnabled: enabled }));
     if (enabled) {
       audioEngine.startBgm(track);
-      const rawInfo = BGM_TRACKS.find((t) => t.id === track);
-      if (rawInfo) {
-        const info = localizeBgm(rawInfo, lang);
-        showToast(tx(lang, `กำลังเล่น: ${info.label}`, `Now Playing: ${info.label}`), 'music');
+      const customInfo = customTracks.find((t) => t.id === track);
+      if (customInfo) {
+        showToast(tx(lang, `กำลังเล่น: ${customInfo.name}`, `Now Playing: ${customInfo.name}`), 'music');
+      } else {
+        const rawInfo = BGM_TRACKS.find((t) => t.id === track);
+        if (rawInfo) {
+          const info = localizeBgm(rawInfo, lang);
+          showToast(tx(lang, `กำลังเล่น: ${info.label}`, `Now Playing: ${info.label}`), 'music');
+        }
       }
     } else {
       audioEngine.stopBgm();
@@ -988,6 +1030,100 @@ export function App() {
     void triggerHaptic('light');
   };
 
+  const handleAddCustomAudio = async (kind: CustomAudioKind, files: FileList) => {
+    const res = await customAudioStore.addFiles(kind, files);
+    if (res.added.length > 0) {
+      const first = res.added[0];
+      if (kind === 'bgm') {
+        showToast(
+          tx(
+            lang,
+            res.added.length === 1
+              ? `เพิ่มเพลง BGM "${first.name}" เรียบร้อย`
+              : `เพิ่มเพลง BGM ส่วนตัว ${res.added.length} ไฟล์เรียบร้อย`,
+            res.added.length === 1
+              ? `Added custom BGM "${first.name}"`
+              : `Added ${res.added.length} custom BGM tracks`
+          ),
+          'music'
+        );
+      } else {
+        showToast(
+          tx(
+            lang,
+            res.added.length === 1
+              ? `เพิ่ม White Noise "${first.name}" เรียบร้อย`
+              : `เพิ่มเสียง White Noise ส่วนตัว ${res.added.length} ไฟล์เรียบร้อย`,
+            res.added.length === 1
+              ? `Added custom White Noise "${first.name}"`
+              : `Added ${res.added.length} custom White Noise tracks`
+          ),
+          'headphones'
+        );
+      }
+      void triggerHaptic('success');
+    } else if (res.rejected.length > 0) {
+      const firstErr = res.rejected[0];
+      const msg =
+        firstErr.reason === 'too_large'
+          ? tx(lang, 'ไฟล์มีขนาดใหญ่เกิน 40 MB', 'File exceeds the 40 MB limit')
+          : firstErr.reason === 'invalid_type'
+            ? tx(lang, 'รองรับเฉพาะไฟล์เสียง (.mp3, .m4a, .wav, .ogg)', 'Please select audio files (.mp3, .m4a, .wav, .ogg)')
+            : tx(lang, 'ไม่สามารถบันทึกไฟล์ลงพื้นที่เครื่องได้', 'Could not save audio file to device storage');
+      showToast(msg, 'alert-circle');
+    }
+  };
+
+  const handleRenameCustomAudio = async (id: string, name: string) => {
+    const ok = await customAudioStore.renameTrack(id, name);
+    if (ok) {
+      showToast(tx(lang, 'เปลี่ยนชื่อไฟล์เสียงแล้ว', 'Track renamed'), 'check');
+    }
+  };
+
+  const handleDeleteCustomAudio = async (track: CustomAudioTrack) => {
+    if (track.kind === 'bgm' && state.bgmTrack === track.id) {
+      audioEngine.stopBgm();
+      setState((prev) => ({ ...prev, bgmTrack: 'sanctum', bgmEnabled: false }));
+    }
+    if (track.kind === 'ambient' && state.ambientSound === track.id) {
+      audioEngine.stopAmbient();
+      setAmbientPreviewing(false);
+      setState((prev) => ({ ...prev, ambientSound: 'campfire' }));
+    }
+    await customAudioStore.deleteTrack(track.id);
+    showToast(tx(lang, `ลบ "${track.name}" แล้ว`, `Deleted "${track.name}"`), 'trash');
+    void triggerHaptic('light');
+  };
+
+  const handlePlayCustomAudio = (track: CustomAudioTrack) => {
+    if (track.kind === 'bgm') {
+      const bgmId = track.id as BgmTrackId;
+      if (state.bgmEnabled && state.bgmTrack === bgmId) {
+        handleToggleBgm();
+      } else {
+        handleSelectBgmTrack(bgmId);
+      }
+      return;
+    }
+
+    const ambId = track.id as AmbientSoundId;
+    if (!timerRunning && ambientPreviewing && state.ambientSound === ambId) {
+      audioEngine.stopAmbient();
+      setAmbientPreviewing(false);
+      showToast(tx(lang, `หยุดลองฟัง: ${track.name}`, `Stopped preview: ${track.name}`), 'volume-x');
+      void triggerHaptic('light');
+      return;
+    }
+    setState((prev) => ({ ...prev, ambientSound: ambId, ambientEnabled: true }));
+    audioEngine.startAmbient(ambId);
+    if (!timerRunning) {
+      setAmbientPreviewing(true);
+    }
+    showToast(tx(lang, `กำลังเล่น White Noise: ${track.name}`, `Playing White Noise: ${track.name}`), 'headphones');
+    void triggerHaptic('light');
+  };
+
   const handlePromoteClass = () => {
     const info = getClassDisplayInfo(state);
     if (!info.canEvolve || !info.nextEvo) {
@@ -1024,10 +1160,21 @@ export function App() {
   };
 
   const nextBreakSuggestion: TimerMode = state.pomodoroCycleCount > 0 && state.pomodoroCycleCount % 4 === 0 ? 'longBreak' : 'shortBreak';
+  const customBgmActive = customTracks.find((t) => t.kind === 'bgm' && t.id === state.bgmTrack);
   const rawBgmInfo = BGM_TRACKS.find((t) => t.id === state.bgmTrack);
   const currentBgmInfo = rawBgmInfo ? localizeBgm(rawBgmInfo, lang) : undefined;
+  const currentBgmDisplayLabel = customBgmActive
+    ? customBgmActive.name
+    : currentBgmInfo?.label.split(' (')[0] || 'RPG';
+
+  const customAmbientActive = customTracks.find((t) => t.kind === 'ambient' && t.id === state.ambientSound);
   const rawAmbientInfo = AMBIENT_SOUNDS.find((s) => s.id === state.ambientSound);
   const currentAmbientInfo = rawAmbientInfo ? localizeAmbient(rawAmbientInfo, lang) : undefined;
+  const currentAmbientDisplayLabel = customAmbientActive
+    ? customAmbientActive.name
+    : currentAmbientInfo?.shortLabel;
+
+  const totalBgmCount = BGM_TRACKS.filter((t) => t.id !== 'off').length + customTracks.filter((t) => t.kind === 'bgm').length;
   const canEvolveNow = getClassDisplayInfo(state).canEvolve;
 
   return (
@@ -1065,7 +1212,7 @@ export function App() {
             <Icon name={state.bgmEnabled ? 'music' : 'volume-x'} size={14} style={{ flexShrink: 0 }} />
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {state.bgmEnabled
-                ? `BGM: ${currentBgmInfo?.label.split(' (')[0] || 'RPG'}`
+                ? `BGM: ${currentBgmDisplayLabel}`
                 : tx(lang, 'เพลง RPG: ปิดอยู่', 'BGM: Off')}
             </span>
           </button>
@@ -1073,10 +1220,13 @@ export function App() {
           <button
             id="globalNextBgmBtn"
             onClick={() => {
-              const tracks = BGM_TRACKS.filter((t) => t.id !== 'off');
-              const curIdx = tracks.findIndex((t) => t.id === state.bgmTrack);
-              const nextTrack = tracks[(curIdx + 1) % tracks.length];
-              if (nextTrack) handleSelectBgmTrack(nextTrack.id);
+              const allIds: BgmTrackId[] = [
+                ...customTracks.filter((t) => t.kind === 'bgm').map((t) => t.id as BgmTrackId),
+                ...BGM_TRACKS.filter((t) => t.id !== 'off').map((t) => t.id),
+              ];
+              const curIdx = allIds.findIndex((id) => id === state.bgmTrack);
+              const nextId = allIds[(curIdx + 1) % allIds.length];
+              if (nextId) handleSelectBgmTrack(nextId);
             }}
             style={{
               display: 'inline-flex',
@@ -1091,7 +1241,7 @@ export function App() {
               border: '1px solid var(--chip-gold-border)',
               color: 'var(--chip-gold-text)',
             }}
-            title={tx(lang, 'เปลี่ยนบทเพลงถัดไป (14 เพลง)', 'Next BGM track (14 tracks)')}
+            title={tx(lang, `เปลี่ยนบทเพลงถัดไป (${totalBgmCount} เพลง)`, `Next BGM track (${totalBgmCount} tracks)`)}
           >
             <span>{tx(lang, 'เปลี่ยนเพลง', 'Next')}</span>
             <Icon name="chevron-right" size={12} />
@@ -1109,15 +1259,16 @@ export function App() {
               fontSize: 11,
               fontWeight: 700,
               flexShrink: 0,
+              maxWidth: 112,
               background: state.ambientEnabled ? 'var(--chip-sky-bg)' : 'var(--bg-inset)',
               border: `1px solid ${state.ambientEnabled ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
               color: state.ambientEnabled ? 'var(--chip-sky-text)' : 'var(--text-secondary)',
             }}
           >
-            <Icon name="sliders" size={12} />
-            <span>
-              {state.ambientEnabled && currentAmbientInfo
-                ? currentAmbientInfo.shortLabel
+            <Icon name="sliders" size={12} style={{ flexShrink: 0 }} />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {state.ambientEnabled && currentAmbientDisplayLabel
+                ? currentAmbientDisplayLabel
                 : tx(lang, 'ปรับเสียง', 'Mixer')}
             </span>
           </button>
@@ -1144,6 +1295,7 @@ export function App() {
         {activeTab === 'focus' && (
           <FocusView
             state={state}
+            customTracks={customTracks}
             timerMode={timerMode}
             timerRunning={timerRunning}
             timerPaused={timerPaused}
@@ -1195,6 +1347,8 @@ export function App() {
         {activeTab === 'profile' && (
           <ProfileView
             state={state}
+            customTracks={customTracks}
+            ambientPreviewing={ambientPreviewing}
             onUpdateProfile={(patch) => {
               const nextLang: AppLanguage = patch.language || lang;
               setState((prev) => ({ ...prev, ...patch }));
@@ -1225,6 +1379,10 @@ export function App() {
                 'bell'
               );
             }}
+            onAddCustomAudio={handleAddCustomAudio}
+            onRenameCustomAudio={handleRenameCustomAudio}
+            onDeleteCustomAudio={handleDeleteCustomAudio}
+            onPlayCustomAudio={handlePlayCustomAudio}
             onExportSave={handleExportSave}
             onImportSave={handleImportSave}
             onResetProgress={handleResetProgress}
@@ -1261,6 +1419,7 @@ export function App() {
       <AudioMixerModal
         open={audioMixerOpen}
         state={state}
+        customTracks={customTracks}
         ambientPreviewing={ambientPreviewing}
         timerRunning={timerRunning}
         onClose={() => setAudioMixerOpen(false)}
@@ -1272,6 +1431,7 @@ export function App() {
         onToggleAmbientPreview={handleToggleAmbientPreview}
         onChangeAmbientVolume={(vol) => setState((prev) => ({ ...prev, ambientVolume: vol }))}
         onToggleSfx={() => setState((prev) => ({ ...prev, sfxEnabled: !prev.sfxEnabled }))}
+        onAddCustomAudio={handleAddCustomAudio}
       />
 
       <ClassModal
