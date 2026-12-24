@@ -1028,7 +1028,6 @@ export class LofiBgmEngine {
 
   private reverbIR: AudioBuffer | null = null;
   private noiseBuf: AudioBuffer | null = null;
-  private tapeCurve: Float32Array<ArrayBuffer> | null = null;
 
   private schedulerId: number | null = null;
   private currentTrack: BgmTrackId = 'off';
@@ -1056,7 +1055,7 @@ export class LofiBgmEngine {
   }
 
   private createWarmReverbIR(ctx: AudioContext): AudioBuffer {
-    const duration = 2.4;
+    const duration = 1.7;
     const length = Math.floor(ctx.sampleRate * duration);
     const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
 
@@ -1092,17 +1091,6 @@ export class LofiBgmEngine {
       }
     }
     return buffer;
-  }
-
-  private createSoftTapeCurve(): Float32Array<ArrayBuffer> {
-    const samples = 1024;
-    const curve = new Float32Array(new ArrayBuffer(samples * 4));
-    for (let i = 0; i < samples; i++) {
-      const x = (i * 2) / samples - 1;
-      // Gentle warm analog saturation (soft tanh)
-      curve[i] = Math.tanh(x * 1.45) / Math.tanh(1.45);
-    }
-    return curve;
   }
 
   public stop() {
@@ -1166,33 +1154,28 @@ export class LofiBgmEngine {
     try {
       if (!this.reverbIR) this.reverbIR = this.createWarmReverbIR(ctx);
       if (!this.noiseBuf) this.noiseBuf = this.createBrushNoiseBuffer(ctx);
-      if (!this.tapeCurve) this.tapeCurve = this.createSoftTapeCurve();
-
-      // Master studio chain: [dryBus + Convolver Reverb] -> Warm EQ -> Tape Sat -> Compressor -> MasterGain -> Speakers
+      
+      // Clean master chain: [dryBus + Convolver Reverb] -> Warm EQ -> Gentle Compressor -> MasterGain -> Speakers
       const master = ctx.createGain();
       master.gain.setValueAtTime(0.0001, ctx.currentTime);
       master.gain.linearRampToValueAtTime(Math.max(0.0001, this.volume * 0.44), ctx.currentTime + 0.9);
       master.connect(ctx.destination);
 
       const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -16;
-      comp.knee.value = 18;
-      comp.ratio.value = 3.2;
-      comp.attack.value = 0.015;
-      comp.release.value = 0.22;
+      comp.threshold.value = -10;
+      comp.knee.value = 24;
+      comp.ratio.value = 2;
+      comp.attack.value = 0.03;
+      comp.release.value = 0.4;
       comp.connect(master);
 
-      const tapeSat = ctx.createWaveShaper();
-      tapeSat.curve = this.tapeCurve;
-      tapeSat.oversample = '2x';
-      tapeSat.connect(comp);
 
       // Warm vintage coffee-shop lowpass + gentle bass warmth
       const warmLp = ctx.createBiquadFilter();
       warmLp.type = 'lowpass';
       warmLp.frequency.value = arr.warmthCutoff;
       warmLp.Q.value = 0.55;
-      warmLp.connect(tapeSat);
+      warmLp.connect(comp);
 
       const lowShelf = ctx.createBiquadFilter();
       lowShelf.type = 'lowshelf';
@@ -1217,25 +1200,8 @@ export class LofiBgmEngine {
       this.masterGain = master;
       this.dryBus = dryBus;
       this.reverbBus = reverbBus;
-      this.busNodes = [master, comp, tapeSat, warmLp, lowShelf, dryBus, convolver, reverbWet, reverbBus];
+      this.busNodes = [master, comp, warmLp, lowShelf, dryBus, convolver, reverbWet, reverbBus];
 
-      // Subtle cozy vinyl warmth layer (barely audible cafe record floor)
-      if (arr.vinylDust > 0) {
-        const vinyl = ctx.createBufferSource();
-        vinyl.buffer = this.noiseBuf;
-        vinyl.loop = true;
-        const vBp = ctx.createBiquadFilter();
-        vBp.type = 'bandpass';
-        vBp.frequency.value = 1150;
-        vBp.Q.value = 0.7;
-        const vGain = ctx.createGain();
-        vGain.gain.value = 0.008 * arr.vinylDust;
-        vinyl.connect(vBp);
-        vBp.connect(vGain);
-        vGain.connect(master);
-        vinyl.start();
-        this.busNodes.push(vinyl, vBp, vGain);
-      }
 
       this.currentTrack = track;
       this.running = true;
@@ -1243,12 +1209,12 @@ export class LofiBgmEngine {
       this.currentStep = 0;
       this.nextStepTime = ctx.currentTime + 0.08;
 
-      const scheduleAheadSec = 0.16;
+      const scheduleAheadSec = 1.2;
       const tickScheduler = () => {
         if (!this.running || !this.ctx || this.ctx.state !== 'running') return;
         // Prevent note bursts if Android WebView or browser tab was suspended and resumed
-        if (this.nextStepTime < this.ctx.currentTime - 0.18) {
-          this.nextStepTime = this.ctx.currentTime + 0.05;
+        if (this.nextStepTime < this.ctx.currentTime - 0.05) {
+          this.nextStepTime = this.ctx.currentTime + 0.1;
         }
         const stepDur = 60 / arr.bpm / 4; // 16th-note duration
 
@@ -1266,7 +1232,7 @@ export class LofiBgmEngine {
       };
 
       tickScheduler();
-      this.schedulerId = window.setInterval(tickScheduler, 35);
+      this.schedulerId = window.setInterval(tickScheduler, 100);
     } catch {
       // Blocked until user gesture
     }
@@ -1305,7 +1271,7 @@ export class LofiBgmEngine {
       const peak = 0.022;
       g.gain.setValueAtTime(0.0001, time);
       g.gain.linearRampToValueAtTime(peak, time + Math.min(0.7, dur * 0.35));
-      g.gain.setValueAtTime(peak * 0.85, time + Math.max(0.75, dur * 0.72));
+      g.gain.linearRampToValueAtTime(peak * 0.85, time + Math.max(0.75, dur * 0.72));
       g.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.45);
 
       osc.connect(g);
@@ -1665,7 +1631,7 @@ export class LofiBgmEngine {
       const atk = Math.min(0.14, dur * 0.3);
       env.gain.setValueAtTime(0.0001, time);
       env.gain.linearRampToValueAtTime(peak, time + atk);
-      env.gain.setValueAtTime(peak * 0.85, time + Math.max(atk + 0.05, dur * 0.72));
+      env.gain.linearRampToValueAtTime(peak * 0.85, time + Math.max(atk + 0.05, dur * 0.72));
       env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.25);
 
       osc.connect(lp);
@@ -1673,24 +1639,6 @@ export class LofiBgmEngine {
       octG.connect(lp);
       lp.connect(env);
 
-      // Feather-light flute breath air puff on attack
-      if (this.noiseBuf) {
-        const breath = this.ctx.createBufferSource();
-        breath.buffer = this.noiseBuf;
-        const bp = this.ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.value = freq * 2.2;
-        bp.Q.value = 3.5;
-        const bEnv = this.ctx.createGain();
-        bEnv.gain.setValueAtTime(0.0001, time);
-        bEnv.gain.linearRampToValueAtTime(0.012 * vel, time + 0.08);
-        bEnv.gain.exponentialRampToValueAtTime(0.0001, time + Math.min(0.45, dur));
-        breath.connect(bp);
-        bp.connect(bEnv);
-        bEnv.connect(env);
-        breath.start(time);
-        breath.stop(time + Math.min(0.5, dur + 0.05));
-      }
 
       env.connect(this.dryBus);
       const revSend = this.ctx.createGain();
@@ -1782,7 +1730,7 @@ export class LofiBgmEngine {
     const peak = 0.105 * vel;
     env.gain.setValueAtTime(0.0001, time);
     env.gain.linearRampToValueAtTime(peak, time + 0.13);
-    env.gain.setValueAtTime(peak * 0.82, time + Math.max(0.2, dur * 0.72));
+    env.gain.linearRampToValueAtTime(peak * 0.82, time + Math.max(0.2, dur * 0.72));
     env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.28);
 
     osc.connect(lp);
@@ -1886,18 +1834,23 @@ export class LofiBgmEngine {
 
     const bp = this.ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.value = 1350;
-    bp.Q.value = 0.85;
+    bp.frequency.value = 1100;
+    bp.Q.value = 0.8;
+
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 2200;
 
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.0001, time);
-    g.gain.linearRampToValueAtTime(0.11 * vel, time + 0.015);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.16);
+    g.gain.linearRampToValueAtTime(0.05 * vel, time + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.17);
 
     src.connect(bp);
-    bp.connect(g);
+    bp.connect(lp);
+    lp.connect(g);
     g.connect(this.dryBus);
-    src.start(time, Math.random() * 0.4, 0.19);
+    src.start(time, Math.random() * 0.4, 0.2);
   }
 
   private playBossaRim(time: number, vel: number) {
@@ -1929,19 +1882,25 @@ export class LofiBgmEngine {
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuf;
 
+    // Very soft, darker brush swish (no bright "tss" static)
     const hp = this.ctx.createBiquadFilter();
     hp.type = 'bandpass';
-    hp.frequency.value = 3900;
-    hp.Q.value = 1.1;
+    hp.frequency.value = 2600;
+    hp.Q.value = 0.7;
+
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 4200;
 
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.0001, time);
-    g.gain.linearRampToValueAtTime(0.055 * vel, time + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.075);
+    g.gain.linearRampToValueAtTime(0.016 * vel, time + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.07);
 
     src.connect(hp);
-    hp.connect(g);
+    hp.connect(lp);
+    lp.connect(g);
     g.connect(this.dryBus);
-    src.start(time, Math.random() * 0.5, 0.09);
+    src.start(time, Math.random() * 0.5, 0.1);
   }
 }

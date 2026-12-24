@@ -49,7 +49,12 @@ class AudioEngineService {
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
       if (!this.ctx) {
-        this.ctx = new AudioCtx();
+        // 'playback' = larger audio buffer → no underrun crackle/dropouts on Android
+        try {
+          this.ctx = new AudioCtx({ latencyHint: 'playback' });
+        } catch {
+          this.ctx = new AudioCtx();
+        }
       }
       if (this.ctx.state === 'suspended') {
         void this.ctx.resume();
