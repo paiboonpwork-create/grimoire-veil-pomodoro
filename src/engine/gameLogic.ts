@@ -1,0 +1,809 @@
+import {
+  ARMORY_ITEMS,
+  CHAPTERS,
+  ENEMY_IMAGES,
+  FOCUS_CATEGORIES,
+  MAGE_CLASSES,
+  POTIONS,
+} from '../data/gameData';
+import type {
+  ArmoryItem,
+  ChestDropReward,
+  EnemyArtKind,
+  EnemyTier,
+  FlatEncounter,
+  FocusCategoryId,
+  GameState,
+  ItemSlot,
+  MageClass,
+  MageClassId,
+  PotionId,
+  SessionRewardPreview,
+  SpellSlot,
+} from '../types/game';
+
+export const STORAGE_KEY_V3 = 'grimoire_veil_rpg_pomodoro_v3';
+const LEGACY_STORAGE_KEY_V2 = 'grimoire_veil_rpg_pomodoro_v2';
+
+export function getTodayStr(dateObj = new Date()): string {
+  return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(
+    dateObj.getDate()
+  ).padStart(2, '0')}`;
+}
+
+export function getDayKeyOffset(daysAgo: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  return getTodayStr(d);
+}
+
+export function xpNeededForLevel(lvl: number): number {
+  return Math.round(150 * Math.pow(1.24, Math.max(0, lvl - 1)));
+}
+
+export function getEffectiveMaxMana(state: GameState): number {
+  const necroBonus = state.classId === 'necromancer' && state.level >= 3 ? 20 : 0;
+  return 100 + (state.talents.mana_reservoir || 0) * 15 + necroBonus;
+}
+
+export function createInitialState(): GameState {
+  return {
+    schemaVersion: 4,
+    appName: 'GRIMOIRE VEIL',
+    onboarded: false,
+    heroName: 'Dexter',
+    statusText: 'กำลังฝึกฝนสมาธิและพิชิตหอคอยแห่งปัญญา',
+    primaryGoal: 'อ่านหนังสือ',
+    classId: 'pyromancer',
+    classesTried: ['pyromancer'],
+    level: 1,
+    xp: 0,
+    mana: 70,
+    maxMana: 100,
+    shards: 25,
+    skillPoints: 1,
+    talents: {
+      arcane_power: 0,
+      scholar_mind: 0,
+      shard_magnet: 0,
+      mana_reservoir: 0,
+      critical_eye: 0,
+      boss_slayer: 0,
+    },
+    totalMinutes: 0,
+    totalSessions: 0,
+    todayDate: getTodayStr(),
+    todayMinutes: 0,
+    todaySessions: 0,
+    spellsCastToday: 0,
+    streak: 0,
+    bestStreak: 0,
+    focusDays: 0,
+    lastFocusDayDate: null,
+    claimedQuests: {},
+    selectedChapterId: 1,
+    currentEncounterIndex: 0,
+    currentBossDamage: 0,
+    defeatedBossIds: [],
+    bestiaryKills: {},
+    totalChestsOpened: 0,
+    endlessFloor: 1,
+    endlessClearedCount: 0,
+    ownedItems: ['silent_greaves'],
+    equippedSlots: {
+      weapon: null,
+      armor: 'silent_greaves',
+      relic: null,
+    },
+    potions: {
+      elixir_xp: 1,
+      draught_dmg: 0,
+      gilded_tincture: 0,
+      mana_wellspring: 1,
+      critical_elixir: 0,
+      scroll_haste: 0,
+    },
+    armedPotionId: null,
+    focusMinutes: 25,
+    shortBreakMinutes: 5,
+    longBreakMinutes: 15,
+    pomodoroCycleCount: 0,
+    autoSuggestBreak: true,
+    focusCategory: 'study',
+    bgmEnabled: true,
+    bgmTrack: 'sanctum',
+    bgmVolume: 0.35,
+    ambientEnabled: true,
+    ambientSound: 'campfire',
+    ambientVolume: 0.55,
+    sfxEnabled: true,
+    keepAwakeEnabled: true,
+    notificationsEnabled: true,
+    demoFastMode: false,
+    armedSpellSlot: 'none',
+    tasks: [
+      {
+        id: 'starter_task_1',
+        title: 'อ่านสรุปบทเรียน 1 บท',
+        categoryId: 'study',
+        targetPomodoros: 2,
+        completedPomodoros: 0,
+        done: false,
+        createdAt: getTodayStr(),
+      },
+    ],
+    activeTaskId: 'starter_task_1',
+    dailyHistory: {},
+    recentSessions: [],
+    activeTimer: null,
+  };
+}
+
+function normalizeAndMigrate(rawObj: Record<string, unknown>): GameState {
+  const base = createInitialState();
+  const merged: GameState = {
+    ...base,
+    ...(rawObj as Partial<GameState>),
+    talents: {
+      ...base.talents,
+      ...((rawObj.talents as Partial<GameState['talents']>) || {}),
+    },
+    potions: {
+      ...base.potions,
+      ...((rawObj.potions as Partial<GameState['potions']>) || {}),
+    },
+    equippedSlots: {
+      ...base.equippedSlots,
+      ...((rawObj.equippedSlots as Partial<GameState['equippedSlots']>) || {}),
+    },
+    bestiaryKills: {
+      ...((rawObj.bestiaryKills as Record<string, number>) || {}),
+    },
+  };
+
+  if (!Array.isArray(merged.classesTried) || merged.classesTried.length === 0) {
+    merged.classesTried = [merged.classId];
+  }
+
+  // Migrate legacy 'forge' ambient id to 'campfire'
+  if ((merged.ambientSound as string) === 'forge') {
+    merged.ambientSound = 'campfire';
+  }
+
+  // Migrate legacy activeSpellArmed boolean -> armedSpellSlot
+  if (rawObj.activeSpellArmed === true && !rawObj.armedSpellSlot) {
+    merged.armedSpellSlot = 'basic';
+  }
+
+  // Migrate v2 single equippedItemId into appropriate slot
+  const legacyEquipped = rawObj.equippedItemId as string | undefined;
+  if (legacyEquipped && !rawObj.equippedSlots) {
+    const item = ARMORY_ITEMS.find((i) => i.id === legacyEquipped);
+    if (item) {
+      merged.equippedSlots[item.slot] = item.id;
+    }
+  }
+
+  // Migrate activeTimer legacy armedSpell boolean
+  if (merged.activeTimer && !merged.activeTimer.armedSpellSlot) {
+    const legacyTimer = merged.activeTimer as unknown as { armedSpell?: boolean };
+    merged.activeTimer.armedSpellSlot = legacyTimer.armedSpell ? 'basic' : 'none';
+  }
+
+  // Populate bestiaryKills from defeatedBossIds if empty
+  merged.defeatedBossIds.forEach((id) => {
+    if (!merged.bestiaryKills[id]) merged.bestiaryKills[id] = 1;
+  });
+
+  // Daily rollover check & streak validation
+  const today = getTodayStr();
+  if (merged.todayDate !== today) {
+    const yesterday = getDayKeyOffset(1);
+    if (merged.lastFocusDayDate && merged.lastFocusDayDate !== yesterday && merged.lastFocusDayDate !== today) {
+      merged.streak = 0;
+    }
+    merged.todayDate = today;
+    merged.todayMinutes = 0;
+    merged.todaySessions = 0;
+    merged.spellsCastToday = 0;
+    merged.claimedQuests = {};
+  }
+
+  merged.maxMana = getEffectiveMaxMana(merged);
+  merged.mana = Math.min(merged.mana, merged.maxMana);
+  merged.schemaVersion = 4;
+  return merged;
+}
+
+export function loadGameState(): GameState {
+  try {
+    const rawV3 = localStorage.getItem(STORAGE_KEY_V3);
+    if (rawV3) {
+      return normalizeAndMigrate(JSON.parse(rawV3));
+    }
+    const rawV2 = localStorage.getItem(LEGACY_STORAGE_KEY_V2);
+    if (rawV2) {
+      const migrated = normalizeAndMigrate(JSON.parse(rawV2));
+      saveGameState(migrated);
+      return migrated;
+    }
+    return createInitialState();
+  } catch {
+    return createInitialState();
+  }
+}
+
+export function saveGameState(state: GameState): void {
+  try {
+    localStorage.setItem(STORAGE_KEY_V3, JSON.stringify(state));
+  } catch {
+    // ignore quota error
+  }
+}
+
+export function parseImportedSave(jsonText: string): GameState | null {
+  try {
+    const parsed = JSON.parse(jsonText);
+    if (!parsed || typeof parsed !== 'object' || !('heroName' in parsed)) return null;
+    return normalizeAndMigrate(parsed as Record<string, unknown>);
+  } catch {
+    return null;
+  }
+}
+
+export function getMageClass(id: MageClassId): MageClass {
+  return MAGE_CLASSES.find((c) => c.id === id) || MAGE_CLASSES[0];
+}
+
+export function getSpellCost(cls: MageClass, slot: SpellSlot, level: number): number {
+  if (slot === 'none') return 0;
+  let cost = slot === 'ultimate' ? cls.ultimateSpell.manaCost : cls.activeSpell.manaCost;
+  if (cls.id === 'stormcaller' && level >= 3) cost = Math.max(15, cost - 10);
+  return cost;
+}
+
+export function getActiveSpellCost(cls: MageClass, level: number): number {
+  return getSpellCost(cls, 'basic', level);
+}
+
+export function getAllEncountersFlat(): FlatEncounter[] {
+  const list: FlatEncounter[] = [];
+  let flatIdx = 0;
+  CHAPTERS.forEach((ch) => {
+    ch.encounters.forEach((enc, idx) => {
+      list.push({
+        ...enc,
+        chapterId: ch.id,
+        chapterRoman: ch.roman,
+        chapterName: ch.name,
+        chapterEn: ch.enName,
+        chapterTint: ch.tint,
+        indexInChapter: idx + 1,
+        totalInChapter: ch.encounters.length,
+        flatIndex: flatIdx++,
+      });
+    });
+  });
+  return list;
+}
+
+const ENDLESS_WEAKNESSES: FocusCategoryId[] = ['study', 'exam', 'reading', 'work', 'notes', 'open'];
+
+export function getEndlessEncounter(floor: number): FlatEncounter {
+  const isBoss = floor % 5 === 0;
+  const isMiniBoss = !isBoss && floor % 3 === 0;
+  const tier: EnemyTier = isBoss ? 'boss' : isMiniBoss ? 'miniboss' : floor % 2 === 0 ? 'elite' : 'monster';
+  const artKind: EnemyArtKind = isBoss ? (floor % 10 === 0 ? 'dragon' : 'boss') : isMiniBoss ? 'miniboss' : tier === 'elite' ? 'elite' : 'monster';
+  const baseHp = 420 + floor * 90;
+  const hpMult = isBoss ? 1.85 : isMiniBoss ? 1.35 : 1;
+
+  const titles = [
+    ['Astral Phantom', 'ภูตแห่งดาราอนันต์'],
+    ['Void Sentinel', 'อัศวินเกราะสุญญากาศ'],
+    ['Rift Wraith', 'วิญญาณรอยแยกกาลเวลา'],
+    ['Obsidian Archon', 'อาร์คอนแห่งศิลาทมิฬ'],
+    ['Celestial Wyrm Echo', 'เงามังกรดารานิรันดร์'],
+  ];
+  const pair = titles[(floor - 1) % titles.length];
+
+  return {
+    id: `endless_f${floor}`,
+    tier,
+    artKind,
+    name: `${pair[0]} · Floor ${floor}`,
+    thName: `${pair[1]} (ชั้น ${floor})`,
+    subtitle: `ENDLESS ASCENSION · FLOOR ${floor}`,
+    lore: 'หอคอยไร้ที่สิ้นสุดสำหรับมหาจอมเวทย์ผู้พิชิตทั้ง 5 บทแล้ว ศัตรูจะแข็งแกร่งขึ้นทุกชั้นพร้อมรางวัลที่ทวีคูณ',
+    weaknessCategory: ENDLESS_WEAKNESSES[(floor - 1) % ENDLESS_WEAKNESSES.length],
+    maxHp: Math.round(baseHp * hpMult),
+    rewardShards: Math.round(55 + floor * 14),
+    rewardXp: Math.round(170 + floor * 38),
+    chapterId: 99,
+    chapterRoman: '∞',
+    chapterName: 'หอคอยอนันต์',
+    chapterEn: 'ENDLESS ASCENSION',
+    chapterTint: `hue-rotate(${(floor * 43) % 360}deg) saturate(1.18)`,
+    indexInChapter: ((floor - 1) % 5) + 1,
+    totalInChapter: 5,
+    flatIndex: getAllEncountersFlat().length + floor - 1,
+    isEndless: true,
+    endlessFloor: floor,
+  };
+}
+
+export function getCurrentEncounter(state: GameState): FlatEncounter {
+  const all = getAllEncountersFlat();
+  if (state.defeatedBossIds.length >= all.length) {
+    return getEndlessEncounter(state.endlessFloor || 1);
+  }
+  const idx = Math.min(state.currentEncounterIndex, all.length - 1);
+  return all[idx];
+}
+
+export function isStoryCompleted(state: GameState): boolean {
+  return state.defeatedBossIds.length >= getAllEncountersFlat().length;
+}
+
+export function getEncounterImage(enc: { tier: EnemyTier; artKind?: EnemyArtKind }): string {
+  if (enc.artKind && ENEMY_IMAGES[enc.artKind]) {
+    return ENEMY_IMAGES[enc.artKind];
+  }
+  if (enc.tier === 'elite') return ENEMY_IMAGES.elite;
+  if (enc.tier === 'miniboss') return ENEMY_IMAGES.miniboss;
+  if (enc.tier === 'boss') return ENEMY_IMAGES.boss;
+  return ENEMY_IMAGES.monster;
+}
+
+export function getCategoryLabel(catId: FocusCategoryId): string {
+  return FOCUS_CATEGORIES.find((c) => c.id === catId)?.label || 'โฟกัส';
+}
+
+export function getTierMeta(tier: EnemyTier): { label: string; colorClass: string; icon: string } {
+  if (tier === 'monster') return { label: 'มอนสเตอร์', colorClass: 'badge-tier-monster', icon: 'skull' };
+  if (tier === 'elite') return { label: 'มอนสเตอร์ชั้นสูง', colorClass: 'badge-tier-elite', icon: 'swords' };
+  if (tier === 'miniboss') return { label: 'มินิบอส', colorClass: 'badge-tier-miniboss', icon: 'flame' };
+  return { label: 'บอสประจำบท', colorClass: 'badge-tier-boss', icon: 'crown' };
+}
+
+export function getEquippedItems(state: GameState): ArmoryItem[] {
+  const slots: ItemSlot[] = ['weapon', 'armor', 'relic'];
+  const items: ArmoryItem[] = [];
+  for (const slot of slots) {
+    const id = state.equippedSlots[slot];
+    if (id) {
+      const found = ARMORY_ITEMS.find((i) => i.id === id);
+      if (found) items.push(found);
+    }
+  }
+  return items;
+}
+
+export function isItemUnlocked(item: ArmoryItem, state: GameState): boolean {
+  if (state.ownedItems.includes(item.id)) return true;
+  if (item.source === 'progression') {
+    if (item.unlockType === 'free') return true;
+    if (item.unlockType === 'level') return state.level >= Number(item.unlockValue || 1);
+    if (item.unlockType === 'boss') return state.defeatedBossIds.includes(String(item.unlockValue));
+  }
+  return false;
+}
+
+export function calculateSessionRewards(
+  state: GameState,
+  minutes: number,
+  categoryId: FocusCategoryId,
+  spellSlot: SpellSlot = state.armedSpellSlot,
+  potionId: PotionId | null = state.armedPotionId,
+  rollRandomCrit = false
+): SessionRewardPreview {
+  const cls = getMageClass(state.classId);
+  const equipped = getEquippedItems(state);
+  const enc = getCurrentEncounter(state);
+  const isMastery = state.level >= 3;
+  const hasFullSetBonus = equipped.length === 3;
+  const isBossOrMini = enc.tier === 'miniboss' || enc.tier === 'boss';
+
+  const baseXp = Math.round(minutes * 3.2);
+  const baseDmg = Math.round(minutes * 1.15);
+  const baseShards = Math.max(4, Math.round(minutes * 0.3));
+
+  const equipXp = equipped.reduce((acc, it) => acc + it.xpBonus, 0);
+  const equipDmg = equipped.reduce((acc, it) => acc + it.dmgBonus, 0);
+  const equipShard = equipped.reduce((acc, it) => acc + it.shardBonus, 0);
+
+  const talentDmg = (state.talents.arcane_power || 0) * 0.06;
+  const talentXp = (state.talents.scholar_mind || 0) * 0.06;
+  const talentShard = (state.talents.shard_magnet || 0) * 0.08;
+  const talentManaRegen = (state.talents.mana_reservoir || 0) * 5;
+  const talentCritChance = (state.talents.critical_eye || 0) * 0.06;
+  const talentBossDmg = isBossOrMini ? (state.talents.boss_slayer || 0) * 0.08 : 0;
+
+  let xpMult = 1 + equipXp + talentXp + (hasFullSetBonus ? 0.1 : 0);
+  let dmgMult = 1 + equipDmg + talentDmg + talentBossDmg + (hasFullSetBonus ? 0.1 : 0);
+  let shardMult = 1 + equipShard + talentShard + (hasFullSetBonus ? 0.1 : 0);
+  let flatDmg = 0;
+  let flatXp = 0;
+  let flatShards = 0;
+  let bonusManaRestore = talentManaRegen;
+  let isCrit = false;
+  let critChance = talentCritChance;
+  let critMultiplier = 1.5;
+  const notes: string[] = [];
+
+  if (hasFullSetBonus) {
+    notes.push('✦ เซตครบ 3 ช่อง (Arcane Resonance): +10% XP, ดาเมจ และ Shards');
+  } else if (equipped.length > 0) {
+    notes.push(`วัตถุเวทย์ (${equipped.length}/3 ช่อง): +${Math.round(equipXp * 100)}% XP, +${Math.round(equipDmg * 100)}% ดาเมจ`);
+  }
+
+  // Weakness Advantage (+20% Damage)
+  const weaknessHit = enc.weaknessCategory === categoryId;
+  if (weaknessHit) {
+    dmgMult += 0.2;
+    notes.push(`⚔️ แพ้ทางหมวด "${getCategoryLabel(categoryId)}": +20% ดาเมจ!`);
+  }
+
+  if (talentBossDmg > 0) {
+    notes.push(`จิตสังหารบอส: +${Math.round(talentBossDmg * 100)}% ดาเมจบอส/มินิบอส`);
+  }
+
+  // Passive & Mastery Skills for all 12 Mage Classes
+  if (cls.id === 'pyromancer') {
+    if (minutes >= 25) {
+      dmgMult += 0.25;
+      notes.push('Ember Surge: +25% ดาเมจ');
+    }
+    if (categoryId === 'study' || categoryId === 'exam') {
+      xpMult += 0.15;
+      notes.push('Ember Surge: +15% XP อ่าน/สอบ');
+    }
+    if (isMastery) {
+      flatDmg += 12;
+      notes.push('Ignite Soul (Lv.3): เผาไหม้ +12 HP');
+    }
+  } else if (cls.id === 'chronomancer') {
+    if (minutes >= 45) {
+      xpMult += 0.3;
+      notes.push('Temporal Flow: โฟกัสยาว +30% XP');
+    }
+    if (isMastery) {
+      bonusManaRestore += 15;
+      notes.push('Astral Echo (Lv.3): ฟื้น Mana +15');
+    }
+  } else if (cls.id === 'runesmith') {
+    shardMult += 0.4;
+    notes.push('Runic Harvest: +40% Shards');
+    if (isMastery && equipped.length > 0) {
+      xpMult += 0.12;
+      dmgMult += 0.12;
+      notes.push('Relic Resonance (Lv.3): +12% XP/ดาเมจ');
+    }
+  } else if (cls.id === 'voidweaver') {
+    if (state.todaySessions >= 1) {
+      isCrit = true;
+      critMultiplier = Math.max(critMultiplier, 1.5);
+      notes.push('Void Rend: การันตีคริติคอล x1.5 ดาเมจ');
+    }
+    if (isMastery && isBossOrMini) {
+      dmgMult += 0.2;
+      notes.push('Midnight Pact (Lv.3): ตีบอสแรงขึ้น +20%');
+    }
+  } else if (cls.id === 'cryomancer') {
+    if (categoryId === 'reading' || categoryId === 'notes') {
+      xpMult += 0.25;
+      dmgMult += 0.15;
+      notes.push('Frost Clarity: +25% XP, +15% ดาเมจ');
+    }
+    if (isMastery) {
+      xpMult += 0.1;
+      dmgMult += 0.1;
+      notes.push('Permafrost Will (Lv.3): +10% XP/ดาเมจ');
+    }
+  } else if (cls.id === 'stormcaller') {
+    if (minutes <= 25) {
+      dmgMult += 0.35;
+      xpMult += 0.1;
+      notes.push('Static Rush: สปรินต์สั้น +35% ดาเมจ');
+    }
+  } else if (cls.id === 'alchemist') {
+    xpMult += 0.12;
+    dmgMult += 0.12;
+    shardMult += 0.2;
+    notes.push('Botanical Brew: +12% XP/ดาเมจ, +20% Shards');
+    if (isMastery) {
+      flatShards += 4;
+      notes.push('Verdant Bloom (Lv.3): +4 Shards');
+    }
+  } else if (cls.id === 'summoner') {
+    const owlDmg = isMastery ? 20 : 10;
+    flatDmg += owlDmg;
+    flatXp += 10;
+    notes.push(`Owl Familiar: ภูตช่วยตี +${owlDmg} ดาเมจ, +10 XP`);
+  } else if (cls.id === 'bloodmage') {
+    xpMult += 0.1;
+    const enemyRemainRatio = Math.max(0, enc.maxHp - state.currentBossDamage) / enc.maxHp;
+    if (enemyRemainRatio <= 0.5) {
+      dmgMult += 0.35;
+      notes.push('Crimson Tithe: ศัตรูเลือดต่ำกว่า 50% (+35% ดาเมจ)');
+    } else {
+      notes.push('Crimson Tithe: +10% XP');
+    }
+    if (isMastery) {
+      bonusManaRestore += 12;
+      notes.push('Scarlet Drain (Lv.3): ฟื้น Mana +12');
+    }
+  } else if (cls.id === 'paladin_sage') {
+    const effectiveStreak = Math.min(5, Math.max(1, state.streak));
+    dmgMult += effectiveStreak * 0.06;
+    xpMult += effectiveStreak * 0.05;
+    notes.push(`Radiant Discipline: สตรีคพลัง +${effectiveStreak * 6}% ดาเมจ, +${effectiveStreak * 5}% XP`);
+    if (isMastery && (categoryId === 'work' || categoryId === 'study')) {
+      xpMult += 0.18;
+      notes.push('Sunlit Focus (Lv.3): +18% XP ทำงาน/อ่าน');
+    }
+  } else if (cls.id === 'illusionist') {
+    critChance += isMastery ? 0.55 : 0.35;
+    critMultiplier = Math.max(critMultiplier, 1.55);
+    if (state.activeTaskId) {
+      xpMult += 0.2;
+      notes.push('Phantom Echo: ผูกงาน To-Do (+20% XP)');
+    }
+    if (isMastery) {
+      flatShards += 6;
+      notes.push('Lucid Mirage (Lv.3): คริติคอล 55%, +6 Shards');
+    }
+  } else if (cls.id === 'necromancer') {
+    const soulStacks = Math.min(15, state.defeatedBossIds.length + state.endlessClearedCount);
+    if (soulStacks > 0) {
+      dmgMult += soulStacks * 0.03;
+      notes.push(`Soul Harvest (${soulStacks} ดวงวิญญาณ): +${soulStacks * 3}% ดาเมจ`);
+    }
+    if (isMastery) {
+      xpMult += 0.15;
+      notes.push('Eternal Vessel (Lv.3): +20 Max MP, +15% XP');
+    }
+  }
+
+  // Active Spell I (Basic) or Ultimate Spell II (Lv.5)
+  if (spellSlot === 'basic') {
+    if (cls.id === 'pyromancer') {
+      dmgMult += 0.45;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: +45% ดาเมจ`);
+    } else if (cls.id === 'chronomancer') {
+      xpMult *= 1.4;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: XP x1.4`);
+    } else if (cls.id === 'runesmith') {
+      shardMult *= 2.0;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: Shards x2`);
+    } else if (cls.id === 'voidweaver') {
+      isCrit = true;
+      critMultiplier = Math.max(critMultiplier, 1.8);
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: คริติคอล x1.8`);
+    } else if (cls.id === 'cryomancer') {
+      dmgMult += 0.3;
+      xpMult += 0.2;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: +30% ดาเมจ, +20% XP`);
+    } else if (cls.id === 'stormcaller') {
+      flatDmg += 25;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: สายฟ้าฟาด +25 ดาเมจ`);
+    } else if (cls.id === 'alchemist') {
+      xpMult += 0.25;
+      shardMult += 0.3;
+      bonusManaRestore += 20;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: +25% XP, +30% Shards, +20 MP`);
+    } else if (cls.id === 'summoner') {
+      flatDmg += 35;
+      xpMult += 0.2;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: ภูตช่วยตี +35 ดาเมจ, +20% XP`);
+    } else if (cls.id === 'bloodmage') {
+      dmgMult += 0.5;
+      xpMult += 0.15;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: +50% ดาเมจ, +15% XP`);
+    } else if (cls.id === 'paladin_sage') {
+      xpMult += 0.3;
+      dmgMult += 0.25;
+      shardMult += 0.2;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: +30% XP, +25% ดาเมจ, +20% Shards`);
+    } else if (cls.id === 'illusionist') {
+      dmgMult += 0.4;
+      shardMult += 0.25;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: +40% ดาเมจ, +25% Shards`);
+    } else if (cls.id === 'necromancer') {
+      flatDmg += 30;
+      shardMult += 0.3;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: +30 ดาเมจวิญญาณ, +30% Shards`);
+    }
+  } else if (spellSlot === 'ultimate') {
+    if (cls.id === 'pyromancer') {
+      dmgMult += 0.75;
+      flatDmg += 35;
+      notes.push(`🔥 ท่าไม้ตาย ${cls.ultimateSpell.name}: +75% ดาเมจ และ +35 HP`);
+    } else if (cls.id === 'chronomancer') {
+      xpMult *= 1.75;
+      bonusManaRestore += 30;
+      notes.push(`⏳ ท่าไม้ตาย ${cls.ultimateSpell.name}: XP x1.75 และ +30 MP`);
+    } else if (cls.id === 'runesmith') {
+      shardMult *= 2.8;
+      xpMult += 0.25;
+      notes.push(`💎 ท่าไม้ตาย ${cls.ultimateSpell.name}: Shards x2.8 และ +25% XP`);
+    } else if (cls.id === 'voidweaver') {
+      isCrit = true;
+      critMultiplier = Math.max(critMultiplier, 2.2);
+      if (isBossOrMini) dmgMult += 0.3;
+      notes.push(`🌑 ท่าไม้ตาย ${cls.ultimateSpell.name}: คริติคอล x2.2`);
+    } else if (cls.id === 'cryomancer') {
+      dmgMult += 0.55;
+      xpMult += 0.4;
+      shardMult += 0.3;
+      notes.push(`❄️ ท่าไม้ตาย ${cls.ultimateSpell.name}: +55% ดาเมจ, +40% XP, +30% Shards`);
+    } else if (cls.id === 'stormcaller') {
+      flatDmg += 65;
+      xpMult += 0.3;
+      notes.push(`⚡ ท่าไม้ตาย ${cls.ultimateSpell.name}: อัสนี 3 ระลอก +65 HP, +30% XP`);
+    } else if (cls.id === 'alchemist') {
+      xpMult += 0.45;
+      dmgMult += 0.4;
+      shardMult += 0.6;
+      bonusManaRestore += 25;
+      notes.push(`⚗️ ท่าไม้ตาย ${cls.ultimateSpell.name}: +45% XP, +40% ดาเมจ, +60% Shards`);
+    } else if (cls.id === 'summoner') {
+      flatDmg += 75;
+      xpMult += 0.35;
+      flatShards += 12;
+      notes.push(`🦉 ท่าไม้ตาย ${cls.ultimateSpell.name}: อสูรพิทักษ์ +75 HP, +35% XP, +12 Shards`);
+    } else if (cls.id === 'bloodmage') {
+      flatDmg += 55;
+      dmgMult += 0.4;
+      notes.push(`🩸 ท่าไม้ตาย ${cls.ultimateSpell.name}: ระเบิดโลหิต +55 HP และ +40% ดาเมจ`);
+    } else if (cls.id === 'paladin_sage') {
+      flatDmg += 45;
+      xpMult *= 1.45;
+      notes.push(`☀️ ท่าไม้ตาย ${cls.ultimateSpell.name}: ลำแสงสุริยัน +45 HP และ XP x1.45`);
+    } else if (cls.id === 'illusionist') {
+      isCrit = true;
+      critMultiplier = Math.max(critMultiplier, 2.0);
+      xpMult += 0.35;
+      notes.push(`🪞 ท่าไม้ตาย ${cls.ultimateSpell.name}: คริติคอล x2.0 และ +35% XP`);
+    } else if (cls.id === 'necromancer') {
+      flatDmg += 65;
+      shardMult *= 1.8;
+      notes.push(`💀 ท่าไม้ตาย ${cls.ultimateSpell.name}: คมเคียว +65 HP และ Shards x1.8`);
+    }
+  }
+
+  // Potion Buffs
+  if (potionId) {
+    const pot = POTIONS.find((p) => p.id === potionId);
+    if (pot) {
+      if (potionId === 'elixir_xp') {
+        xpMult += 0.3;
+        notes.push(`⚗️ ${pot.thName}: +30% XP`);
+      } else if (potionId === 'draught_dmg') {
+        dmgMult += 0.35;
+        notes.push(`⚗️ ${pot.thName}: +35% ดาเมจ`);
+      } else if (potionId === 'gilded_tincture') {
+        shardMult += 0.5;
+        notes.push(`⚗️ ${pot.thName}: +50% Shards`);
+      } else if (potionId === 'critical_elixir') {
+        isCrit = true;
+        critMultiplier = Math.max(critMultiplier, 1.6);
+        notes.push(`⚡ ${pot.thName}: การันตีคริติคอล x1.6`);
+      } else if (potionId === 'scroll_haste') {
+        xpMult += 0.22;
+        dmgMult += 0.22;
+        shardMult += 0.25;
+        notes.push(`📜 ${pot.thName}: +22% XP/ดาเมจ, +25% Shards`);
+      }
+    }
+  }
+
+  // Random Critical Roll on actual session completion
+  const clampedCritChance = Math.min(0.95, critChance);
+  if (!isCrit && rollRandomCrit && clampedCritChance > 0 && Math.random() < clampedCritChance) {
+    isCrit = true;
+    notes.push(`⚡ ติดคริติคอล! (ดาเมจ x${critMultiplier})`);
+  }
+
+  if (isCrit) {
+    dmgMult *= critMultiplier;
+  }
+
+  return {
+    xp: Math.round(baseXp * xpMult) + flatXp,
+    damage: Math.round(baseDmg * dmgMult) + flatDmg,
+    shards: Math.round(baseShards * shardMult) + flatShards,
+    manaGain: 35 + bonusManaRestore,
+    notes,
+    isCrit,
+    critChance: Math.round(clampedCritChance * 100),
+    weaknessHit,
+    hasFullSetBonus,
+  };
+}
+
+export function rollBossChestDrop(enc: FlatEncounter): ChestDropReward | null {
+  if (enc.tier !== 'miniboss' && enc.tier !== 'boss') return null;
+
+  const roll = Math.random();
+  if (enc.tier === 'boss') {
+    if (roll < 0.35) {
+      return {
+        title: 'หีบสมบัติราชันย์บอส',
+        desc: 'ได้รับ คัมภีร์เร่งพลังรอบด้าน x1 และ +25 Veil Shards!',
+        potionId: 'scroll_haste',
+        bonusShards: 25,
+      };
+    }
+    if (roll < 0.7) {
+      return {
+        title: 'หีบสมบัติเนตรคริติคอล',
+        desc: 'ได้รับ น้ำยาเนตรคมกริบ x1 และ +20 Veil Shards!',
+        potionId: 'critical_elixir',
+        bonusShards: 20,
+      };
+    }
+    return {
+      title: 'หีบศิลามหาเวทย์',
+      desc: 'ได้รับโบนัสพิเศษ +45 Veil Shards!',
+      bonusShards: 45,
+    };
+  }
+
+  // Mini-boss drop
+  if (roll < 0.5) {
+    return {
+      title: 'หีบสมบัติมินิบอส',
+      desc: 'ได้รับ น้ำยาเพลิงมังกร x1 และ +12 Veil Shards!',
+      potionId: 'draught_dmg',
+      bonusShards: 12,
+    };
+  }
+  return {
+    title: 'หีบโอสถแห่งปัญญา',
+    desc: 'ได้รับ โอสถเร่งปัญญา x1 และ +12 Veil Shards!',
+    potionId: 'elixir_xp',
+    bonusShards: 12,
+  };
+}
+
+export function applyXpAndLevelUp(state: GameState, amount: number): { leveledUp: boolean; levelsGained: number } {
+  let xp = state.xp + amount;
+  let level = state.level;
+  let levelsGained = 0;
+
+  while (xp >= xpNeededForLevel(level)) {
+    xp -= xpNeededForLevel(level);
+    level += 1;
+    levelsGained += 1;
+  }
+
+  state.xp = xp;
+  state.level = level;
+  if (levelsGained > 0) {
+    state.skillPoints += levelsGained;
+  }
+
+  state.maxMana = getEffectiveMaxMana(state);
+
+  // Auto-unlock progression items
+  ARMORY_ITEMS.forEach((it) => {
+    if (it.source === 'progression' && isItemUnlocked(it, state) && !state.ownedItems.includes(it.id)) {
+      state.ownedItems.push(it.id);
+    }
+  });
+
+  return { leveledUp: levelsGained > 0, levelsGained };
+}
+
+export function formatClock(sec: number): string {
+  const safe = Math.max(0, Math.floor(sec));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+export function formatHoursMinutes(totalMin: number): string {
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return `${h}h ${m}m`;
+}

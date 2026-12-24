@@ -1,0 +1,287 @@
+import type { AmbientSoundId, BgmTrackId } from '../services/audioEngine';
+
+export type MageClassId =
+  | 'pyromancer'
+  | 'chronomancer'
+  | 'runesmith'
+  | 'voidweaver'
+  | 'cryomancer'
+  | 'stormcaller'
+  | 'alchemist'
+  | 'summoner'
+  | 'bloodmage'
+  | 'paladin_sage'
+  | 'illusionist'
+  | 'necromancer';
+
+export type FocusCategoryId = 'study' | 'exam' | 'reading' | 'work' | 'notes' | 'open';
+
+export type EnemyTier = 'monster' | 'elite' | 'miniboss' | 'boss';
+
+export type EnemyArtKind = 'monster' | 'elite' | 'miniboss' | 'boss' | 'dragon';
+
+export type SpellSlot = 'none' | 'basic' | 'ultimate';
+
+export type ItemSlot = 'weapon' | 'armor' | 'relic';
+
+export type ItemRarity = 'COMMON' | 'RARE' | 'EPIC' | 'LEGENDARY';
+
+export type PotionId =
+  | 'elixir_xp'
+  | 'draught_dmg'
+  | 'gilded_tincture'
+  | 'mana_wellspring'
+  | 'critical_elixir'
+  | 'scroll_haste';
+
+export type TalentId =
+  | 'arcane_power'
+  | 'scholar_mind'
+  | 'shard_magnet'
+  | 'mana_reservoir'
+  | 'critical_eye'
+  | 'boss_slayer';
+
+export type TimerMode = 'focus' | 'shortBreak' | 'longBreak';
+
+export type TabId = 'home' | 'focus' | 'journey' | 'armory' | 'profile';
+
+export interface MageClass {
+  id: MageClassId;
+  name: string;
+  enName: string;
+  accent: string;
+  badgeBg: string;
+  icon: string;
+  image: string;
+  roleTag: string;
+  passiveName: string;
+  passiveDesc: string;
+  activeSpell: {
+    name: string;
+    manaCost: number;
+    desc: string;
+  };
+  ultimateSpell: {
+    name: string;
+    manaCost: number;
+    unlockLevel: number;
+    desc: string;
+  };
+  masteryName: string;
+  masteryDesc: string;
+}
+
+export interface Encounter {
+  id: string;
+  tier: EnemyTier;
+  artKind?: EnemyArtKind;
+  name: string;
+  thName: string;
+  subtitle: string;
+  lore: string;
+  weaknessCategory: FocusCategoryId;
+  maxHp: number;
+  rewardShards: number;
+  rewardXp: number;
+}
+
+export interface Chapter {
+  id: number;
+  roman: string;
+  name: string;
+  enName: string;
+  tint: string;
+  encounters: Encounter[];
+}
+
+export interface FlatEncounter extends Encounter {
+  chapterId: number;
+  chapterRoman: string;
+  chapterName: string;
+  chapterEn: string;
+  chapterTint: string;
+  indexInChapter: number;
+  totalInChapter: number;
+  flatIndex: number;
+  isEndless?: boolean;
+  endlessFloor?: number;
+}
+
+export interface ArmoryItem {
+  id: string;
+  slot: ItemSlot;
+  name: string;
+  thName: string;
+  rarity: ItemRarity;
+  source: 'progression' | 'shop';
+  unlockType?: 'free' | 'level' | 'boss';
+  unlockValue?: number | string;
+  unlockLabel?: string;
+  cost?: number;
+  icon: string;
+  bonusText: string;
+  xpBonus: number;
+  dmgBonus: number;
+  shardBonus: number;
+}
+
+export interface PotionDef {
+  id: PotionId;
+  name: string;
+  thName: string;
+  desc: string;
+  cost: number;
+  icon: string;
+  accent: string;
+  instant?: boolean;
+}
+
+export interface TalentDef {
+  id: TalentId;
+  name: string;
+  thName: string;
+  desc: string;
+  maxRank: number;
+  icon: string;
+}
+
+export interface FocusTask {
+  id: string;
+  title: string;
+  categoryId: FocusCategoryId;
+  targetPomodoros: number;
+  completedPomodoros: number;
+  done: boolean;
+  createdAt: string;
+}
+
+export interface DailyStatEntry {
+  minutes: number;
+  sessions: number;
+  xp: number;
+  damage: number;
+}
+
+export interface RecentSession {
+  id: number;
+  date: string;
+  dayKey: string;
+  category: string;
+  taskTitle?: string;
+  minutes: number;
+  xp: number;
+  damage: number;
+  shards: number;
+  classId: MageClassId;
+  isCrit?: boolean;
+  weaknessHit?: boolean;
+}
+
+export interface PersistedTimer {
+  running: boolean;
+  paused: boolean;
+  mode: TimerMode;
+  totalSeconds: number;
+  endAtMs: number | null;
+  remainingOnPause: number;
+  armedSpellSlot: SpellSlot;
+  armedPotionId: PotionId | null;
+  linkedTaskId: string | null;
+  focusMinutesSnapshot: number;
+}
+
+export interface GameState {
+  schemaVersion: number;
+  appName: string;
+  onboarded: boolean;
+  heroName: string;
+  statusText: string;
+  primaryGoal: string;
+  classId: MageClassId;
+  classesTried: MageClassId[];
+  level: number;
+  xp: number;
+  mana: number;
+  maxMana: number;
+  shards: number;
+  skillPoints: number;
+  talents: Record<TalentId, number>;
+  totalMinutes: number;
+  totalSessions: number;
+  todayDate: string;
+  todayMinutes: number;
+  todaySessions: number;
+  spellsCastToday: number;
+  streak: number;
+  bestStreak: number;
+  focusDays: number;
+  lastFocusDayDate: string | null;
+  claimedQuests: Record<string, boolean>;
+  selectedChapterId: number;
+  currentEncounterIndex: number;
+  currentBossDamage: number;
+  defeatedBossIds: string[];
+  bestiaryKills: Record<string, number>;
+  totalChestsOpened: number;
+  endlessFloor: number;
+  endlessClearedCount: number;
+  ownedItems: string[];
+  equippedSlots: Record<ItemSlot, string | null>;
+  potions: Record<PotionId, number>;
+  armedPotionId: PotionId | null;
+  focusMinutes: number;
+  shortBreakMinutes: number;
+  longBreakMinutes: number;
+  pomodoroCycleCount: number;
+  autoSuggestBreak: boolean;
+  focusCategory: FocusCategoryId;
+  bgmEnabled: boolean;
+  bgmTrack: BgmTrackId;
+  bgmVolume: number;
+  ambientEnabled: boolean;
+  ambientSound: AmbientSoundId;
+  ambientVolume: number;
+  sfxEnabled: boolean;
+  keepAwakeEnabled: boolean;
+  notificationsEnabled: boolean;
+  demoFastMode: boolean;
+  armedSpellSlot: SpellSlot;
+  tasks: FocusTask[];
+  activeTaskId: string | null;
+  dailyHistory: Record<string, DailyStatEntry>;
+  recentSessions: RecentSession[];
+  activeTimer: PersistedTimer | null;
+}
+
+export interface SessionRewardPreview {
+  xp: number;
+  damage: number;
+  shards: number;
+  manaGain: number;
+  notes: string[];
+  isCrit: boolean;
+  critChance: number;
+  weaknessHit: boolean;
+  hasFullSetBonus: boolean;
+}
+
+export interface ChestDropReward {
+  title: string;
+  desc: string;
+  bonusShards?: number;
+  potionId?: PotionId;
+}
+
+export interface SessionResultSummary {
+  mode: TimerMode;
+  mins: number;
+  rewards?: SessionRewardPreview;
+  leveledUp?: boolean;
+  newLevel?: number;
+  skillPointsGained?: number;
+  defeatedEnc?: FlatEncounter | null;
+  chestDrop?: ChestDropReward | null;
+  completedTaskTitle?: string | null;
+  breakManaRestored?: number;
+}

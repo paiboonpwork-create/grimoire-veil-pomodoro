@@ -1,0 +1,401 @@
+import React, { useState } from 'react';
+import { MAGE_CLASSES } from '../data/gameData';
+import { getTierMeta } from '../engine/gameLogic';
+import type { MageClassId, SessionResultSummary, TimerMode } from '../types/game';
+import { Icon } from './Icon';
+
+interface ClassModalProps {
+  open: boolean;
+  allowClose: boolean;
+  initialHeroName: string;
+  initialClassId: MageClassId;
+  onClose: () => void;
+  onConfirm: (classId: MageClassId, heroName?: string) => void;
+}
+
+export const ClassModal: React.FC<ClassModalProps> = ({
+  open,
+  allowClose,
+  initialHeroName,
+  initialClassId,
+  onClose,
+  onConfirm,
+}) => {
+  const [selectedId, setSelectedId] = useState<MageClassId>(initialClassId);
+  const [heroName, setHeroName] = useState(initialHeroName);
+
+  if (!open) return null;
+
+  return (
+    <div className="modal-backdrop">
+      <div className="surface-card surface-card-gold modal-panel">
+        <div style={{ padding: '16px 16px 12px', borderBottom: '1px solid rgba(133,108,72,0.14)' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+            <div>
+              <p className="eyebrow">ARCANE ACADEMY · 12 สายจอมเวทย์</p>
+              <h2 className="font-display" style={{ fontSize: 25, fontWeight: 700, margin: '3px 0 0' }}>
+                เลือกเส้นทางจอมเวทย์
+              </h2>
+            </div>
+            {allowClose && (
+              <button onClick={onClose} aria-label="ปิด" className="btn-subtle" style={{ padding: 6 }}>
+                <Icon name="x" size={17} />
+              </button>
+            )}
+          </div>
+          <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '6px 0 0', lineHeight: 1.5 }}>
+            ครบทุกสายทั้ง <strong style={{ color: 'var(--text-main)' }}>Passive</strong>,{' '}
+            <strong style={{ color: '#0284c7' }}>Active Spell</strong>,{' '}
+            <strong style={{ color: '#059669' }}>Mastery Lv.3</strong> และ{' '}
+            <strong style={{ color: '#c2410c' }}>Ultimate Lv.5</strong>
+          </p>
+
+          {!allowClose && (
+            <div style={{ marginTop: 12 }}>
+              <label htmlFor="onboardingNameInput" className="eyebrow" style={{ display: 'block', marginBottom: 4, color: 'var(--text-secondary)' }}>
+                นามแห่งจอมเวทย์
+              </label>
+              <input
+                id="onboardingNameInput"
+                type="text"
+                maxLength={24}
+                value={heroName}
+                onChange={(e) => setHeroName(e.target.value)}
+                placeholder="เช่น Dexter, นักปราชญ์แห่งหอคอย"
+                className="text-input"
+              />
+            </div>
+          )}
+        </div>
+
+        <div style={{ padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, flex: 1 }}>
+          {MAGE_CLASSES.map((c) => {
+            const selected = c.id === selectedId;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setSelectedId(c.id)}
+                style={{
+                  width: '100%',
+                  textAlign: 'left',
+                  borderRadius: 15,
+                  padding: 12,
+                  display: 'flex',
+                  gap: 12,
+                  alignItems: 'flex-start',
+                  background: selected ? '#fffbeb' : '#ffffff',
+                  border: `1.5px solid ${selected ? '#f59e0b' : 'rgba(133,108,72,0.16)'}`,
+                  boxShadow: selected ? '0 4px 14px rgba(217,119,6,0.14)' : 'none',
+                }}
+              >
+                <img
+                  src={c.image}
+                  alt={c.name}
+                  style={{ width: 62, height: 62, borderRadius: 13, objectFit: 'cover', flexShrink: 0, border: '1.5px solid rgba(217,119,6,0.3)' }}
+                />
+                <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                    <span className="font-display" style={{ fontSize: 17, fontWeight: 700, color: 'var(--text-main)' }}>{c.name}</span>
+                    <span
+                      style={{
+                        fontSize: 10,
+                        padding: '2px 8px',
+                        borderRadius: 999,
+                        fontWeight: 700,
+                        background: c.badgeBg,
+                        color: 'var(--text-main)',
+                        border: `1px solid ${c.accent}55`,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {c.enName}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#b45309' }}>{c.roleTag}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                    <strong style={{ color: 'var(--text-main)' }}>Passive:</strong> {c.passiveDesc}
+                  </div>
+                  <div style={{ fontSize: 11, color: '#0369a1', lineHeight: 1.4 }}>
+                    <strong>Active ({c.activeSpell.manaCost} MP):</strong> {c.activeSpell.name} — {c.activeSpell.desc}
+                  </div>
+                  <div style={{ fontSize: 10, color: '#c2410c', lineHeight: 1.4 }}>
+                    <strong>Ultimate Lv.{c.ultimateSpell.unlockLevel} ({c.ultimateSpell.manaCost} MP):</strong> {c.ultimateSpell.name} — {c.ultimateSpell.desc}
+                  </div>
+                  <div style={{ fontSize: 10, color: '#047857', lineHeight: 1.4 }}>
+                    <strong>{c.masteryName}:</strong> {c.masteryDesc}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div style={{ padding: '12px 16px 14px', borderTop: '1px solid rgba(133,108,72,0.14)', background: '#fffaf0' }}>
+          <button
+            id="confirmClassBtn"
+            className="btn-gold"
+            onClick={() => onConfirm(selectedId, !allowClose ? heroName.trim() : undefined)}
+          >
+            <Icon name="sparkles" size={16} />
+            <span>{allowClose ? 'เปลี่ยนสายจอมเวทย์นี้' : 'เริ่มต้นการเดินทาง'}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface ResultModalProps {
+  summary: SessionResultSummary | null;
+  currentMana: number;
+  maxMana: number;
+  nextBreakSuggestion: TimerMode;
+  shortBreakMins: number;
+  longBreakMins: number;
+  onClose: () => void;
+  onStartSuggestedBreak: (mode: TimerMode) => void;
+}
+
+export const ResultModal: React.FC<ResultModalProps> = ({
+  summary,
+  currentMana,
+  maxMana,
+  nextBreakSuggestion,
+  shortBreakMins,
+  longBreakMins,
+  onClose,
+  onStartSuggestedBreak,
+}) => {
+  if (!summary) return null;
+
+  const isBreak = summary.mode !== 'focus';
+  const tierInfo = summary.defeatedEnc ? getTierMeta(summary.defeatedEnc.tier) : null;
+
+  return (
+    <div className="modal-backdrop">
+      <div className="surface-card surface-card-gold" style={{ width: '100%', maxWidth: 400, padding: 22, textAlign: 'center' }}>
+        <div
+          style={{
+            margin: '0 auto 12px',
+            width: 56,
+            height: 56,
+            borderRadius: 16,
+            background: isBreak ? '#d1fae5' : '#fef3c7',
+            border: `1.5px solid ${isBreak ? '#10b981' : '#f59e0b'}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: isBreak ? '#059669' : '#d97706',
+          }}
+        >
+          <Icon name={isBreak ? 'coffee' : summary.defeatedEnc ? 'crown' : 'flame'} size={28} />
+        </div>
+
+        <p className="eyebrow" style={{ color: isBreak ? '#059669' : '#b45309' }}>
+          {isBreak
+            ? 'พักผ่อนสำเร็จ · ฟื้นฟูมานา'
+            : summary.defeatedEnc
+              ? `พิชิต${tierInfo?.label}สำเร็จ!`
+              : summary.leveledUp
+                ? `LEVEL UP! · ขึ้นสู่เลเวล ${summary.newLevel}`
+                : 'โฟกัสสำเร็จ! · สมาธิสัมฤทธิ์ผล'}
+        </p>
+
+        <h3 className="font-display" style={{ fontSize: 26, fontWeight: 700, margin: '6px 0 0' }}>
+          {isBreak
+            ? 'พลังจิตและมานาฟื้นฟูแล้ว!'
+            : summary.defeatedEnc
+              ? `พิชิต ${summary.defeatedEnc.thName}!`
+              : summary.leveledUp
+                ? `เลื่อนขั้นเป็นเลเวล ${summary.newLevel}!`
+                : `โฟกัสครบ ${summary.mins} นาทีแล้ว`}
+        </h3>
+
+        <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '8px 0 0', lineHeight: 1.55 }}>
+          {isBreak
+            ? `ฟื้นฟู Mana +${summary.breakManaRestored || 20} MP (ปัจจุบัน ${currentMana}/${maxMana} MP) พร้อมลุยรอบโฟกัสถัดไป`
+            : summary.defeatedEnc
+              ? `คุณปราบ ${summary.defeatedEnc.name} สำเร็จ รับโบนัส +${summary.defeatedEnc.rewardXp} XP และ +${summary.defeatedEnc.rewardShards} Shards!`
+              : `ฟื้นฟู Mana +${summary.rewards?.manaGain || 35} MP (ปัจจุบัน ${currentMana}/${maxMana} MP)`}
+        </p>
+
+        {(summary.skillPointsGained ?? 0) > 0 && (
+          <div
+            style={{
+              marginTop: 10,
+              padding: '7px 12px',
+              borderRadius: 10,
+              background: '#fef3c7',
+              border: '1px solid #f59e0b',
+              color: '#92400e',
+              fontSize: 12,
+              fontWeight: 700,
+            }}
+          >
+            ✦ ได้รับ +{summary.skillPointsGained} Skill Point สำหรับอัปเกรดสกิลทรี!
+          </div>
+        )}
+
+        {summary.chestDrop && (
+          <div
+            style={{
+              marginTop: 10,
+              padding: '9px 12px',
+              borderRadius: 11,
+              background: '#fffbeb',
+              border: '1.5px solid #f59e0b',
+              color: '#92400e',
+              fontSize: 12,
+              textAlign: 'left',
+            }}
+          >
+            <div style={{ fontWeight: 800 }}>🎁 ดรอปพิเศษ: {summary.chestDrop.title}!</div>
+            <div style={{ fontSize: 11, marginTop: 2 }}>{summary.chestDrop.desc}</div>
+          </div>
+        )}
+
+        {summary.completedTaskTitle && (
+          <div
+            style={{
+              marginTop: 10,
+              padding: '7px 12px',
+              borderRadius: 10,
+              background: '#d1fae5',
+              border: '1px solid #34d399',
+              color: '#065f46',
+              fontSize: 12,
+              fontWeight: 700,
+            }}
+          >
+            ✓ ทำภารกิจ &quot;{summary.completedTaskTitle}&quot; ครบเป้าหมาย! (+15 XP, +5 Shards)
+          </div>
+        )}
+
+        {!isBreak && summary.rewards && (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, margin: '15px 0' }}>
+              <div className="surface-inset" style={{ padding: 10 }}>
+                <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>XP ที่ได้รับ</div>
+                <div className="tabular-nums" style={{ fontSize: 17, fontWeight: 800, color: '#b45309', marginTop: 3 }}>
+                  +{summary.rewards.xp}
+                </div>
+              </div>
+              <div className="surface-inset" style={{ padding: 10 }}>
+                <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>ดาเมจที่ทำ</div>
+                <div className="tabular-nums" style={{ fontSize: 17, fontWeight: 800, color: '#e11d48', marginTop: 3 }}>
+                  -{summary.rewards.damage}{summary.rewards.isCrit ? '!' : ''}
+                </div>
+              </div>
+              <div className="surface-inset" style={{ padding: 10 }}>
+                <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>Veil Shards</div>
+                <div className="tabular-nums" style={{ fontSize: 17, fontWeight: 800, color: '#0284c7', marginTop: 3 }}>
+                  +{summary.rewards.shards}
+                </div>
+              </div>
+            </div>
+
+            {summary.rewards.notes.length > 0 && (
+              <div
+                className="surface-inset"
+                style={{ padding: '10px 12px', textAlign: 'left', marginBottom: 14, display: 'flex', flexDirection: 'column', gap: 3 }}
+              >
+                <div style={{ fontSize: 11, fontWeight: 800, color: '#b45309', marginBottom: 2 }}>
+                  สกิลและโบนัสที่ทำงาน:
+                </div>
+                {summary.rewards.notes.map((n, idx) => (
+                  <div key={idx} style={{ fontSize: 11, color: 'var(--text-secondary)' }}>• {n}</div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
+          {!isBreak && (
+            <button
+              className="btn-outline-gold"
+              onClick={() => onStartSuggestedBreak(nextBreakSuggestion)}
+            >
+              <Icon name="coffee" size={15} />
+              <span>
+                {nextBreakSuggestion === 'longBreak'
+                  ? `ครบ 4 รอบแล้ว! เริ่มพักยาว (${longBreakMins} นาที)`
+                  : `เริ่มพักสั้น (${shortBreakMins} นาที · +20 MP)`}
+              </span>
+            </button>
+          )}
+          <button id="closeResultBtn" className="btn-gold" onClick={onClose}>
+            {isBreak ? 'กลับสู่ลานโฟกัส' : 'รับรางวัลและไปต่อ'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface CustomMinModalProps {
+  open: boolean;
+  currentMinutes: number;
+  onCancel: () => void;
+  onSave: (mins: number) => void;
+}
+
+export const CustomMinModal: React.FC<CustomMinModalProps> = ({ open, currentMinutes, onCancel, onSave }) => {
+  const [val, setVal] = useState(String(currentMinutes));
+  if (!open) return null;
+
+  return (
+    <div className="modal-backdrop">
+      <div className="surface-card" style={{ width: '100%', maxWidth: 340, padding: 20 }}>
+        <h3 className="font-display" style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>กำหนดเวลาโฟกัส</h3>
+        <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 12px' }}>ใส่จำนวนนาทีที่ต้องการ (5 – 120 นาที)</p>
+        <input
+          type="number"
+          min={5}
+          max={120}
+          value={val}
+          onChange={(e) => setVal(e.target.value)}
+          className="text-input tabular-nums"
+          style={{ textAlign: 'center', fontSize: 20, fontWeight: 700 }}
+        />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 14 }}>
+          <button className="btn-subtle" onClick={onCancel}>ยกเลิก</button>
+          <button
+            className="btn-gold"
+            style={{ padding: '10px 14px', fontSize: 13 }}
+            onClick={() => onSave(Math.max(5, Math.min(120, Number(val) || 25)))}
+          >
+            ตกลง
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface ConfirmModalProps {
+  open: boolean;
+  title: string;
+  body: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}
+
+export const ConfirmModal: React.FC<ConfirmModalProps> = ({ open, title, body, onCancel, onConfirm }) => {
+  if (!open) return null;
+  return (
+    <div className="modal-backdrop">
+      <div className="surface-card" style={{ width: '100%', maxWidth: 360, padding: 20 }}>
+        <h3 className="font-display" style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>{title}</h3>
+        <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '8px 0 18px', lineHeight: 1.55 }}>{body}</p>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <button className="btn-subtle" onClick={onCancel}>ยกเลิก</button>
+          <button className="btn-danger" style={{ padding: '10px 14px', borderRadius: 11 }} onClick={onConfirm}>
+            ยืนยัน
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
