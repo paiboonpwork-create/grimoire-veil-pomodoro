@@ -70,7 +70,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
         <button id="homeSwitchClassBtn" className="btn-outline-gold" onClick={onOpenClassModal} style={{ padding: '7px 12px', fontSize: 12, borderRadius: 12 }}>
           <Icon name="sparkles" size={14} />
-          <span>12 สายเวทย์</span>
+          <span>20 สายเวทย์</span>
         </button>
       </header>
 

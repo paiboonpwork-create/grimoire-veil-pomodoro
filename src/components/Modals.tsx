@@ -13,6 +13,15 @@ interface ClassModalProps {
   onConfirm: (classId: MageClassId, heroName?: string) => void;
 }
 
+type ClassFilterId = 'all' | 'damage' | 'xp' | 'shards' | 'utility';
+
+const CLASS_FILTER_GROUPS: Record<Exclude<ClassFilterId, 'all'>, MageClassId[]> = {
+  damage: ['pyromancer', 'voidweaver', 'stormcaller', 'bloodmage', 'geomancer', 'spellblade', 'dragonmage'],
+  xp: ['chronomancer', 'cryomancer', 'paladin_sage', 'astromancer', 'druid', 'arcanebard'],
+  shards: ['runesmith', 'alchemist', 'illusionist', 'necromancer', 'artificer'],
+  utility: ['summoner', 'hydromancer', 'astromancer', 'druid', 'arcanebard'],
+};
+
 export const ClassModal: React.FC<ClassModalProps> = ({
   open,
   allowClose,
@@ -23,8 +32,12 @@ export const ClassModal: React.FC<ClassModalProps> = ({
 }) => {
   const [selectedId, setSelectedId] = useState<MageClassId>(initialClassId);
   const [heroName, setHeroName] = useState(initialHeroName);
+  const [filter, setFilter] = useState<ClassFilterId>('all');
 
   if (!open) return null;
+
+  const visibleClasses =
+    filter === 'all' ? MAGE_CLASSES : MAGE_CLASSES.filter((c) => CLASS_FILTER_GROUPS[filter].includes(c.id));
 
   return (
     <div className="modal-backdrop">
@@ -32,7 +45,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
         <div style={{ padding: '16px 16px 12px', borderBottom: '1px solid var(--divider-color)' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
             <div>
-              <p className="eyebrow">ARCANE ACADEMY · 12 สายจอมเวทย์ (พัฒนาได้ 3 ขั้น)</p>
+              <p className="eyebrow">ARCANE ACADEMY · 20 สายจอมเวทย์ (60 ขั้นอาชีพ)</p>
               <h2 className="font-display" style={{ fontSize: 25, fontWeight: 700, margin: '3px 0 0' }}>
                 เลือกเส้นทางจอมเวทย์
               </h2>
@@ -49,6 +62,39 @@ export const ClassModal: React.FC<ClassModalProps> = ({
             <strong style={{ color: 'var(--text-emerald-accent)' }}>Mastery Lv.3</strong> และ{' '}
             <strong style={{ color: 'var(--text-ult-accent)' }}>Ultimate Lv.5</strong>
           </p>
+
+          {/* Playstyle filter pills for easy browsing of 20 classes */}
+          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 9 }}>
+            {(
+              [
+                { id: 'all', label: `ทั้งหมด (${MAGE_CLASSES.length})` },
+                { id: 'damage', label: 'สายตีแรง/คริ' },
+                { id: 'xp', label: 'สายอัปเวล XP' },
+                { id: 'shards', label: 'สายฟาร์ม Shards' },
+                { id: 'utility', label: 'สาย MP/สมดุล' },
+              ] as { id: ClassFilterId; label: string }[]
+            ).map((tab) => {
+              const active = filter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilter(tab.id)}
+                  style={{
+                    padding: '4px 9px',
+                    borderRadius: 999,
+                    fontSize: 10,
+                    fontWeight: 700,
+                    background: active ? 'var(--chip-gold-bg)' : 'var(--card-item-bg)',
+                    border: `1px solid ${active ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
+                    color: active ? 'var(--chip-gold-text)' : 'var(--text-secondary)',
+                  }}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
 
           {!allowClose && (
             <div style={{ marginTop: 12 }}>
@@ -69,7 +115,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
         </div>
 
         <div style={{ padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, flex: 1 }}>
-          {MAGE_CLASSES.map((c) => {
+          {visibleClasses.map((c) => {
             const selected = c.id === selectedId;
             const [evo2, evo3] = c.evolutions;
             return (

@@ -139,15 +139,19 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
 
       const isUlt = isFinisher || spell === 'ultimate';
       const kind: PixelProjectile['kind'] =
-        mc.id === 'stormcaller' || mc.id === 'paladin_sage'
+        mc.id === 'stormcaller' || mc.id === 'paladin_sage' || mc.id === 'astromancer' || mc.id === 'geomancer'
           ? 'bolt'
-          : mc.id === 'cryomancer' || mc.id === 'bloodmage'
+          : mc.id === 'cryomancer' ||
+              mc.id === 'bloodmage' ||
+              mc.id === 'spellblade' ||
+              mc.id === 'hydromancer' ||
+              mc.id === 'dragonmage'
             ? 'lance'
             : mc.id === 'alchemist'
               ? 'potion'
               : mc.id === 'summoner'
                 ? 'owl'
-                : mc.id === 'necromancer' || mc.id === 'voidweaver'
+                : mc.id === 'necromancer' || mc.id === 'voidweaver' || mc.id === 'druid' || mc.id === 'arcanebard'
                   ? 'wisp'
                   : 'orb';
 

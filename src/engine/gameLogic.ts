@@ -82,11 +82,20 @@ export function getClassDisplayInfo(state: GameState, classId: MageClassId = sta
 }
 
 export function getEffectiveMaxMana(state: GameState): number {
-  const necroBonus = state.classId === 'necromancer' && state.level >= 3 ? 20 : 0;
+  const masteryManaBonus =
+    state.level >= 3
+      ? state.classId === 'necromancer'
+        ? 20
+        : state.classId === 'astromancer'
+          ? 25
+          : state.classId === 'dragonmage'
+            ? 20
+            : 0
+      : 0;
   const cls = getMageClass(state.classId);
   const evo = getActiveEvolution(cls, getClassRank(state));
   const evoMana = evo ? evo.manaBonus : 0;
-  return 100 + (state.talents.mana_reservoir || 0) * 15 + necroBonus + evoMana;
+  return 100 + (state.talents.mana_reservoir || 0) * 15 + masteryManaBonus + evoMana;
 }
 
 export function createInitialState(): GameState {
@@ -308,6 +317,7 @@ export function getSpellCost(cls: MageClass, slot: SpellSlot, level: number, ran
   if (slot === 'none') return 0;
   let cost = slot === 'ultimate' ? cls.ultimateSpell.manaCost : cls.activeSpell.manaCost;
   if (cls.id === 'stormcaller' && level >= 3) cost = Math.max(15, cost - 10);
+  if (cls.id === 'hydromancer') cost = Math.max(15, Math.round(cost * 0.8));
   const evo = getActiveEvolution(cls, rank);
   if (evo && evo.manaCostDiscount > 0) {
     cost = Math.max(15, Math.round(cost * (1 - evo.manaCostDiscount)));
@@ -621,6 +631,106 @@ export function calculateSessionRewards(
       xpMult += 0.15;
       notes.push('Eternal Vessel (Lv.3): +20 Max MP, +15% XP');
     }
+  } else if (cls.id === 'astromancer') {
+    const hour = new Date().getHours();
+    const isStarlightHour = hour >= 20 || hour < 9;
+    if (isStarlightHour) {
+      xpMult += 0.25;
+      dmgMult += 0.2;
+      notes.push('Celestial Alignment (เวลาทอง): +25% XP, +20% ดาเมจ');
+    } else {
+      xpMult += 0.15;
+      notes.push('Celestial Alignment: +15% XP');
+    }
+    if (isMastery) {
+      bonusManaRestore += 12;
+      notes.push('Cosmic Observatory (Lv.3): +25 Max MP, ฟื้น Mana +12');
+    }
+  } else if (cls.id === 'druid') {
+    const stacks = Math.min(5, Math.max(1, state.todaySessions + 1));
+    dmgMult += stacks * 0.1;
+    xpMult += stacks * 0.08;
+    notes.push(`World Tree Growth (รอบที่ ${stacks}): +${stacks * 10}% ดาเมจ, +${stacks * 8}% XP`);
+    if (isMastery) {
+      shardMult += 0.2;
+      bonusManaRestore += 15;
+      notes.push('Forest Sanctuary (Lv.3): +20% Shards, ฟื้น Mana +15');
+    }
+  } else if (cls.id === 'geomancer') {
+    flatDmg += 15;
+    if (isBossOrMini) {
+      dmgMult += 0.3;
+      notes.push('Tectonic Might: +15 ดาเมจคงที่ & ตีบอส +30%');
+    } else {
+      notes.push('Tectonic Might: +15 ดาเมจคงที่');
+    }
+    if (isMastery && equipped.length > 0) {
+      flatDmg += 18;
+      xpMult += 0.12;
+      notes.push('Obsidian Core (Lv.3): +18 ดาเมจคงที่, +12% XP');
+    }
+  } else if (cls.id === 'hydromancer') {
+    if (categoryId === 'reading' || categoryId === 'study' || categoryId === 'notes') {
+      xpMult += 0.22;
+      notes.push('Tidal Flow: ประหยัด MP 20%, +22% XP อ่าน/สรุปโน้ต');
+    } else {
+      notes.push('Tidal Flow: ประหยัดค่าร่ายเวทย์ 20%');
+    }
+    if (isMastery) {
+      bonusManaRestore += 18;
+      dmgMult += 0.15;
+      notes.push('Oceanic Calm (Lv.3): ฟื้น Mana +18, +15% ดาเมจ');
+    }
+  } else if (cls.id === 'spellblade') {
+    critChance += 0.3;
+    critMultiplier = Math.max(critMultiplier, isMastery ? 1.85 : 1.6);
+    if (categoryId === 'exam' || categoryId === 'work') {
+      dmgMult += 0.25;
+      notes.push('Runic Edge: +30% คริติคอล, โหมดสอบ/งาน +25% ดาเมจ');
+    } else {
+      notes.push('Runic Edge: +30% คริติคอล');
+    }
+    if (isMastery) {
+      xpMult += 0.15;
+      notes.push('Blade Resonance (Lv.3): คริติคอล x1.85, +15% XP');
+    }
+  } else if (cls.id === 'arcanebard') {
+    xpMult += 0.18;
+    shardMult += 0.25;
+    const musicActive =
+      (state.bgmEnabled && state.bgmTrack !== 'off') || (state.ambientEnabled && state.ambientSound !== 'off');
+    if (musicActive) {
+      xpMult += 0.12;
+      notes.push('Symphony of Focus (คู่เสียงเพลง): +30% XP, +25% Shards');
+    } else {
+      notes.push('Symphony of Focus: +18% XP, +25% Shards');
+    }
+    if (isMastery) {
+      flatXp += 15;
+      flatShards += 8;
+      notes.push('Golden Aria (Lv.3): +15 XP, +8 Shards');
+    }
+  } else if (cls.id === 'artificer') {
+    const gearCount = Math.min(3, equipped.length);
+    if (gearCount > 0) {
+      dmgMult += gearCount * 0.12;
+      shardMult += gearCount * 0.15;
+      notes.push(`Arcane Engineering (${gearCount} ชิ้น): +${gearCount * 12}% ดาเมจ, +${gearCount * 15}% Shards`);
+    }
+    if (isMastery) {
+      xpMult += 0.15;
+      flatShards += 10;
+      notes.push('Masterwork Blueprint (Lv.3): +15% XP, +10 Shards');
+    }
+  } else if (cls.id === 'dragonmage') {
+    const lvlScale = Math.min(15, state.level);
+    dmgMult += lvlScale * 0.03;
+    xpMult += lvlScale * 0.02;
+    notes.push(`Draconic Bloodline (Lv.${lvlScale}): +${lvlScale * 3}% ดาเมจ, +${lvlScale * 2}% XP`);
+    if (isMastery && isBossOrMini) {
+      dmgMult += 0.25;
+      notes.push('Ancient Scales (Lv.3): +20 Max MP, ตีบอส +25%');
+    }
   }
 
   // Active Spell I (Basic) or Ultimate Spell II (Lv.5)
@@ -671,6 +781,40 @@ export function calculateSessionRewards(
       flatDmg += 30;
       shardMult += 0.3;
       notes.push(`✦ เวทย์ ${cls.activeSpell.name}: +30 ดาเมจวิญญาณ, +30% Shards`);
+    } else if (cls.id === 'astromancer') {
+      flatDmg += 30;
+      xpMult += 0.25;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: ฝนดาวตก +30 HP, +25% XP`);
+    } else if (cls.id === 'druid') {
+      dmgMult += 0.35;
+      flatXp += 15;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: +35% ดาเมจ, +15 XP`);
+    } else if (cls.id === 'geomancer') {
+      dmgMult += 0.55;
+      shardMult += 0.15;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: เศษศิลา +55% ดาเมจ, +15% Shards`);
+    } else if (cls.id === 'hydromancer') {
+      dmgMult += 0.35;
+      xpMult += 0.25;
+      bonusManaRestore += 10;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: +35% ดาเมจ, +25% XP, +10 MP`);
+    } else if (cls.id === 'spellblade') {
+      dmgMult += 0.45;
+      critChance += 0.35;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: +45% ดาเมจ, +35% คริติคอล`);
+    } else if (cls.id === 'arcanebard') {
+      xpMult += 0.3;
+      dmgMult += 0.3;
+      shardMult += 0.35;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: +30% XP/ดาเมจ, +35% Shards`);
+    } else if (cls.id === 'artificer') {
+      flatDmg += 40;
+      shardMult += 0.4;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: ป้อมปืน +40 HP, +40% Shards`);
+    } else if (cls.id === 'dragonmage') {
+      dmgMult += 0.55;
+      flatDmg += 25;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: เพลิงมังกร +55% ดาเมจ, +25 HP`);
     }
   } else if (spellSlot === 'ultimate') {
     if (cls.id === 'pyromancer') {
@@ -727,6 +871,45 @@ export function calculateSessionRewards(
       flatDmg += 65;
       shardMult *= 1.8;
       notes.push(`💀 ท่าไม้ตาย ${cls.ultimateSpell.name}: คมเคียว +65 HP และ Shards x1.8`);
+    } else if (cls.id === 'astromancer') {
+      flatDmg += 60;
+      xpMult += 0.45;
+      shardMult += 0.3;
+      notes.push(`🌟 ท่าไม้ตาย ${cls.ultimateSpell.name}: ซูเปอร์โนวา +60 HP, +45% XP, +30% Shards`);
+    } else if (cls.id === 'druid') {
+      dmgMult += 0.6;
+      xpMult += 0.35;
+      bonusManaRestore += 25;
+      notes.push(`🌿 ท่าไม้ตาย ${cls.ultimateSpell.name}: พฤกษาโลก +60% ดาเมจ, +35% XP, +25 MP`);
+    } else if (cls.id === 'geomancer') {
+      flatDmg += 85;
+      dmgMult += 0.45;
+      notes.push(`🪨 ท่าไม้ตาย ${cls.ultimateSpell.name}: อุกกาบาต +85 HP และ +45% ดาเมจ`);
+    } else if (cls.id === 'hydromancer') {
+      dmgMult += 0.5;
+      xpMult += 0.5;
+      bonusManaRestore += 35;
+      notes.push(`🌊 ท่าไม้ตาย ${cls.ultimateSpell.name}: มหาคลื่น +50% ดาเมจ/XP และ +35 MP`);
+    } else if (cls.id === 'spellblade') {
+      isCrit = true;
+      critMultiplier = Math.max(critMultiplier, 2.3);
+      flatDmg += 40;
+      notes.push(`⚔️ ท่าไม้ตาย ${cls.ultimateSpell.name}: คริติคอล x2.3 และฟันเสริม +40 HP`);
+    } else if (cls.id === 'arcanebard') {
+      xpMult *= 1.5;
+      shardMult += 0.5;
+      flatDmg += 45;
+      notes.push(`🎵 ท่าไม้ตาย ${cls.ultimateSpell.name}: มหาซิมโฟนี XP x1.5, +50% Shards, +45 HP`);
+    } else if (cls.id === 'artificer') {
+      flatDmg += 75;
+      dmgMult += 0.5;
+      shardMult *= 1.7;
+      notes.push(`⚙️ ท่าไม้ตาย ${cls.ultimateSpell.name}: ปืนใหญ่อีเธอร์ +75 HP, +50% ดาเมจ, Shards x1.7`);
+    } else if (cls.id === 'dragonmage') {
+      flatDmg += 90;
+      dmgMult += 0.65;
+      xpMult += 0.35;
+      notes.push(`🐉 ท่าไม้ตาย ${cls.ultimateSpell.name}: พิโรธมังกร +90 HP, +65% ดาเมจ, +35% XP`);
     }
   }
 

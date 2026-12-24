@@ -114,7 +114,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       id: 'collector',
       title: 'นักสะสมแห่งสถาบันเวทมนตร์',
       items: [
-        { name: 'นักทดลองศาสตร์เวทย์', desc: 'ลองเปลี่ยนสายอาชีพอย่างน้อย 3 สาย', done: (state.classesTried?.length || 1) >= 3 },
+        { name: 'นักทดลองศาสตร์เวทย์', desc: `ลองเปลี่ยนสายอาชีพอย่างน้อย 3 สาย (${state.classesTried?.length || 1}/20)`, done: (state.classesTried?.length || 1) >= 3 },
+        { name: 'ปรมาจารย์ 10 สายเวทย์', desc: `ลองฝึกฝนสายอาชีพครบ 10 สาย (${state.classesTried?.length || 1}/20)`, done: (state.classesTried?.length || 1) >= 10 },
+        { name: 'มหาปราชญ์ครบ 20 สาย', desc: `เชี่ยวชาญครบทั้ง 20 สายจอมเวทย์ (${state.classesTried?.length || 1}/20)`, done: (state.classesTried?.length || 1) >= 20 },
         { name: 'นักล่าหีบสมบัติ', desc: 'เปิดหีบสมบัติบอสอย่างน้อย 3 หีบ', done: (state.totalChestsOpened || 0) >= 3 },
         { name: 'คัมภีร์อสูรครึ่งเล่ม', desc: 'ปราบมอนสเตอร์ครบ 15 ชนิด', done: state.defeatedBossIds.length >= 15 },
       ],

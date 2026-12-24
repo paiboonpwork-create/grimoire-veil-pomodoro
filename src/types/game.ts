@@ -12,7 +12,15 @@ export type MageClassId =
   | 'bloodmage'
   | 'paladin_sage'
   | 'illusionist'
-  | 'necromancer';
+  | 'necromancer'
+  | 'astromancer'
+  | 'druid'
+  | 'geomancer'
+  | 'hydromancer'
+  | 'spellblade'
+  | 'arcanebard'
+  | 'artificer'
+  | 'dragonmage';
 
 export type FocusCategoryId = 'study' | 'exam' | 'reading' | 'work' | 'notes' | 'open';
 

@@ -40,8 +40,28 @@ export interface MageVisualPalette {
     | 'blood_collar'
     | 'paladin_crown'
     | 'mirror_mask'
-    | 'necro_hood';
-  weaponStyle: 'staff' | 'grimoire' | 'lantern' | 'flask' | 'sunblade' | 'hourglass' | 'mirror_orb' | 'frost_spire';
+    | 'necro_hood'
+    | 'druid_antlers'
+    | 'coral_tiara'
+    | 'bard_plume'
+    | 'dragon_horns';
+  weaponStyle:
+    | 'staff'
+    | 'grimoire'
+    | 'lantern'
+    | 'flask'
+    | 'sunblade'
+    | 'hourglass'
+    | 'mirror_orb'
+    | 'frost_spire'
+    | 'astrolabe'
+    | 'trident'
+    | 'arcane_blade'
+    | 'harp_lute'
+    | 'aether_cannon'
+    | 'earth_scepter'
+    | 'nature_staff'
+    | 'dragon_scepter';
   wingStyle:
     | 'phoenix'
     | 'clockwork'
@@ -54,7 +74,14 @@ export interface MageVisualPalette {
     | 'vampire'
     | 'seraph'
     | 'mirrors'
-    | 'wraith';
+    | 'wraith'
+    | 'galaxy'
+    | 'worldtree'
+    | 'monoliths'
+    | 'tidal'
+    | 'blades'
+    | 'symphony'
+    | 'dragon';
 }
 
 export function getMagePalette64(classId: MageClass['id']): MageVisualPalette {
@@ -346,6 +373,198 @@ export function getMagePalette64(classId: MageClass['id']): MageVisualPalette {
       hatStyle: 'necro_hood',
       weaponStyle: 'lantern',
       wingStyle: 'wraith',
+    },
+    astromancer: {
+      robe: '#252a64',
+      robeDark: '#14173c',
+      robeLight: '#3b4291',
+      trim: '#fbbf24',
+      r2Robe: '#1e225c',
+      r2RobeDark: '#0f1238',
+      r2Trim: '#fcd34d',
+      r2Cape: '#4f46e5',
+      r3Robe: '#171747',
+      r3RobeDark: '#0b0b29',
+      r3Trim: '#fef08a',
+      r3Cape: '#6366f1',
+      skin: '#f2d3be',
+      skinShade: '#d0ac95',
+      hair: '#e2e8f0',
+      hairLight: '#ffffff',
+      eye: '#818cf8',
+      magic: '#818cf8',
+      magicCore: '#fef08a',
+      hatStyle: 'star_hat',
+      weaponStyle: 'astrolabe',
+      wingStyle: 'galaxy',
+    },
+    druid: {
+      robe: '#1c5238',
+      robeDark: '#0f3020',
+      robeLight: '#2b7350',
+      trim: '#a3e635',
+      r2Robe: '#14452f',
+      r2RobeDark: '#0a261a',
+      r2Trim: '#fde047',
+      r2Cape: '#15803d',
+      r3Robe: '#0f3d29',
+      r3RobeDark: '#062115',
+      r3Trim: '#fef08a',
+      r3Cape: '#10b981',
+      skin: '#f2d0b4',
+      skinShade: '#cfab8e',
+      hair: '#d6d3d1',
+      hairLight: '#f5f5f4',
+      eye: '#10b981',
+      magic: '#10b981',
+      magicCore: '#d9f99d',
+      hatStyle: 'druid_antlers',
+      weaponStyle: 'nature_staff',
+      wingStyle: 'worldtree',
+    },
+    geomancer: {
+      robe: '#664829',
+      robeDark: '#3d2a16',
+      robeLight: '#8a633b',
+      trim: '#f59e0b',
+      r2Robe: '#52381c',
+      r2RobeDark: '#2e1e0d',
+      r2Trim: '#fbbf24',
+      r2Cape: '#92400e',
+      r3Robe: '#3d2a14',
+      r3RobeDark: '#211508',
+      r3Trim: '#fde047',
+      r3Cape: '#d97706',
+      skin: '#e0b38d',
+      skinShade: '#b88b66',
+      hair: '#78716c',
+      hairLight: '#a8a29e',
+      eye: '#f59e0b',
+      magic: '#f59e0b',
+      magicCore: '#fef3c7',
+      hatStyle: 'rune_helm',
+      weaponStyle: 'earth_scepter',
+      wingStyle: 'monoliths',
+    },
+    hydromancer: {
+      robe: '#125e70',
+      robeDark: '#0a3945',
+      robeLight: '#1c839c',
+      trim: '#99f6e4',
+      r2Robe: '#0e4c63',
+      r2RobeDark: '#072a38',
+      r2Trim: '#67e8f9',
+      r2Cape: '#0891b2',
+      r3Robe: '#0c3f59',
+      r3RobeDark: '#052130',
+      r3Trim: '#e0f2fe',
+      r3Cape: '#06b6d4',
+      skin: '#f2d3c2',
+      skinShade: '#cfb09f',
+      hair: '#38bdf8',
+      hairLight: '#bae6fd',
+      eye: '#06b6d4',
+      magic: '#06b6d4',
+      magicCore: '#cffafe',
+      hatStyle: 'coral_tiara',
+      weaponStyle: 'trident',
+      wingStyle: 'tidal',
+    },
+    spellblade: {
+      robe: '#5e1a2f',
+      robeDark: '#330d19',
+      robeLight: '#852443',
+      trim: '#cbd5e1',
+      r2Robe: '#4c142a',
+      r2RobeDark: '#260814',
+      r2Trim: '#f472b6',
+      r2Cape: '#be123c',
+      r3Robe: '#380e24',
+      r3RobeDark: '#1c0511',
+      r3Trim: '#e0f2fe',
+      r3Cape: '#f43f5e',
+      skin: '#f0cbb0',
+      skinShade: '#cca58b',
+      hair: '#1e1b4b',
+      hairLight: '#4338ca',
+      eye: '#f43f5e',
+      magic: '#f43f5e',
+      magicCore: '#bae6fd',
+      hatStyle: 'blood_collar',
+      weaponStyle: 'arcane_blade',
+      wingStyle: 'blades',
+    },
+    arcanebard: {
+      robe: '#8a1c4a',
+      robeDark: '#520f2c',
+      robeLight: '#b82965',
+      trim: '#fbbf24',
+      r2Robe: '#781542',
+      r2RobeDark: '#420a24',
+      r2Trim: '#fde047',
+      r2Cape: '#db2777',
+      r3Robe: '#610f39',
+      r3RobeDark: '#36071f',
+      r3Trim: '#fef08a',
+      r3Cape: '#ec4899',
+      skin: '#f5d2bc',
+      skinShade: '#d4ae98',
+      hair: '#785746',
+      hairLight: '#a67f68',
+      eye: '#ec4899',
+      magic: '#ec4899',
+      magicCore: '#fef08a',
+      hatStyle: 'bard_plume',
+      weaponStyle: 'harp_lute',
+      wingStyle: 'symphony',
+    },
+    artificer: {
+      robe: '#6e4726',
+      robeDark: '#422914',
+      robeLight: '#946338',
+      trim: '#f59e0b',
+      r2Robe: '#5c381c',
+      r2RobeDark: '#331e0e',
+      r2Trim: '#fbbf24',
+      r2Cape: '#b45309',
+      r3Robe: '#472a12',
+      r3RobeDark: '#261508',
+      r3Trim: '#fde047',
+      r3Cape: '#d97706',
+      skin: '#f0caa8',
+      skinShade: '#cfa684',
+      hair: '#7c3f1d',
+      hairLight: '#b45f2c',
+      eye: '#38bdf8',
+      magic: '#38bdf8',
+      magicCore: '#fef08a',
+      hatStyle: 'alch_goggles',
+      weaponStyle: 'aether_cannon',
+      wingStyle: 'clockwork',
+    },
+    dragonmage: {
+      robe: '#7f141b',
+      robeDark: '#47090d',
+      robeLight: '#ab1f28',
+      trim: '#f59e0b',
+      r2Robe: '#6e0d14',
+      r2RobeDark: '#380509',
+      r2Trim: '#fbbf24',
+      r2Cape: '#dc2626',
+      r3Robe: '#54080e',
+      r3RobeDark: '#290306',
+      r3Trim: '#fef08a',
+      r3Cape: '#ef4444',
+      skin: '#f0cab0',
+      skinShade: '#cda68c',
+      hair: '#5c3c28',
+      hairLight: '#8c5f42',
+      eye: '#fbbf24',
+      magic: '#ef4444',
+      magicCore: '#fef08a',
+      hatStyle: 'dragon_horns',
+      weaponStyle: 'dragon_scepter',
+      wingStyle: 'dragon',
     },
   };
   return map[classId] || map.pyromancer;
@@ -677,6 +896,83 @@ function drawRank3BackRegalia(
       pxOut(ctx, x + 12, by - 5 + flap, 12, 6, '#fbcfe8', '#500724');
       break;
     }
+    case 'galaxy': {
+      // Swirling Cosmic Astrolabe Halo & Starlight Nebula Wings
+      pxOut(ctx, x - 30, by - 16 + flap, 24, 6, '#4f46e5', '#1e1b4b');
+      pxOut(ctx, x - 26, by - 8 + flap, 20, 6, '#818cf8', '#1e1b4b');
+      px(ctx, x - 22, by + flap, 14, 5, '#fef08a');
+      pxOut(ctx, x + 12, by - 14 + flap, 18, 6, '#4f46e5', '#1e1b4b');
+      px(ctx, x + 14, by - 6 + flap, 12, 5, '#c7d2fe');
+      // Orbiting golden zodiac stars
+      const s1 = Math.round(Math.sin(tick * 0.14) * 3);
+      px(ctx, x - 32, by - 20 + s1, 4, 4, '#fef08a');
+      px(ctx, x + 22, by - 18 - s1, 4, 4, '#fef08a');
+      break;
+    }
+    case 'worldtree': {
+      // Emerald Living Leaf-Vine Wings + Glowing Blossoms
+      pxOut(ctx, x - 32, by - 14 + flap, 24, 7, '#15803d', '#052e16');
+      pxOut(ctx, x - 28, by - 6 + flap, 20, 7, '#10b981', '#052e16');
+      pxOut(ctx, x - 22, by + 2 + flap, 15, 6, '#a3e635', '#052e16');
+      pxOut(ctx, x + 12, by - 12 + flap, 18, 6, '#15803d', '#052e16');
+      pxOut(ctx, x + 12, by - 5 + flap, 14, 6, '#34d399', '#052e16');
+      px(ctx, x - 28, by - 12 + flap, 3, 3, '#fef08a');
+      px(ctx, x - 20, by - 2 + flap, 3, 3, '#fef08a');
+      break;
+    }
+    case 'monoliths': {
+      // Orbiting Runic Amber Stone Monolith Pillars
+      const bob1 = Math.round(Math.sin(tick * 0.1) * 3);
+      const bob2 = Math.round(Math.cos(tick * 0.1) * 3);
+      pxOut(ctx, x - 30, by - 16 + bob1, 9, 24, '#57534e', '#1c1917');
+      px(ctx, x - 27, by - 12 + bob1, 3, 16, '#f59e0b');
+      px(ctx, x - 27, by - 6 + bob1, 3, 4, '#fef08a');
+      pxOut(ctx, x + 18, by - 14 + bob2, 9, 22, '#57534e', '#1c1917');
+      px(ctx, x + 21, by - 10 + bob2, 3, 14, '#f59e0b');
+      break;
+    }
+    case 'tidal': {
+      // Surging Luminous Cyan Ocean-Wave Wings
+      pxOut(ctx, x - 32, by - 14 + flap, 24, 7, '#0891b2', '#083344');
+      pxOut(ctx, x - 28, by - 6 + flap, 20, 7, '#06b6d4', '#083344');
+      pxOut(ctx, x - 22, by + 2 + flap, 15, 6, '#a5f3fc', '#083344');
+      pxOut(ctx, x + 12, by - 12 + flap, 18, 6, '#0891b2', '#083344');
+      pxOut(ctx, x + 12, by - 5 + flap, 14, 6, '#67e8f9', '#083344');
+      break;
+    }
+    case 'blades': {
+      // Crossed Floating Spectral Energy Swords Behind Hero!
+      const hover = Math.round(Math.sin(tick * 0.14) * 2);
+      pxOut(ctx, x - 26, by - 22 + hover, 5, 34, '#f43f5e', '#4c0519');
+      px(ctx, x - 24, by - 20 + hover, 2, 30, '#e0f2fe');
+      pxOut(ctx, x - 18, by - 18 - hover, 5, 30, '#38bdf8', '#0c4a6e');
+      px(ctx, x - 16, by - 16 - hover, 2, 26, '#ffffff');
+      pxOut(ctx, x + 16, by - 20 + hover, 5, 32, '#f43f5e', '#4c0519');
+      px(ctx, x + 18, by - 18 + hover, 2, 28, '#e0f2fe');
+      break;
+    }
+    case 'symphony': {
+      // Radiant Rose-Gold Musical Aura Wings + Floating Golden Notes
+      pxOut(ctx, x - 30, by - 14 + flap, 22, 6, '#db2777', '#500724');
+      pxOut(ctx, x - 26, by - 7 + flap, 18, 6, '#f472b6', '#500724');
+      pxOut(ctx, x - 20, by + flap, 14, 6, '#fde047', '#500724');
+      pxOut(ctx, x + 12, by - 12 + flap, 16, 6, '#db2777', '#500724');
+      px(ctx, x + 14, by - 5 + flap, 12, 5, '#fef08a');
+      break;
+    }
+    case 'dragon': {
+      // Massive Imperial Crimson-Gold Dragon Wings!!
+      pxOut(ctx, x - 38, by - 20 + flap, 30, 8, '#991b1b', '#450a0a');
+      px(ctx, x - 36, by - 18 + flap, 26, 3, '#fbbf24');
+      pxOut(ctx, x - 34, by - 11 + flap, 26, 8, '#dc2626', '#450a0a');
+      pxOut(ctx, x - 26, by - 2 + flap, 18, 8, '#f97316', '#450a0a');
+      px(ctx, x - 22, by + 6 + flap, 12, 5, '#fef08a');
+      // Right dragon wing
+      pxOut(ctx, x + 12, by - 18 + flap, 22, 7, '#991b1b', '#450a0a');
+      px(ctx, x + 14, by - 16 + flap, 18, 3, '#fbbf24');
+      pxOut(ctx, x + 12, by - 10 + flap, 18, 7, '#dc2626', '#450a0a');
+      break;
+    }
     case 'phoenix':
     default: {
       // Blazing Solar Phoenix Wings
@@ -695,7 +991,7 @@ function drawRank3BackRegalia(
 
 /**
  * 64-Pixel Detailed Hero Mage Renderer!
- * Each of the 12 classes changes outfits, pauldrons, capes, headgear, weapons, and wings across Rank I / II / III.
+ * Each of the 20 classes changes outfits, pauldrons, capes, headgear, weapons, and wings across Rank I / II / III.
  */
 export function drawPixelMage64(
   ctx: CanvasRenderingContext2D,
@@ -932,6 +1228,69 @@ export function drawPixelMage64(
       }
       break;
     }
+    case 'druid_antlers': {
+      // Emerald Living Wooden Antler Crown + Leaf Blossoms
+      pxOut(ctx, x - 7, by - 15, 19, 3, '#78350f');
+      px(ctx, x + 1, by - 16, 4, 4, '#10b981'); // forehead emerald gem
+      // Left & right branching wooden antlers
+      pxOut(ctx, x - 10, by - 24, 3, 10, '#92400e');
+      pxOut(ctx, x - 14, by - 26, 4, 4, '#92400e');
+      pxOut(ctx, x + 11, by - 24, 3, 10, '#92400e');
+      pxOut(ctx, x + 14, by - 26, 4, 4, '#92400e');
+      // Glowing green leaves on antlers
+      px(ctx, x - 13, by - 28, 4, 3, '#a3e635');
+      px(ctx, x + 14, by - 28, 4, 3, '#a3e635');
+      if (classRank >= 2) {
+        px(ctx, x - 7, by - 22, 4, 3, '#fef08a');
+        px(ctx, x + 8, by - 22, 4, 3, '#fef08a');
+      }
+      break;
+    }
+    case 'coral_tiara': {
+      // Hydromancer Pearl & Coral Ocean Crown
+      pxOut(ctx, x - 7, by - 15, 19, 3, '#cbd5e1');
+      px(ctx, x + 1, by - 17, 4, 4, '#06b6d4');
+      px(ctx, x + 2, by - 16, 2, 2, '#ffffff');
+      // Pink-white coral branches
+      pxOut(ctx, x - 9, by - 22, 3, 7, '#fda4af');
+      pxOut(ctx, x + 10, by - 22, 3, 7, '#fda4af');
+      if (classRank >= 2) {
+        pxOut(ctx, x - 12, by - 24, 4, 4, '#67e8f9');
+        pxOut(ctx, x + 12, by - 24, 4, 4, '#67e8f9');
+      }
+      break;
+    }
+    case 'bard_plume': {
+      // Cavalier Velvet Bard Hat with Sweeping Gilded Feather Plume!
+      pxOut(ctx, x - 12, by - 15, 28, 4, robeDark);
+      px(ctx, x - 11, by - 14, 26, 2, trimCol);
+      pxOut(ctx, x - 7, by - 21, 17, 6, robeCol);
+      px(ctx, x - 6, by - 17, 15, 2, trimCol);
+      // Sweeping feather plume on left side
+      pxOut(ctx, x - 14, by - 26, 9, 8, '#f472b6');
+      px(ctx, x - 13, by - 25, 6, 4, '#fef08a');
+      if (classRank >= 2) {
+        px(ctx, x - 17, by - 28, 5, 5, '#fde047');
+      }
+      break;
+    }
+    case 'dragon_horns': {
+      // Imperial Curved Golden Dragon-Horn Crown!!
+      pxOut(ctx, x - 7, by - 16, 19, 4, '#d97706');
+      px(ctx, x - 6, by - 15, 17, 2, '#fef08a');
+      px(ctx, x + 1, by - 17, 4, 4, '#ef4444'); // crimson dragon ruby
+      // Curved golden dragon horns
+      pxOut(ctx, x - 11, by - 24, 4, 9, '#f59e0b', '#78350f');
+      pxOut(ctx, x - 14, by - 29, 4, 6, '#fde047', '#78350f');
+      pxOut(ctx, x + 11, by - 24, 4, 9, '#f59e0b', '#78350f');
+      pxOut(ctx, x + 14, by - 29, 4, 6, '#fde047', '#78350f');
+      if (classRank >= 2) {
+        // Secondary lower dragon horn spikes
+        pxOut(ctx, x - 14, by - 19, 4, 4, '#fbbf24');
+        pxOut(ctx, x + 14, by - 19, 4, 4, '#fbbf24');
+      }
+      break;
+    }
     case 'flame_hood':
     case 'void_cowl':
     case 'storm_hood':
@@ -1036,6 +1395,70 @@ export function drawPixelMage64(
     pxOut(ctx, wx - 2, wy - 18, 10, 12, '#67e8f9', '#0c4a6e');
     px(ctx, wx + 1, wy - 22, 4, 6, '#e0f2fe');
     px(ctx, wx, wy - 15, 6, 6, '#ffffff');
+  } else if (pal.weaponStyle === 'astrolabe') {
+    // Astromancer Spinning Golden Brass Astrolabe
+    const bob = Math.round(Math.sin(tick * 0.14) * 2);
+    pxOut(ctx, wx - 1, wy - 2 + bob, 14, 14, '#f59e0b', '#78350f');
+    px(ctx, wx + 1, wy + bob, 10, 10, '#1e1b4b');
+    px(ctx, wx + 2, wy + 4 + bob, 8, 2, '#fde047');
+    px(ctx, wx + 5, wy + 1 + bob, 2, 8, '#fde047');
+    px(ctx, wx + 4, wy + 3 + bob, 4, 4, '#818cf8');
+    if (classRank >= 2) {
+      px(ctx, wx + 5, wy - 6 + bob, 2, 3, '#fef08a');
+    }
+  } else if (pal.weaponStyle === 'trident') {
+    // Hydromancer Gleaming 3-Prong Ocean Trident
+    pxOut(ctx, wx + 1, wy - 8, 4, 38, '#0e7490');
+    pxOut(ctx, wx - 4, wy - 18, 14, 4, '#cbd5e1', '#0c4a6e');
+    pxOut(ctx, wx - 4, wy - 25, 3, 8, '#67e8f9', '#0c4a6e');
+    pxOut(ctx, wx + 1, wy - 28, 4, 11, '#e0f2fe', '#0c4a6e');
+    pxOut(ctx, wx + 7, wy - 25, 3, 8, '#67e8f9', '#0c4a6e');
+  } else if (pal.weaponStyle === 'arcane_blade') {
+    // Spellblade Glowing Runic Magenta-Cyan Arcane Greatsword!
+    const bladeH = classRank === 3 ? 34 : 28;
+    pxOut(ctx, wx + 1, wy - bladeH + 10, 6, bladeH, '#f43f5e', '#4c0519');
+    px(ctx, wx + 3, wy - bladeH + 12, 2, bladeH - 4, '#e0f2fe');
+    pxOut(ctx, wx - 4, wy + 9, 15, 4, '#cbd5e1', '#334155'); // silver crossguard
+    px(ctx, wx + 2, wy + 10, 3, 2, '#38bdf8');
+    pxOut(ctx, wx + 2, wy + 13, 3, 9, '#4c0519'); // hilt
+  } else if (pal.weaponStyle === 'harp_lute') {
+    // Arcane Bard Golden Celestial Harp-Lute
+    pxOut(ctx, wx - 2, wy + 2, 13, 14, '#d97706', '#78350f');
+    px(ctx, wx, wy + 4, 9, 10, '#fde047');
+    px(ctx, wx + 2, wy + 6, 5, 6, '#92400e');
+    pxOut(ctx, wx + 3, wy - 10, 3, 13, '#b45309'); // lute neck
+    px(ctx, wx + 2, wy - 12, 5, 3, '#fef08a');
+  } else if (pal.weaponStyle === 'aether_cannon') {
+    // Artificer Brass & Blue-Crystal Clockwork Aether Caster
+    pxOut(ctx, wx - 1, wy + 2, 15, 9, '#b45309', '#451a03');
+    px(ctx, wx + 1, wy + 4, 11, 5, '#fbbf24');
+    px(ctx, wx + 4, wy + 5, 6, 3, '#38bdf8');
+    pxOut(ctx, wx + 13, wy + 1, 5, 11, '#475569'); // barrel nozzle
+    px(ctx, wx + 15, wy + 4, 3, 5, '#e0f2fe');
+  } else if (pal.weaponStyle === 'earth_scepter') {
+    // Geomancer Towering Amber-Crystal Earth Monolith Scepter
+    pxOut(ctx, wx + 1, wy - 6, 4, 36, '#57534e');
+    pxOut(ctx, wx - 3, wy - 20, 12, 14, '#f59e0b', '#78350f');
+    px(ctx, wx, wy - 24, 6, 5, '#fde047');
+    px(ctx, wx + 1, wy - 16, 4, 6, '#fef3c7');
+  } else if (pal.weaponStyle === 'nature_staff') {
+    // Druid Living Oak Staff with Emerald Crystal & Blossoms
+    pxOut(ctx, wx + 1, wy - 8, 4, 38, '#78350f');
+    pxOut(ctx, wx - 3, wy - 18, 12, 11, '#78350f');
+    px(ctx, wx, wy - 16, 6, 7, '#10b981');
+    px(ctx, wx + 2, wy - 14, 2, 3, '#d9f99d');
+    px(ctx, wx - 5, wy - 17, 3, 3, '#a3e635');
+    px(ctx, wx + 8, wy - 20, 3, 3, '#a3e635');
+  } else if (pal.weaponStyle === 'dragon_scepter') {
+    // Dragonmage Crimson-Gold Dragon-Claw Flame Scepter!
+    pxOut(ctx, wx + 1, wy - 8, 4, 38, '#450a0a');
+    pxOut(ctx, wx - 4, wy - 17, 4, 9, '#f59e0b', '#450a0a'); // left claw
+    pxOut(ctx, wx + 6, wy - 17, 4, 9, '#f59e0b', '#450a0a'); // right claw
+    pxOut(ctx, wx - 1, wy - 19, 8, 10, '#ef4444', '#7f1d1d'); // dragon flame orb
+    px(ctx, wx + 1, wy - 17, 4, 5, '#fef08a');
+    if (classRank >= 2) {
+      px(ctx, wx + 1, wy - 23, 4, 4, '#fbbf24');
+    }
   } else {
     // Classic Arcane Staff -> evolves into Winged Sovereign Scepter at Rank II/III!
     pxOut(ctx, wx + 1, wy - 8, 4, 38, classRank >= 2 ? '#573b26' : '#785735');
@@ -1054,7 +1477,7 @@ export function drawPixelMage64(
     }
   }
 
-  // 11. Summoner 64px Detailed Owl Familiar (upgrades to Golden Starlight Owl at Rank III!)
+  // 11. Class-Specific Companions & Idle Magic Flourishes!
   if (classId === 'summoner') {
     const owlX = x - 28;
     const owlY = by - 20 + Math.round(Math.sin(tick * 0.14) * 3);
@@ -1068,6 +1491,31 @@ export function drawPixelMage64(
     px(ctx, owlX + 5, owlY + 6, 2, 2, '#f59e0b'); // beak
     pxOut(ctx, owlX - 4, owlY + (wingUp ? 0 : 4), 4, 6, owlWing);
     pxOut(ctx, owlX + 12, owlY + (wingUp ? 0 : 4), 4, 6, owlWing);
+  } else if (classId === 'artificer') {
+    // Floating mini brass clockwork drone orb!
+    const dx = x - 24;
+    const dy = by - 16 + Math.round(Math.sin(tick * 0.16) * 3);
+    pxOut(ctx, dx, dy, 9, 9, '#d97706', '#451a03');
+    px(ctx, dx + 2, dy + 2, 5, 5, '#38bdf8');
+    px(ctx, dx + 3, dy + 3, 2, 2, '#ffffff');
+  } else if (classId === 'arcanebard') {
+    // Floating golden musical note sparkles!
+    const ny = by - 18 - ((tick * 0.4) % 14);
+    px(ctx, x - 22, ny, 3, 3, '#fde047');
+    px(ctx, x - 20, ny - 5, 2, 6, '#fde047');
+    px(ctx, x + 28, ny + 4, 3, 3, '#f472b6');
+  } else if (classId === 'druid') {
+    // Forest emerald fireflies orbiting gently
+    const fx = x - 22 + Math.round(Math.sin(tick * 0.09) * 5);
+    const fy = by - 14 + Math.round(Math.cos(tick * 0.11) * 4);
+    px(ctx, fx, fy, 3, 3, '#d9f99d');
+    px(ctx, x + 26, by - 18 - Math.round(Math.sin(tick * 0.1) * 4), 3, 3, '#6ee7b7');
+  } else if (classId === 'astromancer') {
+    // Orbiting tiny starlight constellation dots
+    const sx = x - 24 + Math.round(Math.cos(tick * 0.08) * 4);
+    const sy = by - 18 + Math.round(Math.sin(tick * 0.08) * 4);
+    px(ctx, sx, sy, 3, 3, '#fef08a');
+    px(ctx, x + 26, by - 20 + Math.round(Math.cos(tick * 0.09) * 3), 2, 2, '#c7d2fe');
   }
 }
 
