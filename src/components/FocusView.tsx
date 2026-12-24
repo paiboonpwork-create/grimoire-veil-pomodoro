@@ -1,5 +1,5 @@
-import React from 'react';
-import { AMBIENT_SOUNDS, FOCUS_CATEGORIES, POTIONS } from '../data/gameData';
+import React, { useState } from 'react';
+import { AMBIENT_SOUNDS, FOCUS_CATEGORIES, POTIONS, type AmbientCategoryId } from '../data/gameData';
 import {
   calculateSessionRewards,
   formatClock,
@@ -73,6 +73,10 @@ export const FocusView: React.FC<FocusViewProps> = ({
   onTogglePause,
   onAbandon,
 }) => {
+  const initialSoundCat: AmbientCategoryId =
+    AMBIENT_SOUNDS.find((s) => s.id === state.ambientSound)?.category || 'noise';
+  const [soundCat, setSoundCat] = useState<AmbientCategoryId>(initialSoundCat);
+
   const cls = getMageClass(state.classId);
   const enc = getCurrentEncounter(state);
   const tierMeta = getTierMeta(enc.tier);
@@ -121,7 +125,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
                   width: 9,
                   height: 9,
                   borderRadius: 999,
-                  background: i < cycleDotIndex ? '#d97706' : '#e5dccb',
+                  background: i < cycleDotIndex ? 'var(--gold)' : 'var(--track-bg)',
                 }}
               />
             ))}
@@ -188,9 +192,9 @@ export const FocusView: React.FC<FocusViewProps> = ({
               fontWeight: 700,
               padding: '4px 10px',
               borderRadius: 999,
-              border: `1px solid ${state.demoFastMode ? '#d97706' : 'var(--border-subtle)'}`,
-              background: state.demoFastMode ? '#fef3c7' : 'var(--bg-inset)',
-              color: state.demoFastMode ? '#b45309' : 'var(--text-muted)',
+              border: `1px solid ${state.demoFastMode ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
+              background: state.demoFastMode ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
+              color: state.demoFastMode ? 'var(--chip-gold-text)' : 'var(--text-muted)',
             }}
           >
             {state.demoFastMode ? 'ทดสอบเร็ว 10 วิ: เปิด' : 'โหมดทดสอบ 10 วิ'}
@@ -207,6 +211,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
             timerRunning={timerRunning}
             timerPaused={timerPaused}
             armedSpellSlot={state.armedSpellSlot}
+            themeMode={state.themeMode}
             lastHitEffect={lastHitEffect}
           />
         ) : (
@@ -219,16 +224,16 @@ export const FocusView: React.FC<FocusViewProps> = ({
               alignItems: 'center',
               justifyContent: 'center',
               gap: 10,
-              background: '#ecfdf5',
-              borderColor: '#a7f3d0',
+              background: 'var(--chip-emerald-bg)',
+              borderColor: 'var(--chip-emerald-border)',
             }}
           >
-            <Icon name="coffee" size={20} style={{ color: '#059669' }} />
+            <Icon name="coffee" size={20} style={{ color: 'var(--text-emerald-accent)' }} />
             <div style={{ textAlign: 'left' }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: '#065f46' }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--chip-emerald-text)' }}>
                 {timerMode === 'shortBreak' ? 'พักสายตาสั้น · ฟื้นฟู +20 MP' : 'พักยาวประจำรอบ · ฟื้นฟู +40 MP'}
               </div>
-              <div style={{ fontSize: 11, color: '#047857' }}>
+              <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
                 ลุกยืดเส้น ดื่มน้ำ และพักสายตาจากหน้าจอ เมื่อครบเวลาจะได้ Mana กลับไปร่ายเวทย์ต่อ
               </div>
             </div>
@@ -247,9 +252,9 @@ export const FocusView: React.FC<FocusViewProps> = ({
               marginBottom: 10,
               fontSize: 11,
               fontWeight: 700,
-              background: preview.weaknessHit ? '#d1fae5' : 'var(--bg-inset)',
-              border: `1px solid ${preview.weaknessHit ? '#10b981' : 'var(--border-subtle)'}`,
-              color: preview.weaknessHit ? '#065f46' : 'var(--text-secondary)',
+              background: preview.weaknessHit ? 'var(--chip-emerald-bg)' : 'var(--bg-inset)',
+              border: `1px solid ${preview.weaknessHit ? 'var(--chip-emerald-border)' : 'var(--border-subtle)'}`,
+              color: preview.weaknessHit ? 'var(--chip-emerald-text)' : 'var(--text-secondary)',
             }}
           >
             <Icon name="swords" size={12} />
@@ -270,7 +275,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
             fontWeight: 700,
             lineHeight: 1,
             letterSpacing: '0.04em',
-            color: isBreak ? '#059669' : '#231f2e',
+            color: isBreak ? 'var(--text-emerald-accent)' : 'var(--text-main)',
             margin: '2px 0',
           }}
         >
@@ -296,7 +301,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
               className="progress-fill"
               style={{
                 width: `${elapsedPct}%`,
-                background: isBreak ? '#059669' : 'linear-gradient(90deg, #f59e0b, #ea580c)',
+                background: isBreak ? 'var(--emerald)' : 'linear-gradient(90deg, #f59e0b, #ea580c)',
               }}
             />
           </div>
@@ -311,9 +316,9 @@ export const FocusView: React.FC<FocusViewProps> = ({
                   borderRadius: 11,
                   fontSize: 12,
                   fontWeight: 700,
-                  background: state.focusMinutes === m ? '#fef3c7' : 'var(--bg-inset)',
-                  color: state.focusMinutes === m ? '#b45309' : 'var(--text-secondary)',
-                  border: `1px solid ${state.focusMinutes === m ? '#f59e0b' : 'var(--border-subtle)'}`,
+                  background: state.focusMinutes === m ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
+                  color: state.focusMinutes === m ? 'var(--chip-gold-text)' : 'var(--text-secondary)',
+                  border: `1px solid ${state.focusMinutes === m ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
                 }}
               >
                 {m} นาที
@@ -327,9 +332,9 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 borderRadius: 11,
                 fontSize: 12,
                 fontWeight: 700,
-                background: !presets.includes(state.focusMinutes) ? '#fef3c7' : 'var(--bg-inset)',
-                color: !presets.includes(state.focusMinutes) ? '#b45309' : 'var(--text-secondary)',
-                border: `1px solid ${!presets.includes(state.focusMinutes) ? '#f59e0b' : 'var(--border-subtle)'}`,
+                background: !presets.includes(state.focusMinutes) ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
+                color: !presets.includes(state.focusMinutes) ? 'var(--chip-gold-text)' : 'var(--text-secondary)',
+                border: `1px solid ${!presets.includes(state.focusMinutes) ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
               }}
             >
               {!presets.includes(state.focusMinutes) ? `${state.focusMinutes} นาที` : 'กำหนดเอง'}
@@ -348,7 +353,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
               state.armedSpellSlot === 'ultimate'
                 ? 'var(--border-gold)'
                 : state.armedSpellSlot === 'basic'
-                  ? 'rgba(124,196,250,0.5)'
+                  ? 'var(--chip-sky-border)'
                   : 'var(--border-subtle)',
             display: 'flex',
             flexDirection: 'column',
@@ -370,8 +375,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
             className="surface-inset"
             style={{
               padding: '10px 11px',
-              background: state.armedSpellSlot === 'basic' ? '#e0f2fe' : 'var(--bg-inset)',
-              borderColor: state.armedSpellSlot === 'basic' ? '#0284c7' : 'var(--border-subtle)',
+              background: state.armedSpellSlot === 'basic' ? 'var(--chip-sky-bg)' : 'var(--bg-inset)',
+              borderColor: state.armedSpellSlot === 'basic' ? 'var(--chip-sky-border)' : 'var(--border-subtle)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -379,7 +384,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
             }}
           >
             <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#0369a1' }}>{cls.activeSpell.name}</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-sky-accent)' }}>{cls.activeSpell.name}</div>
               <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>{cls.activeSpell.desc}</div>
             </div>
             <button
@@ -394,11 +399,16 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 flexShrink: 0,
                 background:
                   state.armedSpellSlot === 'basic'
-                    ? '#0284c7'
+                    ? 'var(--chip-sky-active-bg)'
                     : canCastBasic
-                      ? '#e0f2fe'
-                      : '#ebe5d8',
-                color: state.armedSpellSlot === 'basic' ? '#ffffff' : canCastBasic ? '#0369a1' : 'var(--text-muted)',
+                      ? 'var(--chip-sky-bg)'
+                      : 'var(--chip-muted-bg)',
+                color:
+                  state.armedSpellSlot === 'basic'
+                    ? 'var(--chip-sky-active-text)'
+                    : canCastBasic
+                      ? 'var(--chip-sky-text)'
+                      : 'var(--text-muted)',
               }}
             >
               {state.armedSpellSlot === 'basic' ? '✦ เตรียมแล้ว' : `${basicCost} MP`}
@@ -410,8 +420,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
             className="surface-inset"
             style={{
               padding: '10px 11px',
-              background: state.armedSpellSlot === 'ultimate' ? '#fef3c7' : 'var(--bg-inset)',
-              borderColor: state.armedSpellSlot === 'ultimate' ? '#d97706' : 'var(--border-subtle)',
+              background: state.armedSpellSlot === 'ultimate' ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
+              borderColor: state.armedSpellSlot === 'ultimate' ? 'var(--chip-gold-border)' : 'var(--border-subtle)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -420,7 +430,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
           >
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: ultUnlocked ? '#b45309' : 'var(--text-muted)' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: ultUnlocked ? 'var(--text-gold-accent)' : 'var(--text-muted)' }}>
                   {cls.ultimateSpell.name}
                 </span>
                 <span
@@ -429,8 +439,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
                     fontWeight: 800,
                     padding: '1px 6px',
                     borderRadius: 99,
-                    background: ultUnlocked ? '#fde68a' : '#e5dfd0',
-                    color: ultUnlocked ? '#92400e' : 'var(--text-muted)',
+                    background: ultUnlocked ? 'var(--chip-gold-bg)' : 'var(--chip-muted-bg)',
+                    color: ultUnlocked ? 'var(--chip-gold-text)' : 'var(--text-muted)',
                   }}
                 >
                   ULT Lv.{cls.ultimateSpell.unlockLevel}
@@ -450,11 +460,16 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 flexShrink: 0,
                 background:
                   state.armedSpellSlot === 'ultimate'
-                    ? '#d97706'
+                    ? 'var(--chip-gold-active-bg)'
                     : canCastUlt
-                      ? '#fef3c7'
-                      : '#ebe5d8',
-                color: state.armedSpellSlot === 'ultimate' ? '#ffffff' : canCastUlt ? '#b45309' : 'var(--text-muted)',
+                      ? 'var(--chip-gold-bg)'
+                      : 'var(--chip-muted-bg)',
+                color:
+                  state.armedSpellSlot === 'ultimate'
+                    ? 'var(--chip-gold-active-text)'
+                    : canCastUlt
+                      ? 'var(--chip-gold-text)'
+                      : 'var(--text-muted)',
               }}
             >
               {!ultUnlocked ? `Lv.${cls.ultimateSpell.unlockLevel}` : state.armedSpellSlot === 'ultimate' ? '✦ ไม้ตายพร้อม' : `${ultCost} MP`}
@@ -482,8 +497,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
                       padding: '7px 9px',
                       borderRadius: 10,
                       textAlign: 'left',
-                      background: armed ? '#fef3c7' : 'var(--bg-inset)',
-                      border: `1px solid ${armed ? '#d97706' : 'var(--border-subtle)'}`,
+                      background: armed ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
+                      border: `1px solid ${armed ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
                     }}
                   >
                     <Icon name={pot.icon} size={14} style={{ color: pot.accent, flexShrink: 0 }} />
@@ -491,7 +506,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
                       <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {pot.thName}
                       </div>
-                      <div style={{ fontSize: 10, color: armed ? '#b45309' : 'var(--text-muted)', fontWeight: 600 }}>
+                      <div style={{ fontSize: 10, color: armed ? 'var(--text-gold-accent)' : 'var(--text-muted)', fontWeight: 600 }}>
                         {armed ? '✦ พร้อมใช้รอบนี้' : `มี ${count} ขวด`}
                       </div>
                     </div>
@@ -509,7 +524,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
           {openTasks.length > 0 && (
             <div className="surface-card" style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', flexShrink: 0 }}>
-                <Icon name="list-todo" size={15} style={{ color: '#d97706' }} />
+                <Icon name="list-todo" size={15} style={{ color: 'var(--gold)' }} />
                 <span>งานที่ทำ</span>
               </div>
               <select
@@ -548,13 +563,13 @@ export const FocusView: React.FC<FocusViewProps> = ({
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 5,
-                      background: selected ? '#fef3c7' : '#ffffff',
-                      color: selected ? '#b45309' : 'var(--text-secondary)',
-                      border: `1px solid ${selected ? '#f59e0b' : isWeakness ? '#10b981' : 'var(--border-subtle)'}`,
+                      background: selected ? 'var(--chip-gold-bg)' : 'var(--card-item-bg)',
+                      color: selected ? 'var(--chip-gold-text)' : 'var(--text-secondary)',
+                      border: `1px solid ${selected ? 'var(--chip-gold-border)' : isWeakness ? 'var(--chip-emerald-border)' : 'var(--border-subtle)'}`,
                     }}
                   >
                     <span>{cat.label}</span>
-                    {isWeakness && <span style={{ fontSize: 9, color: '#059669', fontWeight: 800 }}>+20%</span>}
+                    {isWeakness && <span style={{ fontSize: 9, color: 'var(--text-emerald-accent)', fontWeight: 800 }}>+20%</span>}
                   </button>
                 );
               })}
@@ -567,7 +582,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
       <section className="surface-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 11 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 700 }}>
-            <Icon name="headphones" size={15} style={{ color: '#0284c7' }} />
+            <Icon name="headphones" size={15} style={{ color: 'var(--text-sky-accent)' }} />
             <span>เสียงบรรยากาศโหมดโฟกัส</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -579,9 +594,9 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 borderRadius: 999,
                 fontSize: 11,
                 fontWeight: 700,
-                background: state.ambientEnabled ? '#e0f2fe' : 'var(--bg-inset)',
-                border: `1px solid ${state.ambientEnabled ? '#38bdf8' : 'var(--border-subtle)'}`,
-                color: state.ambientEnabled ? '#0369a1' : 'var(--text-muted)',
+                background: state.ambientEnabled ? 'var(--chip-sky-bg)' : 'var(--bg-inset)',
+                border: `1px solid ${state.ambientEnabled ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
+                color: state.ambientEnabled ? 'var(--chip-sky-text)' : 'var(--text-muted)',
               }}
             >
               {state.ambientEnabled ? 'เปิดอยู่' : 'ปิดเสียง'}
@@ -590,7 +605,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
               id="focusOpenMixerBtn"
               onClick={onOpenAudioMixer}
               className="btn-subtle"
-              style={{ padding: '4px 9px', fontSize: 11, color: '#b45309' }}
+              style={{ padding: '4px 9px', fontSize: 11, color: 'var(--text-gold-accent)' }}
             >
               <Icon name="sliders" size={12} />
               <span>มิกซ์เสียง</span>
@@ -598,8 +613,38 @@ export const FocusView: React.FC<FocusViewProps> = ({
           </div>
         </div>
 
+        {/* Category switcher for 20 Focus Sounds */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
+          {(
+            [
+              { id: 'noise', label: 'White Noise (8)' },
+              { id: 'nature', label: 'ธรรมชาติ (7)' },
+              { id: 'places', label: 'สถานที่ (5)' },
+            ] as { id: AmbientCategoryId; label: string }[]
+          ).map((cat) => {
+            const active = soundCat === cat.id;
+            return (
+              <button
+                key={cat.id}
+                onClick={() => setSoundCat(cat.id)}
+                style={{
+                  padding: '5px 4px',
+                  borderRadius: 9,
+                  fontSize: 10,
+                  fontWeight: 700,
+                  background: active ? 'var(--chip-sky-bg)' : 'var(--bg-inset)',
+                  border: `1px solid ${active ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
+                  color: active ? 'var(--chip-sky-text)' : 'var(--text-secondary)',
+                }}
+              >
+                {cat.label}
+              </button>
+            );
+          })}
+        </div>
+
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
-          {AMBIENT_SOUNDS.filter((s) => s.id !== 'off').map((sound) => {
+          {AMBIENT_SOUNDS.filter((s) => s.id !== 'off' && s.category === soundCat).map((sound) => {
             const selected = state.ambientSound === sound.id;
             return (
               <button
@@ -612,9 +657,9 @@ export const FocusView: React.FC<FocusViewProps> = ({
                   flexDirection: 'column',
                   alignItems: 'center',
                   gap: 4,
-                  background: selected && state.ambientEnabled ? '#e0f2fe' : 'var(--bg-inset)',
-                  border: `1px solid ${selected && state.ambientEnabled ? '#0284c7' : 'var(--border-subtle)'}`,
-                  color: selected && state.ambientEnabled ? '#0369a1' : 'var(--text-secondary)',
+                  background: selected && state.ambientEnabled ? 'var(--chip-sky-bg)' : 'var(--bg-inset)',
+                  border: `1px solid ${selected && state.ambientEnabled ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
+                  color: selected && state.ambientEnabled ? 'var(--chip-sky-text)' : 'var(--text-secondary)',
                 }}
                 title={sound.desc}
               >
@@ -636,9 +681,9 @@ export const FocusView: React.FC<FocusViewProps> = ({
             style={{
               padding: '6px 10px',
               fontSize: 11,
-              background: ambientPreviewing ? '#e0f2fe' : undefined,
-              borderColor: ambientPreviewing ? '#0284c7' : undefined,
-              color: ambientPreviewing ? '#0369a1' : undefined,
+              background: ambientPreviewing ? 'var(--chip-sky-bg)' : undefined,
+              borderColor: ambientPreviewing ? 'var(--chip-sky-border)' : undefined,
+              color: ambientPreviewing ? 'var(--chip-sky-text)' : undefined,
               flexShrink: 0,
             }}
           >
@@ -664,9 +709,9 @@ export const FocusView: React.FC<FocusViewProps> = ({
             style={{
               padding: '6px 9px',
               fontSize: 11,
-              background: state.bgmEnabled ? '#fef3c7' : undefined,
-              borderColor: state.bgmEnabled ? '#f59e0b' : undefined,
-              color: state.bgmEnabled ? '#b45309' : undefined,
+              background: state.bgmEnabled ? 'var(--chip-gold-bg)' : undefined,
+              borderColor: state.bgmEnabled ? 'var(--chip-gold-border)' : undefined,
+              color: state.bgmEnabled ? 'var(--chip-gold-text)' : undefined,
               flexShrink: 0,
             }}
             title="เปิด/ปิดเพลงประกอบ RPG"
@@ -681,7 +726,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
             style={{
               padding: '6px 9px',
               fontSize: 11,
-              color: state.sfxEnabled ? '#b45309' : 'var(--text-muted)',
+              color: state.sfxEnabled ? 'var(--text-gold-accent)' : 'var(--text-muted)',
               flexShrink: 0,
             }}
             title="เปิด/ปิดเสียงเอฟเฟกต์"
@@ -714,17 +759,17 @@ export const FocusView: React.FC<FocusViewProps> = ({
       {!isBreak && (
         <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 4 }}>
           <p className="tabular-nums" style={{ fontSize: 12, margin: 0, color: 'var(--text-secondary)', fontWeight: 600 }}>
-            <span style={{ color: '#b45309', fontWeight: 800 }}>+{preview.xp} XP</span> ·{' '}
-            <span style={{ color: '#e11d48', fontWeight: 800 }}>
+            <span style={{ color: 'var(--text-gold-accent)', fontWeight: 800 }}>+{preview.xp} XP</span> ·{' '}
+            <span style={{ color: 'var(--text-crimson-accent)', fontWeight: 800 }}>
               {preview.damage} Damage{preview.isCrit ? ' (CRIT!)' : preview.critChance > 0 ? ` (${preview.critChance}% คริ)` : ''}
             </span>{' '}
-            · <span style={{ color: '#0284c7', fontWeight: 800 }}>+{preview.shards} Shards</span>
+            · <span style={{ color: 'var(--text-sky-accent)', fontWeight: 800 }}>+{preview.shards} Shards</span>
           </p>
           <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: 0 }}>
             เป้าหมาย ({tierMeta.label}): {enc.thName}
           </p>
           {preview.notes.slice(0, 2).map((n, i) => (
-            <p key={i} style={{ fontSize: 11, color: '#92602a', fontWeight: 600, margin: 0 }}>
+            <p key={i} style={{ fontSize: 11, color: 'var(--gold-dim)', fontWeight: 600, margin: 0 }}>
               {n}
             </p>
           ))}

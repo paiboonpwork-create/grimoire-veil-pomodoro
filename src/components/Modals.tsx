@@ -29,7 +29,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
   return (
     <div className="modal-backdrop">
       <div className="surface-card surface-card-gold modal-panel">
-        <div style={{ padding: '16px 16px 12px', borderBottom: '1px solid rgba(133,108,72,0.14)' }}>
+        <div style={{ padding: '16px 16px 12px', borderBottom: '1px solid var(--divider-color)' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
             <div>
               <p className="eyebrow">ARCANE ACADEMY · 12 สายจอมเวทย์</p>
@@ -45,9 +45,9 @@ export const ClassModal: React.FC<ClassModalProps> = ({
           </div>
           <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '6px 0 0', lineHeight: 1.5 }}>
             ครบทุกสายทั้ง <strong style={{ color: 'var(--text-main)' }}>Passive</strong>,{' '}
-            <strong style={{ color: '#0284c7' }}>Active Spell</strong>,{' '}
-            <strong style={{ color: '#059669' }}>Mastery Lv.3</strong> และ{' '}
-            <strong style={{ color: '#c2410c' }}>Ultimate Lv.5</strong>
+            <strong style={{ color: 'var(--text-sky-accent)' }}>Active Spell</strong>,{' '}
+            <strong style={{ color: 'var(--text-emerald-accent)' }}>Mastery Lv.3</strong> และ{' '}
+            <strong style={{ color: 'var(--text-ult-accent)' }}>Ultimate Lv.5</strong>
           </p>
 
           {!allowClose && (
@@ -84,15 +84,15 @@ export const ClassModal: React.FC<ClassModalProps> = ({
                   display: 'flex',
                   gap: 12,
                   alignItems: 'flex-start',
-                  background: selected ? '#fffbeb' : '#ffffff',
-                  border: `1.5px solid ${selected ? '#f59e0b' : 'rgba(133,108,72,0.16)'}`,
+                  background: selected ? 'var(--selected-row-bg)' : 'var(--card-item-bg)',
+                  border: `1.5px solid ${selected ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
                   boxShadow: selected ? '0 4px 14px rgba(217,119,6,0.14)' : 'none',
                 }}
               >
                 <img
                   src={c.image}
                   alt={c.name}
-                  style={{ width: 62, height: 62, borderRadius: 13, objectFit: 'cover', flexShrink: 0, border: '1.5px solid rgba(217,119,6,0.3)' }}
+                  style={{ width: 62, height: 62, borderRadius: 13, objectFit: 'cover', flexShrink: 0, border: '1.5px solid var(--border-gold)' }}
                 />
                 <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 3 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
@@ -112,17 +112,17 @@ export const ClassModal: React.FC<ClassModalProps> = ({
                       {c.enName}
                     </span>
                   </div>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#b45309' }}>{c.roleTag}</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-gold-accent)' }}>{c.roleTag}</div>
                   <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
                     <strong style={{ color: 'var(--text-main)' }}>Passive:</strong> {c.passiveDesc}
                   </div>
-                  <div style={{ fontSize: 11, color: '#0369a1', lineHeight: 1.4 }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-sky-accent)', lineHeight: 1.4 }}>
                     <strong>Active ({c.activeSpell.manaCost} MP):</strong> {c.activeSpell.name} — {c.activeSpell.desc}
                   </div>
-                  <div style={{ fontSize: 10, color: '#c2410c', lineHeight: 1.4 }}>
+                  <div style={{ fontSize: 10, color: 'var(--text-ult-accent)', lineHeight: 1.4 }}>
                     <strong>Ultimate Lv.{c.ultimateSpell.unlockLevel} ({c.ultimateSpell.manaCost} MP):</strong> {c.ultimateSpell.name} — {c.ultimateSpell.desc}
                   </div>
-                  <div style={{ fontSize: 10, color: '#047857', lineHeight: 1.4 }}>
+                  <div style={{ fontSize: 10, color: 'var(--text-emerald-accent)', lineHeight: 1.4 }}>
                     <strong>{c.masteryName}:</strong> {c.masteryDesc}
                   </div>
                 </div>
@@ -131,7 +131,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
           })}
         </div>
 
-        <div style={{ padding: '12px 16px 14px', borderTop: '1px solid rgba(133,108,72,0.14)', background: '#fffaf0' }}>
+        <div style={{ padding: '12px 16px 14px', borderTop: '1px solid var(--divider-color)', background: 'var(--modal-footer-bg)' }}>
           <button
             id="confirmClassBtn"
             className="btn-gold"
@@ -181,18 +181,18 @@ export const ResultModal: React.FC<ResultModalProps> = ({
             width: 56,
             height: 56,
             borderRadius: 16,
-            background: isBreak ? '#d1fae5' : '#fef3c7',
-            border: `1.5px solid ${isBreak ? '#10b981' : '#f59e0b'}`,
+            background: isBreak ? 'var(--chip-emerald-bg)' : 'var(--chip-gold-bg)',
+            border: `1.5px solid ${isBreak ? 'var(--chip-emerald-border)' : 'var(--chip-gold-border)'}`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: isBreak ? '#059669' : '#d97706',
+            color: isBreak ? 'var(--text-emerald-accent)' : 'var(--text-gold-accent)',
           }}
         >
           <Icon name={isBreak ? 'coffee' : summary.defeatedEnc ? 'crown' : 'flame'} size={28} />
         </div>
 
-        <p className="eyebrow" style={{ color: isBreak ? '#059669' : '#b45309' }}>
+        <p className="eyebrow" style={{ color: isBreak ? 'var(--text-emerald-accent)' : 'var(--text-gold-accent)' }}>
           {isBreak
             ? 'พักผ่อนสำเร็จ · ฟื้นฟูมานา'
             : summary.defeatedEnc
@@ -226,9 +226,9 @@ export const ResultModal: React.FC<ResultModalProps> = ({
               marginTop: 10,
               padding: '7px 12px',
               borderRadius: 10,
-              background: '#fef3c7',
-              border: '1px solid #f59e0b',
-              color: '#92400e',
+              background: 'var(--chip-gold-bg)',
+              border: '1px solid var(--chip-gold-border)',
+              color: 'var(--chip-gold-text)',
               fontSize: 12,
               fontWeight: 700,
             }}
@@ -243,9 +243,9 @@ export const ResultModal: React.FC<ResultModalProps> = ({
               marginTop: 10,
               padding: '9px 12px',
               borderRadius: 11,
-              background: '#fffbeb',
-              border: '1.5px solid #f59e0b',
-              color: '#92400e',
+              background: 'var(--chip-gold-bg)',
+              border: '1.5px solid var(--chip-gold-border)',
+              color: 'var(--chip-gold-text)',
               fontSize: 12,
               textAlign: 'left',
             }}
@@ -261,9 +261,9 @@ export const ResultModal: React.FC<ResultModalProps> = ({
               marginTop: 10,
               padding: '7px 12px',
               borderRadius: 10,
-              background: '#d1fae5',
-              border: '1px solid #34d399',
-              color: '#065f46',
+              background: 'var(--chip-emerald-bg)',
+              border: '1px solid var(--chip-emerald-border)',
+              color: 'var(--chip-emerald-text)',
               fontSize: 12,
               fontWeight: 700,
             }}
@@ -277,19 +277,19 @@ export const ResultModal: React.FC<ResultModalProps> = ({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, margin: '15px 0' }}>
               <div className="surface-inset" style={{ padding: 10 }}>
                 <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>XP ที่ได้รับ</div>
-                <div className="tabular-nums" style={{ fontSize: 17, fontWeight: 800, color: '#b45309', marginTop: 3 }}>
+                <div className="tabular-nums" style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-gold-accent)', marginTop: 3 }}>
                   +{summary.rewards.xp}
                 </div>
               </div>
               <div className="surface-inset" style={{ padding: 10 }}>
                 <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>ดาเมจที่ทำ</div>
-                <div className="tabular-nums" style={{ fontSize: 17, fontWeight: 800, color: '#e11d48', marginTop: 3 }}>
+                <div className="tabular-nums" style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-crimson-accent)', marginTop: 3 }}>
                   -{summary.rewards.damage}{summary.rewards.isCrit ? '!' : ''}
                 </div>
               </div>
               <div className="surface-inset" style={{ padding: 10 }}>
                 <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>Veil Shards</div>
-                <div className="tabular-nums" style={{ fontSize: 17, fontWeight: 800, color: '#0284c7', marginTop: 3 }}>
+                <div className="tabular-nums" style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-sky-accent)', marginTop: 3 }}>
                   +{summary.rewards.shards}
                 </div>
               </div>
@@ -300,7 +300,7 @@ export const ResultModal: React.FC<ResultModalProps> = ({
                 className="surface-inset"
                 style={{ padding: '10px 12px', textAlign: 'left', marginBottom: 14, display: 'flex', flexDirection: 'column', gap: 3 }}
               >
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#b45309', marginBottom: 2 }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-gold-accent)', marginBottom: 2 }}>
                   สกิลและโบนัสที่ทำงาน:
                 </div>
                 {summary.rewards.notes.map((n, idx) => (

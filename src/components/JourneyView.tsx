@@ -95,12 +95,12 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div className="surface-card surface-card-gold" style={{ padding: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#b45309' }}>GRIMOIRE BESTIARY · คัมภีร์อสูร</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-gold-accent)' }}>GRIMOIRE BESTIARY · คัมภีร์อสูร</div>
               <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
                 บันทึกข้อมูลจุดอ่อน ตำนาน และจำนวนครั้งที่ปราบมอนสเตอร์ทุกตน
               </div>
             </div>
-            <div className="tabular-nums" style={{ fontSize: 19, fontWeight: 800, color: '#b45309', paddingLeft: 8 }}>
+            <div className="tabular-nums" style={{ fontSize: 19, fontWeight: 800, color: 'var(--text-gold-accent)', paddingLeft: 8 }}>
               {state.defeatedBossIds.length}/{allFlat.length}
             </div>
           </div>
@@ -123,7 +123,7 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
                     height: 62,
                     borderRadius: 14,
                     background: 'radial-gradient(circle at center, #252a3d 0%, #141724 100%)',
-                    border: '1px solid rgba(217, 119, 6, 0.25)',
+                    border: '1px solid var(--border-gold)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -157,7 +157,7 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
                   </div>
                   {seen ? (
                     <>
-                      <div style={{ fontSize: 10, color: '#059669', fontWeight: 700, marginTop: 2 }}>
+                      <div style={{ fontSize: 10, color: 'var(--text-emerald-accent)', fontWeight: 700, marginTop: 2 }}>
                         แพ้ทาง: โหมด &quot;{getCategoryLabel(enc.weaknessCategory)}&quot; (+20% ดาเมจ)
                       </div>
                       <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.4 }}>
@@ -178,14 +178,14 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
                         fontWeight: 700,
                         padding: '4px 8px',
                         borderRadius: 999,
-                        background: '#d1fae5',
-                        color: '#065f46',
+                        background: 'var(--chip-emerald-bg)',
+                        color: 'var(--chip-emerald-text)',
                       }}
                     >
                       ปราบ {kills}
                     </span>
                   ) : seen ? (
-                    <span style={{ fontSize: 10, fontWeight: 700, color: '#b45309' }}>กำลังสู้</span>
+                    <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-gold-accent)' }}>กำลังสู้</span>
                   ) : (
                     <Icon name="lock" size={14} style={{ color: 'var(--text-muted)' }} />
                   )}
@@ -215,9 +215,9 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: 3,
-                    background: active ? '#fef3c7' : '#ffffff',
-                    color: active ? '#b45309' : unlocked ? 'var(--text-secondary)' : 'var(--text-muted)',
-                    border: `1px solid ${active ? '#f59e0b' : 'var(--border-subtle)'}`,
+                    background: active ? 'var(--chip-gold-bg)' : 'var(--card-item-bg)',
+                    color: active ? 'var(--chip-gold-text)' : unlocked ? 'var(--text-secondary)' : 'var(--text-muted)',
+                    border: `1px solid ${active ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
                   }}
                 >
                   <Icon name={unlocked ? 'compass' : 'lock'} size={11} />
@@ -237,9 +237,9 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 3,
-                background: viewingEndless ? '#fef3c7' : '#ffffff',
-                color: viewingEndless ? '#b45309' : endlessUnlocked ? 'var(--text-secondary)' : 'var(--text-muted)',
-                border: `1px solid ${viewingEndless ? '#f59e0b' : 'var(--border-subtle)'}`,
+                background: viewingEndless ? 'var(--chip-gold-bg)' : 'var(--card-item-bg)',
+                color: viewingEndless ? 'var(--chip-gold-text)' : endlessUnlocked ? 'var(--text-secondary)' : 'var(--text-muted)',
+                border: `1px solid ${viewingEndless ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
               }}
             >
               <Icon name={endlessUnlocked ? 'infinity' : 'lock'} size={11} />
@@ -268,9 +268,9 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
                         borderRadius: 10,
                         padding: '6px 2px',
                         textAlign: 'center',
-                        background: done ? '#d1fae5' : cur ? '#fef3c7' : 'var(--bg-inset)',
-                        border: `1px solid ${done ? '#10b981' : cur ? '#f59e0b' : 'rgba(133,108,72,0.12)'}`,
-                        color: done ? '#065f46' : cur ? '#b45309' : 'var(--text-muted)',
+                        background: done ? 'var(--chip-emerald-bg)' : cur ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
+                        border: `1px solid ${done ? 'var(--chip-emerald-border)' : cur ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
+                        color: done ? 'var(--chip-emerald-text)' : cur ? 'var(--chip-gold-text)' : 'var(--text-muted)',
                       }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'center' }}>
@@ -292,7 +292,7 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
               </div>
               <div style={{ textAlign: 'right' }}>
                 <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>พิชิตแล้ว</div>
-                <div className="tabular-nums" style={{ fontSize: 20, fontWeight: 800, color: '#b45309' }}>
+                <div className="tabular-nums" style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-gold-accent)' }}>
                   {state.endlessClearedCount} ชั้น
                 </div>
               </div>
@@ -332,11 +332,11 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
                 marginTop: 8,
                 padding: '4px 12px',
                 borderRadius: 999,
-                background: '#d1fae5',
-                border: '1px solid #34d399',
+                background: 'var(--chip-emerald-bg)',
+                border: '1px solid var(--chip-emerald-border)',
                 fontSize: 11,
                 fontWeight: 700,
-                color: '#065f46',
+                color: 'var(--chip-emerald-text)',
               }}
             >
               <Icon name="swords" size={12} />
@@ -351,7 +351,7 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
           <section className="surface-card" style={{ padding: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-muted)', fontWeight: 700 }}>
               <span>ความคืบหน้าการต่อสู้</span>
-              <span style={{ color: '#b45309' }}>
+              <span style={{ color: 'var(--text-gold-accent)' }}>
                 +{featuredEnc.rewardXp} XP · +{featuredEnc.rewardShards} Shards
               </span>
             </div>
@@ -402,7 +402,7 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
                       justifyContent: 'space-between',
                       gap: 10,
                       padding: '11px 0',
-                      borderTop: i > 0 ? '1px solid rgba(133, 108, 72, 0.12)' : 'none',
+                      borderTop: i > 0 ? '1px solid var(--divider-color)' : 'none',
                     }}
                   >
                     <div style={{ minWidth: 0 }}>
@@ -413,7 +413,7 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
                         <span className="tabular-nums" style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>
                           {e.maxHp} HP
                         </span>
-                        <span style={{ fontSize: 10, color: '#059669', fontWeight: 700 }}>
+                        <span style={{ fontSize: 10, color: 'var(--text-emerald-accent)', fontWeight: 700 }}>
                           · แพ้ {getCategoryLabel(e.weaknessCategory)}
                         </span>
                       </div>
@@ -440,8 +440,8 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
                         padding: '4px 10px',
                         borderRadius: 999,
                         flexShrink: 0,
-                        background: defeated ? '#d1fae5' : isCur ? '#fef3c7' : 'var(--bg-inset)',
-                        color: defeated ? '#065f46' : isCur ? '#b45309' : 'var(--text-muted)',
+                        background: defeated ? 'var(--chip-emerald-bg)' : isCur ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
+                        color: defeated ? 'var(--chip-emerald-text)' : isCur ? 'var(--chip-gold-text)' : 'var(--text-muted)',
                       }}
                     >
                       {defeated ? 'พิชิตแล้ว' : isCur ? 'กำลังสู้' : 'ล็อก'}

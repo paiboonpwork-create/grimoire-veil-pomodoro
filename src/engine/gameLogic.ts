@@ -119,6 +119,7 @@ export function createInitialState(): GameState {
     sfxEnabled: true,
     keepAwakeEnabled: true,
     notificationsEnabled: true,
+    themeMode: 'light',
     demoFastMode: false,
     armedSpellSlot: 'none',
     tasks: [

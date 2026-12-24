@@ -168,9 +168,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       marginLeft: 8,
                       padding: '2px 8px',
                       borderRadius: 999,
-                      background: '#fef3c7',
-                      border: '1px solid #f59e0b',
-                      color: '#b45309',
+                      background: 'var(--chip-gold-bg)',
+                      border: '1px solid var(--chip-gold-border)',
+                      color: 'var(--chip-gold-text)',
                       fontSize: 10,
                       fontWeight: 800,
                     }}
@@ -186,7 +186,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <div className="progress-track">
               <div
                 className="progress-fill"
-                style={{ width: `${xpPct}%`, background: `linear-gradient(90deg, ${cls.accent}, #f59e0b)` }}
+                style={{ width: `${xpPct}%`, background: `linear-gradient(90deg, ${cls.accent}, var(--gold))` }}
               />
             </div>
           </div>
@@ -215,7 +215,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         <div className="surface-card" style={{ padding: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
-            <Icon name="clock" size={14} style={{ color: '#d97706' }} />
+            <Icon name="clock" size={14} style={{ color: 'var(--gold)' }} />
             <span>โฟกัสวันนี้</span>
           </div>
           <div className="tabular-nums" style={{ fontSize: 24, fontWeight: 800, marginTop: 6, color: 'var(--text-main)' }}>
@@ -225,7 +225,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
         <div className="surface-card" style={{ padding: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
-            <Icon name="flame" size={14} style={{ color: '#ea580c' }} />
+            <Icon name="flame" size={14} style={{ color: 'var(--text-ult-accent)' }} />
             <span>สตรีคต่อเนื่อง</span>
           </div>
           <div className="tabular-nums" style={{ fontSize: 24, fontWeight: 800, marginTop: 6, color: 'var(--text-main)' }}>
@@ -247,7 +247,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <button
             id="toggleAddTaskBtn"
             className="btn-subtle"
-            style={{ padding: '5px 10px', fontSize: 11, color: '#b45309' }}
+            style={{ padding: '5px 10px', fontSize: 11, color: 'var(--text-gold-accent)' }}
             onClick={() => setShowAddTask((v) => !v)}
           >
             <Icon name={showAddTask ? 'x' : 'plus'} size={13} />
@@ -284,9 +284,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       borderRadius: 8,
                       fontSize: 11,
                       fontWeight: 700,
-                      background: newTaskPomos === n ? '#fef3c7' : 'var(--bg-inset)',
-                      color: newTaskPomos === n ? '#b45309' : 'var(--text-muted)',
-                      border: `1px solid ${newTaskPomos === n ? '#f59e0b' : 'var(--border-subtle)'}`,
+                      background: newTaskPomos === n ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
+                      color: newTaskPomos === n ? 'var(--chip-gold-text)' : 'var(--text-muted)',
+                      border: `1px solid ${newTaskPomos === n ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
                     }}
                   >
                     {n} รอบ
@@ -298,8 +298,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 style={{
                   padding: '7px 14px',
                   borderRadius: 10,
-                  background: '#d97706',
-                  color: '#ffffff',
+                  background: 'var(--chip-gold-active-bg)',
+                  color: 'var(--chip-gold-active-text)',
                   fontSize: 12,
                   fontWeight: 700,
                 }}
@@ -324,11 +324,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   key={task.id}
                   style={{
                     padding: '12px 14px',
-                    borderTop: idx > 0 ? '1px solid rgba(133, 108, 72, 0.12)' : 'none',
+                    borderTop: idx > 0 ? '1px solid var(--divider-color)' : 'none',
                     display: 'flex',
                     alignItems: 'center',
                     gap: 10,
-                    background: isSelected ? '#fffbeb' : 'transparent',
+                    background: isSelected ? 'var(--selected-row-bg)' : 'transparent',
                   }}
                 >
                   <button
@@ -342,9 +342,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       alignItems: 'center',
                       justifyContent: 'center',
                       flexShrink: 0,
-                      background: task.done ? '#d1fae5' : 'var(--bg-inset)',
-                      border: `1px solid ${task.done ? '#10b981' : 'var(--border-subtle)'}`,
-                      color: task.done ? '#047857' : 'var(--text-muted)',
+                      background: task.done ? 'var(--chip-emerald-bg)' : 'var(--bg-inset)',
+                      border: `1px solid ${task.done ? 'var(--chip-emerald-border)' : 'var(--border-subtle)'}`,
+                      color: task.done ? 'var(--chip-emerald-text)' : 'var(--text-muted)',
                     }}
                   >
                     {task.done && <Icon name="check" size={14} />}
@@ -369,10 +369,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2, display: 'flex', gap: 8 }}>
                       <span>{catLabel}</span>
-                      <span className="tabular-nums" style={{ color: isSelected ? '#b45309' : 'var(--text-muted)', fontWeight: 600 }}>
+                      <span className="tabular-nums" style={{ color: isSelected ? 'var(--text-gold-accent)' : 'var(--text-muted)', fontWeight: 600 }}>
                         {task.completedPomodoros}/{task.targetPomodoros} รอบ
                       </span>
-                      {isSelected && <span style={{ color: '#b45309', fontWeight: 600 }}>· ผูกอยู่</span>}
+                      {isSelected && <span style={{ color: 'var(--text-gold-accent)', fontWeight: 600 }}>· ผูกอยู่</span>}
                     </div>
                   </button>
 
@@ -408,7 +408,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 key={q.id}
                 style={{
                   padding: '13px 14px',
-                  borderTop: idx > 0 ? '1px solid rgba(133, 108, 72, 0.12)' : 'none',
+                  borderTop: idx > 0 ? '1px solid var(--divider-color)' : 'none',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 12,
@@ -419,12 +419,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     width: 38,
                     height: 38,
                     borderRadius: 12,
-                    background: '#fef3c7',
-                    border: '1px solid rgba(217, 119, 6, 0.25)',
+                    background: 'var(--chip-gold-bg)',
+                    border: '1px solid var(--border-gold)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: '#b45309',
+                    color: 'var(--chip-gold-text)',
                     flexShrink: 0,
                   }}
                 >
@@ -434,13 +434,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   <div style={{ fontSize: 13, fontWeight: 700 }}>{q.thTitle}</div>
                   <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{q.desc}</div>
                   <div style={{ display: 'flex', gap: 10, fontSize: 11, marginTop: 4, fontWeight: 700 }}>
-                    <span style={{ color: '#b45309' }}>+{q.xp} XP</span>
-                    <span style={{ color: '#0284c7' }}>+{q.shards} Shards</span>
+                    <span style={{ color: 'var(--text-gold-accent)' }}>+{q.xp} XP</span>
+                    <span style={{ color: 'var(--text-sky-accent)' }}>+{q.shards} Shards</span>
                   </div>
                 </div>
                 <div style={{ flexShrink: 0 }}>
                   {claimed ? (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: '#059669', fontWeight: 700 }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--text-emerald-accent)', fontWeight: 700 }}>
                       <Icon name="check-circle-2" size={14} />
                       รับแล้ว
                     </span>
@@ -450,8 +450,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       style={{
                         padding: '6px 12px',
                         borderRadius: 9,
-                        background: '#d97706',
-                        color: '#ffffff',
+                        background: 'var(--chip-gold-active-bg)',
+                        color: 'var(--chip-gold-active-text)',
                         fontSize: 11,
                         fontWeight: 700,
                       }}

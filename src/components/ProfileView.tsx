@@ -142,7 +142,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           onClick={onResetProgress}
           className="btn-subtle"
           title="รีเซ็ตข้อมูล"
-          style={{ padding: 9, color: '#be123c' }}
+          style={{ padding: 9, color: 'var(--text-crimson-accent)' }}
         >
           <Icon name="rotate-ccw" size={16} />
         </button>
@@ -154,7 +154,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <img
             src={cls.image}
             alt={cls.name}
-            style={{ width: 62, height: 62, borderRadius: 15, objectFit: 'cover', border: '2px solid rgba(217,119,6,0.35)' }}
+            style={{ width: 62, height: 62, borderRadius: 15, objectFit: 'cover', border: '2px solid var(--border-gold)' }}
           />
           <div style={{ flex: 1, minWidth: 0 }}>
             <input
@@ -170,7 +170,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               style={{
                 background: 'transparent',
                 border: 'none',
-                borderBottom: '1px solid rgba(133,108,72,0.22)',
+                borderBottom: '1px solid var(--border-subtle)',
                 fontSize: 23,
                 fontWeight: 700,
                 width: '100%',
@@ -219,7 +219,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 5 }}>
-            <span style={{ color: '#b45309', fontWeight: 700 }}>LEVEL {String(state.level).padStart(2, '0')}</span>
+            <span style={{ color: 'var(--text-gold-accent)', fontWeight: 700 }}>LEVEL {String(state.level).padStart(2, '0')}</span>
             <span className="tabular-nums" style={{ color: 'var(--text-muted)', fontWeight: 600 }}>{state.xp} / {neededXp} XP</span>
           </div>
           <div className="progress-track">
@@ -249,17 +249,17 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
         <div className="surface-inset" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 9, fontSize: 12 }}>
           <div>
-            <strong style={{ color: '#b45309' }}>1. Passive — {cls.passiveName}:</strong>
+            <strong style={{ color: 'var(--text-gold-accent)' }}>1. Passive — {cls.passiveName}:</strong>
             <p style={{ margin: '2px 0 0', color: 'var(--text-secondary)', fontSize: 11 }}>{cls.passiveDesc}</p>
           </div>
           <div className="divider-line" style={{ paddingTop: 8 }}>
-            <strong style={{ color: '#0284c7' }}>
+            <strong style={{ color: 'var(--text-sky-accent)' }}>
               2. Active Spell — {cls.activeSpell.name} ({getSpellCost(cls, 'basic', state.level)} MP):
             </strong>
             <p style={{ margin: '2px 0 0', color: 'var(--text-secondary)', fontSize: 11 }}>{cls.activeSpell.desc}</p>
           </div>
           <div className="divider-line" style={{ paddingTop: 8 }}>
-            <strong style={{ color: masteryUnlocked ? '#059669' : 'var(--text-muted)' }}>
+            <strong style={{ color: masteryUnlocked ? 'var(--text-emerald-accent)' : 'var(--text-muted)' }}>
               3. Mastery — {cls.masteryName} {masteryUnlocked ? '(ปลดล็อกแล้ว)' : '(ล็อก: Lv.3)'}:
             </strong>
             <p style={{ margin: '2px 0 0', color: masteryUnlocked ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 11 }}>
@@ -267,7 +267,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </p>
           </div>
           <div className="divider-line" style={{ paddingTop: 8 }}>
-            <strong style={{ color: ultUnlocked ? '#c2410c' : 'var(--text-muted)' }}>
+            <strong style={{ color: ultUnlocked ? 'var(--text-ult-accent)' : 'var(--text-muted)' }}>
               4. Ultimate — {cls.ultimateSpell.name} ({getSpellCost(cls, 'ultimate', state.level)} MP) {ultUnlocked ? '(พร้อมใช้!)' : `(ล็อก: Lv.${cls.ultimateSpell.unlockLevel})`}:
             </strong>
             <p style={{ margin: '2px 0 0', color: ultUnlocked ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 11 }}>
@@ -292,7 +292,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 const heightPct = day.minutes > 0 ? Math.max(12, Math.round((day.minutes / maxWeeklyMin) * 100)) : 6;
                 return (
                   <div key={day.key} className="bar-col">
-                    <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: day.minutes > 0 ? '#b45309' : 'var(--text-muted)' }}>
+                    <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: day.minutes > 0 ? 'var(--text-gold-accent)' : 'var(--text-muted)' }}>
                       {day.minutes > 0 ? day.minutes : ''}
                     </span>
                     <div
@@ -302,7 +302,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                         opacity: day.minutes > 0 ? 1 : 0.25,
                       }}
                     />
-                    <span style={{ fontSize: 10, fontWeight: day.isToday ? 800 : 600, color: day.isToday ? '#b45309' : 'var(--text-muted)' }}>
+                    <span style={{ fontSize: 10, fontWeight: day.isToday ? 800 : 600, color: day.isToday ? 'var(--text-gold-accent)' : 'var(--text-muted)' }}>
                       {day.label}
                     </span>
                   </div>
@@ -347,7 +347,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
           <div className="surface-card" style={{ padding: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
-              <Icon name="clock" size={14} style={{ color: '#d97706' }} />
+              <Icon name="clock" size={14} style={{ color: 'var(--gold)' }} />
               เวลาโฟกัสรวม
             </div>
             <div className="tabular-nums" style={{ fontSize: 24, fontWeight: 800, marginTop: 6 }}>
@@ -356,7 +356,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
           <div className="surface-card" style={{ padding: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
-              <Icon name="swords" size={14} style={{ color: '#e11d48' }} />
+              <Icon name="swords" size={14} style={{ color: 'var(--text-crimson-accent)' }} />
               ด่านที่พิชิตแล้ว
             </div>
             <div className="tabular-nums" style={{ fontSize: 24, fontWeight: 800, marginTop: 6 }}>
@@ -367,7 +367,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
 
         <div className="surface-card" style={{ padding: 14 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', textAlign: 'center', paddingBottom: 12, borderBottom: '1px solid rgba(133,108,72,0.14)' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', textAlign: 'center', paddingBottom: 12, borderBottom: '1px solid var(--divider-color)' }}>
             <div>
               <div className="tabular-nums" style={{ fontSize: 23, fontWeight: 800 }}>{state.streak}</div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>สตรีคปัจจุบัน</div>
@@ -428,8 +428,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            background: it.done ? '#d1fae5' : 'var(--bg-inset)',
-                            color: it.done ? '#059669' : 'var(--text-muted)',
+                            background: it.done ? 'var(--chip-emerald-bg)' : 'var(--bg-inset)',
+                            color: it.done ? 'var(--text-emerald-accent)' : 'var(--text-muted)',
                             flexShrink: 0,
                           }}
                         >
@@ -453,10 +453,43 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       <section>
         <div className="section-header">
           <h2 className="font-display section-title">ตั้งค่ามือถือและสำรองข้อมูล</h2>
-          <span className="section-meta">ANDROID READY</span>
+          <span className="section-meta">SETTINGS</span>
         </div>
 
         <div className="surface-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {/* Theme Mode Selector (Light Sunlit / Dark Obsidian) */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 10, borderBottom: '1px solid var(--divider-color)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 700 }}>
+                <Icon name={state.themeMode === 'dark' ? 'moon' : 'sun'} size={15} style={{ color: 'var(--gold)' }} />
+                <span>โหมดสีหน้าจอ (Theme UI)</span>
+              </div>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-gold-accent)' }}>
+                {state.themeMode === 'dark' ? 'Dark · Obsidian' : 'Light · Sunlit'}
+              </span>
+            </div>
+            <div className="segmented-bar" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <button
+                id="themeLightBtn"
+                onClick={() => state.themeMode !== 'light' && onUpdateProfile({ themeMode: 'light' })}
+                className={`segmented-btn ${state.themeMode === 'light' ? 'active' : ''}`}
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+              >
+                <Icon name="sun" size={13} />
+                <span>โหมดสว่าง (Sunlit)</span>
+              </button>
+              <button
+                id="toggleThemeModeBtn"
+                onClick={() => state.themeMode !== 'dark' && onUpdateProfile({ themeMode: 'dark' })}
+                className={`segmented-btn ${state.themeMode === 'dark' ? 'active' : ''}`}
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+              >
+                <Icon name="moon" size={13} />
+                <span>โหมดมืด (Dark UI)</span>
+              </button>
+            </div>
+          </div>
+
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div>
               <label style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: 4 }}>เวลาพักสั้น (นาที)</label>
@@ -484,7 +517,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600 }}>
-              <Icon name="smartphone" size={15} style={{ color: '#d97706' }} />
+              <Icon name="smartphone" size={15} style={{ color: 'var(--gold)' }} />
               <span>ป้องกันหน้าจอดับระหว่างโฟกัส (Wake Lock)</span>
             </div>
             <button
@@ -493,9 +526,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               style={{
                 padding: '5px 10px',
                 fontSize: 11,
-                background: state.keepAwakeEnabled ? '#fef3c7' : undefined,
-                borderColor: state.keepAwakeEnabled ? '#f59e0b' : undefined,
-                color: state.keepAwakeEnabled ? '#b45309' : undefined,
+                background: state.keepAwakeEnabled ? 'var(--chip-gold-bg)' : undefined,
+                borderColor: state.keepAwakeEnabled ? 'var(--chip-gold-border)' : undefined,
+                color: state.keepAwakeEnabled ? 'var(--chip-gold-text)' : undefined,
               }}
             >
               {state.keepAwakeEnabled ? 'เปิด' : 'ปิด'}
@@ -504,7 +537,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600 }}>
-              <Icon name="bell" size={15} style={{ color: '#d97706' }} />
+              <Icon name="bell" size={15} style={{ color: 'var(--gold)' }} />
               <span>แจ้งเตือนเมื่อครบเวลา (Notification)</span>
             </div>
             <button
@@ -513,9 +546,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               style={{
                 padding: '5px 10px',
                 fontSize: 11,
-                background: state.notificationsEnabled ? '#fef3c7' : undefined,
-                borderColor: state.notificationsEnabled ? '#f59e0b' : undefined,
-                color: state.notificationsEnabled ? '#b45309' : undefined,
+                background: state.notificationsEnabled ? 'var(--chip-gold-bg)' : undefined,
+                borderColor: state.notificationsEnabled ? 'var(--chip-gold-border)' : undefined,
+                color: state.notificationsEnabled ? 'var(--chip-gold-text)' : undefined,
               }}
             >
               {state.notificationsEnabled ? 'เปิดใช้งาน' : 'อนุญาต'}
@@ -556,7 +589,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   key={s.id}
                   style={{
                     padding: '10px 0',
-                    borderTop: idx > 0 ? '1px solid rgba(133,108,72,0.12)' : 'none',
+                    borderTop: idx > 0 ? '1px solid var(--divider-color)' : 'none',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -573,8 +606,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     </div>
                   </div>
                   <div className="tabular-nums" style={{ textAlign: 'right', flexShrink: 0 }}>
-                    <div style={{ color: '#b45309', fontWeight: 800 }}>+{s.xp} XP</div>
-                    <div style={{ fontSize: 11, color: '#e11d48', fontWeight: 700 }}>-{s.damage} HP{s.isCrit ? '!' : ''}</div>
+                    <div style={{ color: 'var(--text-gold-accent)', fontWeight: 800 }}>+{s.xp} XP</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-crimson-accent)', fontWeight: 700 }}>-{s.damage} HP{s.isCrit ? '!' : ''}</div>
                   </div>
                 </div>
               );

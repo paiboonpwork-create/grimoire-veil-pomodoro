@@ -55,18 +55,18 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
               gap: 6,
               padding: '5px 12px',
               borderRadius: 999,
-              background: '#e0f2fe',
-              border: '1px solid #38bdf8',
+              background: 'var(--chip-sky-bg)',
+              border: '1px solid var(--chip-sky-border)',
               fontSize: 12,
               fontWeight: 800,
-              color: '#0369a1',
+              color: 'var(--chip-sky-text)',
             }}
           >
             <Icon name="gem" size={14} />
             <span className="tabular-nums">{state.shards} Shards</span>
           </div>
           {state.skillPoints > 0 && (
-            <span style={{ fontSize: 11, fontWeight: 800, color: '#b45309' }}>
+            <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-gold-accent)' }}>
               ✦ {state.skillPoints} Skill Points พร้อมใช้
             </span>
           )}
@@ -106,18 +106,18 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
               <img
                 src={cls.image}
                 alt={cls.name}
-                style={{ width: 58, height: 58, borderRadius: 14, objectFit: 'cover', border: '2px solid rgba(217,119,6,0.35)' }}
+                style={{ width: 58, height: 58, borderRadius: 14, objectFit: 'cover', border: '2px solid var(--border-gold)' }}
               />
               <div>
                 <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
                   โบนัสรวมจากอุปกรณ์ที่สวมใส่
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 4, fontSize: 12, fontWeight: 800 }}>
-                  <span style={{ color: '#b45309' }}>+{totalXpBonus}% XP</span>
-                  <span style={{ color: '#e11d48' }}>+{totalDmgBonus}% ดาเมจ</span>
-                  <span style={{ color: '#0284c7' }}>+{totalShardBonus}% Shards</span>
+                  <span style={{ color: 'var(--text-gold-accent)' }}>+{totalXpBonus}% XP</span>
+                  <span style={{ color: 'var(--text-crimson-accent)' }}>+{totalDmgBonus}% ดาเมจ</span>
+                  <span style={{ color: 'var(--text-sky-accent)' }}>+{totalShardBonus}% Shards</span>
                 </div>
-                <div style={{ fontSize: 10, marginTop: 4, fontWeight: 700, color: hasFullSet ? '#059669' : 'var(--text-muted)' }}>
+                <div style={{ fontSize: 10, marginTop: 4, fontWeight: 700, color: hasFullSet ? 'var(--text-emerald-accent)' : 'var(--text-muted)' }}>
                   {hasFullSet
                     ? '✦ โบนัสเซตครบ 3 ช่องทำงาน! (+10% XP, ดาเมจ, Shards)'
                     : `สวมใส่ครบ 3 ช่อง (${equippedList.length}/3) เพื่อปลดล็อกโบนัสเซต +10% ทุกค่า`}
@@ -137,11 +137,11 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                     style={{
                       padding: '10px 8px',
                       textAlign: 'center',
-                      background: slotFilter === slot.id ? '#fef3c7' : 'var(--bg-inset)',
-                      borderColor: slotFilter === slot.id ? '#f59e0b' : 'var(--border-subtle)',
+                      background: slotFilter === slot.id ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
+                      borderColor: slotFilter === slot.id ? 'var(--chip-gold-border)' : 'var(--border-subtle)',
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'center', color: eqItem ? '#b45309' : 'var(--text-muted)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'center', color: eqItem ? 'var(--text-gold-accent)' : 'var(--text-muted)' }}>
                       <Icon name={eqItem ? eqItem.icon : slot.icon} size={18} />
                     </div>
                     <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 5, fontWeight: 600 }}>{slot.label}</div>
@@ -171,9 +171,9 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
               style={{
                 padding: '6px 11px',
                 fontSize: 11,
-                background: slotFilter === 'all' ? '#fef3c7' : undefined,
-                borderColor: slotFilter === 'all' ? '#f59e0b' : undefined,
-                color: slotFilter === 'all' ? '#b45309' : undefined,
+                background: slotFilter === 'all' ? 'var(--chip-gold-bg)' : undefined,
+                borderColor: slotFilter === 'all' ? 'var(--chip-gold-border)' : undefined,
+                color: slotFilter === 'all' ? 'var(--chip-gold-text)' : undefined,
               }}
             >
               ทั้งหมด ({ARMORY_ITEMS.length})
@@ -186,9 +186,9 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                 style={{
                   padding: '6px 11px',
                   fontSize: 11,
-                  background: slotFilter === s.id ? '#fef3c7' : undefined,
-                  borderColor: slotFilter === s.id ? '#f59e0b' : undefined,
-                  color: slotFilter === s.id ? '#b45309' : undefined,
+                  background: slotFilter === s.id ? 'var(--chip-gold-bg)' : undefined,
+                  borderColor: slotFilter === s.id ? 'var(--chip-gold-border)' : undefined,
+                  color: slotFilter === s.id ? 'var(--chip-gold-text)' : undefined,
                 }}
               >
                 {s.label}
@@ -225,7 +225,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                     <div className="font-display" style={{ fontSize: 18, fontWeight: 700, marginTop: 2, lineHeight: 1.15 }}>
                       {item.thName}
                     </div>
-                    <div style={{ fontSize: 11, color: '#b45309', fontWeight: 700, marginTop: 3 }}>✦ {item.bonusText}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-gold-accent)', fontWeight: 700, marginTop: 3 }}>✦ {item.bonusText}</div>
                   </div>
                   <div style={{ flexShrink: 0 }}>
                     {isEq ? (
@@ -233,9 +233,9 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                         style={{
                           padding: '6px 10px',
                           borderRadius: 9,
-                          background: '#fef3c7',
-                          border: '1px solid #f59e0b',
-                          color: '#b45309',
+                          background: 'var(--chip-gold-bg)',
+                          border: '1px solid var(--chip-gold-border)',
+                          color: 'var(--chip-gold-text)',
                           fontSize: 11,
                           fontWeight: 700,
                         }}
@@ -248,8 +248,8 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                         style={{
                           padding: '6px 12px',
                           borderRadius: 9,
-                          background: '#231f2e',
-                          color: '#ffffff',
+                          background: 'var(--btn-equip-bg)',
+                          color: 'var(--btn-equip-text)',
                           fontSize: 11,
                           fontWeight: 700,
                         }}
@@ -263,8 +263,8 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                         style={{
                           padding: '6px 11px',
                           borderRadius: 9,
-                          background: canBuy ? '#d97706' : '#ede6d7',
-                          color: canBuy ? '#ffffff' : 'var(--text-muted)',
+                          background: canBuy ? 'var(--chip-gold-active-bg)' : 'var(--chip-muted-bg)',
+                          color: canBuy ? 'var(--chip-gold-active-text)' : 'var(--text-muted)',
                           fontSize: 11,
                           fontWeight: 700,
                         }}
@@ -305,7 +305,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>{pot.thName}</span>
-                    <span style={{ fontSize: 11, fontWeight: 800, color: '#b45309' }}>x{count}</span>
+                    <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-gold-accent)' }}>x{count}</span>
                   </div>
                   <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.45 }}>{pot.desc}</div>
                 </div>
@@ -316,8 +316,8 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                     style={{
                       padding: '6px 11px',
                       borderRadius: 9,
-                      background: canBuy ? '#d97706' : '#ede6d7',
-                      color: canBuy ? '#ffffff' : 'var(--text-muted)',
+                      background: canBuy ? 'var(--chip-gold-active-bg)' : 'var(--chip-muted-bg)',
+                      color: canBuy ? 'var(--chip-gold-active-text)' : 'var(--text-muted)',
                       fontSize: 11,
                       fontWeight: 700,
                     }}
@@ -330,9 +330,9 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                       style={{
                         padding: '5px 10px',
                         borderRadius: 9,
-                        background: '#e0f2fe',
-                        border: '1px solid #38bdf8',
-                        color: '#0369a1',
+                        background: 'var(--chip-sky-bg)',
+                        border: '1px solid var(--chip-sky-border)',
+                        color: 'var(--chip-sky-text)',
                         fontSize: 11,
                         fontWeight: 700,
                       }}
@@ -352,12 +352,12 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div className="surface-card surface-card-gold" style={{ padding: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <div style={{ fontSize: 11, color: '#b45309', fontWeight: 800 }}>ARCANE SKILL TREE · 6 สายอัปเกรด</div>
+              <div style={{ fontSize: 11, color: 'var(--text-gold-accent)', fontWeight: 800 }}>ARCANE SKILL TREE · 6 สายอัปเกรด</div>
               <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
                 รับ +1 Skill Point ทุกครั้งที่เลื่อนเลเวล อัปเกรดติดตัวถาวรทุกสายอาชีพ
               </div>
             </div>
-            <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 800, color: '#b45309', paddingLeft: 10 }}>
+            <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-gold-accent)', paddingLeft: 10 }}>
               {state.skillPoints} SP
             </div>
           </div>
@@ -370,14 +370,14 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
               <div key={t.id} className="surface-card" style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div
                   className="surface-inset"
-                  style={{ width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#b45309', flexShrink: 0 }}
+                  style={{ width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-gold-accent)', flexShrink: 0 }}
                 >
                   <Icon name={t.icon} size={20} />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>{t.thName}</span>
-                    <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 700, color: '#b45309' }}>
+                    <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-gold-accent)' }}>
                       Lv.{rank}/{t.maxRank}
                     </span>
                   </div>
@@ -390,7 +390,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                           flex: 1,
                           height: 5,
                           borderRadius: 99,
-                          background: idx < rank ? '#f59e0b' : '#ebe3d3',
+                          background: idx < rank ? 'var(--gold)' : 'var(--track-bg)',
                         }}
                       />
                     ))}
@@ -402,8 +402,8 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                   style={{
                     padding: '7px 12px',
                     borderRadius: 9,
-                    background: maxed ? '#d1fae5' : canUp ? '#d97706' : '#ede6d7',
-                    color: maxed ? '#065f46' : canUp ? '#ffffff' : 'var(--text-muted)',
+                    background: maxed ? 'var(--chip-emerald-bg)' : canUp ? 'var(--chip-gold-active-bg)' : 'var(--chip-muted-bg)',
+                    color: maxed ? 'var(--chip-emerald-text)' : canUp ? 'var(--chip-gold-active-text)' : 'var(--text-muted)',
                     fontSize: 11,
                     fontWeight: 700,
                     flexShrink: 0,

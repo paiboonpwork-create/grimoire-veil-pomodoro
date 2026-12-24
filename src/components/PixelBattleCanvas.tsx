@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import type { EnemyArtKind, FlatEncounter, MageClass, SpellSlot } from '../types/game';
+import type { EnemyArtKind, FlatEncounter, MageClass, SpellSlot, ThemeMode } from '../types/game';
 
 interface PixelBattleCanvasProps {
   mageClass: MageClass;
@@ -9,6 +9,7 @@ interface PixelBattleCanvasProps {
   timerRunning: boolean;
   timerPaused: boolean;
   armedSpellSlot: SpellSlot;
+  themeMode: ThemeMode;
   lastHitEffect: { damage: number; isCrit: boolean; key: number } | null;
 }
 
@@ -49,7 +50,30 @@ const W = 180;
 const H = 96;
 const FLOOR_Y = 74;
 
-function getChapterTheme(chapterId: number) {
+function getChapterTheme(chapterId: number, isDark: boolean) {
+  if (isDark) {
+    switch (chapterId) {
+      case 1:
+        // Classic Obsidian Tower Crypt
+        return { skyTop: '#0c101b', skyBot: '#171c2b', floorA: '#23283b', floorB: '#161a29', accent: '#d8bc82', ambient: '#ebd29b' };
+      case 2:
+        // Smoldering Obsidian Forge
+        return { skyTop: '#160d0e', skyBot: '#241417', floorA: '#301d21', floorB: '#1e1114', accent: '#f59e0b', ambient: '#fb923c' };
+      case 3:
+        // Midnight Arcane Archive
+        return { skyTop: '#110d1b', skyBot: '#1d162e', floorA: '#2a2240', floorB: '#181326', accent: '#c0a3e8', ambient: '#d8b4fe' };
+      case 4:
+        // Blood Eclipse Sanctum
+        return { skyTop: '#19100a', skyBot: '#291a10', floorA: '#382518', floorB: '#21150d', accent: '#fbbf24', ambient: '#fde68a' };
+      case 5:
+        // Starlit Dragon Summit
+        return { skyTop: '#0b0e14', skyBot: '#1a1714', floorA: '#292524', floorB: '#161414', accent: '#ebd29b', ambient: '#fef08a' };
+      default:
+        // Endless Astral Void
+        return { skyTop: '#080b18', skyBot: '#121936', floorA: '#1d274d', floorB: '#111830', accent: '#7cc4fa', ambient: '#bae6fd' };
+    }
+  }
+
   switch (chapterId) {
     case 1:
       // Sunlit Academy Meadow & Blue Sky
@@ -333,11 +357,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   timerRunning,
   timerPaused,
   armedSpellSlot,
+  themeMode,
   lastHitEffect,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const propsRef = useRef({ mageClass, encounter, timerRunning, timerPaused, armedSpellSlot });
-  propsRef.current = { mageClass, encounter, timerRunning, timerPaused, armedSpellSlot };
+  const propsRef = useRef({ mageClass, encounter, timerRunning, timerPaused, armedSpellSlot, themeMode });
+  propsRef.current = { mageClass, encounter, timerRunning, timerPaused, armedSpellSlot, themeMode };
 
   const finisherTriggerRef = useRef<{ damage: number; isCrit: boolean; key: number } | null>(null);
   const lastProcessedHitKey = useRef<number>(0);
@@ -477,8 +502,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
 
     const renderFrame = () => {
       tick += 1;
-      const { mageClass: mc, encounter: enc, timerRunning: running, timerPaused: paused, armedSpellSlot: spell } = propsRef.current;
-      const theme = getChapterTheme(enc.chapterId);
+      const { mageClass: mc, encounter: enc, timerRunning: running, timerPaused: paused, armedSpellSlot: spell, themeMode: mode } = propsRef.current;
+      const theme = getChapterTheme(enc.chapterId, mode === 'dark');
       const artKind: EnemyArtKind = enc.artKind || (enc.tier === 'boss' ? 'boss' : enc.tier === 'miniboss' ? 'miniboss' : enc.tier === 'elite' ? 'elite' : 'monster');
       const isFighting = running && !paused;
 
@@ -698,9 +723,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       style={{
         borderRadius: 16,
         overflow: 'hidden',
-        border: '1px solid rgba(133, 108, 72, 0.22)',
-        background: '#ffffff',
-        boxShadow: '0 6px 18px rgba(99, 75, 42, 0.1)',
+        border: '1px solid var(--border-subtle)',
+        background: 'var(--bg-surface)',
+        boxShadow: '0 6px 18px rgba(0, 0, 0, 0.16)',
         marginBottom: 14,
       }}
     >
@@ -712,8 +737,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           justifyContent: 'space-between',
           gap: 8,
           padding: '7px 11px',
-          background: '#fffaf0',
-          borderBottom: '1px solid rgba(133, 108, 72, 0.14)',
+          background: 'var(--hud-bg)',
+          borderBottom: '1px solid var(--divider-color)',
           fontSize: 11,
         }}
       >
@@ -731,15 +756,15 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             letterSpacing: '0.12em',
             padding: '2px 8px',
             borderRadius: 999,
-            background: timerRunning && !timerPaused ? '#fef3c7' : '#f1ebdd',
-            color: timerRunning && !timerPaused ? '#b45309' : 'var(--text-muted)',
+            background: timerRunning && !timerPaused ? 'var(--chip-gold-bg)' : 'var(--chip-muted-bg)',
+            color: timerRunning && !timerPaused ? 'var(--chip-gold-text)' : 'var(--text-muted)',
           }}
         >
           {timerRunning ? (timerPaused ? 'PAUSED' : 'BATTLE LIVE') : 'PIXEL ARENA'}
         </span>
 
         <div style={{ textAlign: 'right', minWidth: 0, maxWidth: '42%' }}>
-          <div style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#be123c' }}>
+          <div style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-crimson-accent)' }}>
             {encounter.thName}
           </div>
         </div>
@@ -764,15 +789,15 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       <div
         style={{
           padding: '8px 11px 9px',
-          background: '#fffaf0',
-          borderTop: '1px solid rgba(133, 108, 72, 0.12)',
+          background: 'var(--hud-bg)',
+          borderTop: '1px solid var(--divider-color)',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, marginBottom: 4 }}>
           <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>
             {encounter.subtitle}
           </span>
-          <span className="tabular-nums" style={{ color: '#e11d48', fontWeight: 700 }}>
+          <span className="tabular-nums" style={{ color: 'var(--text-crimson-accent)', fontWeight: 700 }}>
             HP {bossRemainHp} / {encounter.maxHp}
           </span>
         </div>

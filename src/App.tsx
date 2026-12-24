@@ -27,6 +27,7 @@ import {
 import { audioEngine, type AmbientSoundId, type BgmTrackId } from './services/audioEngine';
 import {
   acquireWakeLock,
+  applyNativeTheme,
   cancelScheduledTimerNotification,
   fireImmediateWebNotification,
   initNativeShell,
@@ -106,11 +107,13 @@ export function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Persist state & sync CSS theme + audio settings
+  // Persist state & sync CSS theme + native status bar + audio settings
   useEffect(() => {
     saveGameState(state);
     const cls = getMageClass(state.classId);
     document.documentElement.style.setProperty('--class-accent', cls.accent);
+    document.documentElement.setAttribute('data-theme', state.themeMode || 'light');
+    void applyNativeTheme(state.themeMode || 'light');
     document.title = `${state.appName} — RPG Pomodoro จอมเวทย์`;
     audioEngine.setVolume(state.ambientVolume);
     audioEngine.setBgmVolume(state.bgmVolume);
@@ -134,9 +137,9 @@ export function App() {
     };
   }, []);
 
-  // Initialize native Android light status bar
+  // Initialize native Android status bar for active theme
   useEffect(() => {
-    void initNativeShell();
+    void initNativeShell(stateRef.current.themeMode || 'light');
   }, []);
 
   const completeCurrentTimer = useCallback(() => {
@@ -850,9 +853,9 @@ export function App() {
             gap: 8,
             padding: '7px 11px',
             borderRadius: 14,
-            background: '#ffffff',
+            background: 'var(--bg-surface)',
             border: '1px solid var(--border-subtle)',
-            boxShadow: '0 4px 14px rgba(99, 75, 42, 0.06)',
+            boxShadow: '0 4px 14px rgba(0, 0, 0, 0.08)',
           }}
         >
           <button
@@ -867,7 +870,7 @@ export function App() {
               textAlign: 'left',
               fontSize: 11,
               fontWeight: 700,
-              color: state.bgmEnabled ? '#b45309' : 'var(--text-muted)',
+              color: state.bgmEnabled ? 'var(--text-gold-accent)' : 'var(--text-muted)',
             }}
           >
             <Icon name={state.bgmEnabled ? 'music' : 'volume-x'} size={14} style={{ flexShrink: 0 }} />
@@ -876,6 +879,33 @@ export function App() {
                 ? `BGM: ${currentBgmInfo?.label.split(' (')[0] || 'RPG'}`
                 : 'เพลง RPG: ปิดอยู่'}
             </span>
+          </button>
+
+          <button
+            id="globalNextBgmBtn"
+            onClick={() => {
+              const tracks = BGM_TRACKS.filter((t) => t.id !== 'off');
+              const curIdx = tracks.findIndex((t) => t.id === state.bgmTrack);
+              const nextTrack = tracks[(curIdx + 1) % tracks.length];
+              if (nextTrack) handleSelectBgmTrack(nextTrack.id);
+            }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 3,
+              padding: '4px 8px',
+              borderRadius: 999,
+              fontSize: 10,
+              fontWeight: 700,
+              flexShrink: 0,
+              background: 'var(--chip-gold-bg)',
+              border: '1px solid var(--chip-gold-border)',
+              color: 'var(--chip-gold-text)',
+            }}
+            title="เปลี่ยนบทเพลง RPG ถัดไป (12 เพลง)"
+          >
+            <span>เปลี่ยนเพลง</span>
+            <Icon name="chevron-right" size={12} />
           </button>
 
           <button
@@ -890,9 +920,9 @@ export function App() {
               fontSize: 11,
               fontWeight: 700,
               flexShrink: 0,
-              background: state.ambientEnabled ? '#e0f2fe' : 'var(--bg-inset)',
-              border: `1px solid ${state.ambientEnabled ? '#38bdf8' : 'var(--border-subtle)'}`,
-              color: state.ambientEnabled ? '#0369a1' : 'var(--text-secondary)',
+              background: state.ambientEnabled ? 'var(--chip-sky-bg)' : 'var(--bg-inset)',
+              border: `1px solid ${state.ambientEnabled ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
+              color: state.ambientEnabled ? 'var(--chip-sky-text)' : 'var(--text-secondary)',
             }}
           >
             <Icon name="sliders" size={12} />
@@ -975,7 +1005,13 @@ export function App() {
             state={state}
             onUpdateProfile={(patch) => {
               setState((prev) => ({ ...prev, ...patch }));
-              showToast('บันทึกการตั้งค่าแล้ว', 'check');
+              if (patch.themeMode === 'dark') {
+                showToast('เปลี่ยนเป็นโหมดมืด (Obsidian Dark UI) แล้ว', 'moon');
+              } else if (patch.themeMode === 'light') {
+                showToast('เปลี่ยนเป็นโหมดสว่าง (Sunlit Academy) แล้ว', 'sun');
+              } else {
+                showToast('บันทึกการตั้งค่าแล้ว', 'check');
+              }
             }}
             onOpenClassModal={() => {
               setClassModalAllowClose(true);

@@ -20,14 +20,22 @@ export function isNativePlatform(): boolean {
   }
 }
 
-export async function initNativeShell(): Promise<void> {
+export async function applyNativeTheme(mode: 'light' | 'dark'): Promise<void> {
+  const color = mode === 'dark' ? '#0b0d12' : '#fbf7ee';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', color);
+
   if (!isNativePlatform()) return;
   try {
-    await StatusBar.setStyle({ style: Style.Light });
-    await StatusBar.setBackgroundColor({ color: '#fbf7ee' });
+    await StatusBar.setStyle({ style: mode === 'dark' ? Style.Dark : Style.Light });
+    await StatusBar.setBackgroundColor({ color });
   } catch {
     // StatusBar plugin may not be active on web
   }
+}
+
+export async function initNativeShell(mode: 'light' | 'dark' = 'light'): Promise<void> {
+  await applyNativeTheme(mode);
 }
 
 export async function triggerHaptic(kind: 'light' | 'medium' | 'heavy' | 'success' | 'warning'): Promise<void> {

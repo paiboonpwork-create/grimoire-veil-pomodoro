@@ -1187,12 +1187,16 @@ export const FOCUS_CATEGORIES: { id: FocusCategoryId; label: string; en: string 
   { id: 'open', label: 'โฟกัสอิสระ', en: 'Open Focus' },
 ];
 
+export type AmbientCategoryId = 'noise' | 'nature' | 'places';
+export type BgmCategoryId = 'cozy' | 'study' | 'adventure';
+
 export interface AmbientSoundDef {
   id: AmbientSoundId;
   label: string;
   shortLabel: string;
   desc: string;
   icon: string;
+  category: AmbientCategoryId;
 }
 
 export interface BgmTrackDef {
@@ -1200,42 +1204,195 @@ export interface BgmTrackDef {
   label: string;
   desc: string;
   icon: string;
+  category: BgmCategoryId;
 }
 
+export const BGM_CATEGORIES: { id: BgmCategoryId | 'all'; label: string }[] = [
+  { id: 'all', label: 'ทั้งหมด (12)' },
+  { id: 'cozy', label: 'แฟนตาซีอบอุ่น' },
+  { id: 'study', label: 'อ่านหนังสือ/สมาธิ' },
+  { id: 'adventure', label: 'ผจญภัย/ต่อสู้' },
+];
+
+export const AMBIENT_CATEGORIES: { id: AmbientCategoryId | 'all'; label: string }[] = [
+  { id: 'all', label: 'ทั้งหมด (20)' },
+  { id: 'noise', label: 'White Noise & คลื่น' },
+  { id: 'nature', label: 'ธรรมชาติ & ฝน' },
+  { id: 'places', label: 'สถานที่ & แฟนตาซี' },
+];
+
 export const BGM_TRACKS: BgmTrackDef[] = [
+  // Cozy Fantasy RPG (4)
   {
     id: 'sanctum',
     label: 'หอคอยนักปราชญ์ (Arcane Sanctum)',
     desc: 'พิณแฟนตาซี D Dorian คลอแพดอบอุ่น นุ่มสบายหู',
     icon: 'sparkles',
+    category: 'cozy',
   },
   {
     id: 'tavern_hearth',
     label: 'โรงเตี๊ยมยามค่ำ (Quiet Tavern)',
     desc: 'พิณลูท RPG อบอุ่นผ่อนคลาย เหมือนพักริมเตาผิง',
     icon: 'flame',
+    category: 'cozy',
   },
+  {
+    id: 'emerald_meadow',
+    label: 'ทุ่งหญ้ามรกต (Sunlit Meadow)',
+    desc: 'ขลุ่ยไม้และพิณ F Lydian สดใสแบบหมู่บ้านเริ่มต้น RPG',
+    icon: 'sun',
+    category: 'cozy',
+  },
+  {
+    id: 'elven_glade',
+    label: 'พงไพรแห่งเอลฟ์ (Elven Glade)',
+    desc: 'ฮาร์ปใสกังวานในป่าโบราณ ละมุนและชวนฝัน',
+    icon: 'trees',
+    category: 'cozy',
+  },
+  // Study & Meditation (5)
   {
     id: 'starlight_study',
     label: 'ห้องสมุดใต้แสงดาว (Starlight Library)',
     desc: 'คอร์ดระฆังแก้วช้าๆ สงบนิ่ง เหมาะกับการอ่านหนังสือยาว',
     icon: 'moon',
+    category: 'study',
+  },
+  {
+    id: 'academy_lofi',
+    label: 'เปียโนโลไฟสถาบัน (Arcane Lo-Fi)',
+    desc: 'คอร์ดเปียโนไฟฟ้าแจ๊ส 9th อบอุ่น ฟังเพลินเวลาทำงาน',
+    icon: 'coffee',
+    category: 'study',
+  },
+  {
+    id: 'sakura_shrine',
+    label: 'ศาลเจ้าซากุระ (Sakura Shrine)',
+    desc: 'โคโตะญี่ปุ่นสเกล Hirajoshi สงบ ลึกซึ้ง ชวนตั้งสมาธิ',
+    icon: 'flower-2',
+    category: 'study',
+  },
+  {
+    id: 'crystal_cavern',
+    label: 'ถ้ำผลึกคริสตัล (Crystal Cavern)',
+    desc: 'เสียงระฆังผลึกใสก้องกังวานในโถงถ้ำน้ำแข็ง',
+    icon: 'gem',
+    category: 'study',
+  },
+  {
+    id: 'midnight_cathedral',
+    label: 'วิหารเที่ยงคืน (Midnight Cathedral)',
+    desc: 'ออร์แกนแก้วและแพดทุ้มลึก ช้าสงบสำหรับอ่านหนังสือดึก',
+    icon: 'castle',
+    category: 'study',
+  },
+  // Adventure & Battle (3)
+  {
+    id: 'clockwork_observatory',
+    label: 'หอดูดาวนาฬิกา (Clockwork Waltz)',
+    desc: 'กล่องดนตรีจังหวะวอลทซ์ 3/4 ลึกลับและมีเสน่ห์',
+    icon: 'clock',
+    category: 'adventure',
+  },
+  {
+    id: 'boss_sanctum',
+    label: 'ศึกจอมเวทย์ (Arcane Duel)',
+    desc: 'ทำนอง RPG ต่อสู้จังหวะกระชับ ปลุกพลังโฟกัส',
+    icon: 'swords',
+    category: 'adventure',
+  },
+  {
+    id: 'dragon_horizon',
+    label: 'ขอบฟ้ามังกรดารา (Dragon Horizon)',
+    desc: 'ฮาร์ปมหากาพย์และทำนองผจญภัยอันยิ่งใหญ่',
+    icon: 'crown',
+    category: 'adventure',
   },
   {
     id: 'off',
     label: 'ปิดเพลงประกอบ (Silent)',
     desc: 'ไม่มีเสียงดนตรีพื้นหลัง',
     icon: 'volume-x',
+    category: 'cozy',
   },
 ];
 
 export const AMBIENT_SOUNDS: AmbientSoundDef[] = [
+  // Category 1: White Noise, Color Noises & Brainwaves (8)
+  {
+    id: 'white_noise',
+    label: 'White Noise บริสุทธิ์ (Pure White)',
+    shortLabel: 'White Noise',
+    desc: 'เสียงซ่าเต็มย่านความถี่ กลบเสียงรบกวนภายนอกได้ดีที่สุด',
+    icon: 'radio',
+    category: 'noise',
+  },
+  {
+    id: 'soft_white_noise',
+    label: 'Soft White Noise นุ่มหู (Velvet White)',
+    shortLabel: 'Soft White',
+    desc: 'White Noise กรองเสียงแหลมให้นุ่ม ฟังยาวได้ไม่ล้าหู',
+    icon: 'wind',
+    category: 'noise',
+  },
+  {
+    id: 'brown_noise',
+    label: 'Brown Noise ลึกนุ่ม (Deep Brown)',
+    shortLabel: 'Brown Noise',
+    desc: 'คลื่นเสียงทุ้มลึก ลดอาการวอกแวกและช่วยให้สมองนิ่ง',
+    icon: 'waves',
+    category: 'noise',
+  },
+  {
+    id: 'pink_noise',
+    label: 'Pink Noise สม่ำเสมอ (Soft Pink)',
+    shortLabel: 'Pink Noise',
+    desc: 'เสียงซ่าสมดุลนุ่มนวลคล้ายเสียงน้ำตกเบาๆ',
+    icon: 'cloud-drizzle',
+    category: 'noise',
+  },
+  {
+    id: 'green_noise',
+    label: 'Green Noise ธรรมชาติ (Green Noise)',
+    shortLabel: 'Green Noise',
+    desc: 'คลื่นย่านกลาง 500Hz ให้ความรู้สึกผ่อนคลายเหมือนอยู่กลางป่า',
+    icon: 'trees',
+    category: 'noise',
+  },
+  {
+    id: 'blue_noise',
+    label: 'Blue Noise โปร่งใส (Crisp Blue)',
+    shortLabel: 'Blue Noise',
+    desc: 'คลื่นย่านสูงสว่างสดใส ช่วยลดอาการง่วงตอนอ่านหนังสือ',
+    icon: 'sparkles',
+    category: 'noise',
+  },
+  {
+    id: 'violet_noise',
+    label: 'Violet Noise คมชัด (Violet Noise)',
+    shortLabel: 'Violet Noise',
+    desc: 'เสียงคลื่นละเอียดสูง ช่วยกลบเสียงพูดคุยรอบข้างได้ดี',
+    icon: 'zap',
+    category: 'noise',
+  },
+  {
+    id: 'binaural_focus',
+    label: 'คลื่นสมาธิ Alpha 12Hz (Binaural Focus)',
+    shortLabel: 'Alpha 12Hz',
+    desc: 'คลื่นไบนอรัล 12Hz + แพดนุ่ม ช่วยกระตุ้นสมาธิ (เหมาะกับหูฟัง)',
+    icon: 'brain',
+    category: 'noise',
+  },
+
+  // Category 2: Nature & Weather (7)
   {
     id: 'campfire',
     label: 'แคมป์ไฟยามค่ำ (Cozy Campfire)',
     shortLabel: 'แคมป์ไฟ',
     desc: 'เสียงไฟอุ่นๆ พร้อมไม้ปะทุเบาๆ',
     icon: 'flame',
+    category: 'nature',
   },
   {
     id: 'rain',
@@ -1243,6 +1400,15 @@ export const AMBIENT_SOUNDS: AmbientSoundDef[] = [
     shortLabel: 'สายฝน',
     desc: 'เสียงเม็ดฝนพรำสม่ำเสมอช่วยตัดเสียงรบกวน',
     icon: 'cloud-rain',
+    category: 'nature',
+  },
+  {
+    id: 'heavy_rain',
+    label: 'ฝนตกหนักริมหน้าต่าง (Heavy Rain)',
+    shortLabel: 'ฝนตกหนัก',
+    desc: 'เม็ดฝนหนาแน่นกระทบกระจก กลบเสียงรอบตัวเยี่ยม',
+    icon: 'cloud-rain',
+    category: 'nature',
   },
   {
     id: 'thunder_rain',
@@ -1250,20 +1416,23 @@ export const AMBIENT_SOUNDS: AmbientSoundDef[] = [
     shortLabel: 'ฝน+ฟ้าร้อง',
     desc: 'สายฝนพร้อมเสียงฟ้าร้องทุ้มเบาๆ เป็นระยะ',
     icon: 'cloud-lightning',
+    category: 'nature',
   },
   {
-    id: 'brown_noise',
-    label: 'Brown Noise ลึกนุ่ม (Deep Brown)',
-    shortLabel: 'Brown Noise',
-    desc: 'คลื่นเสียงทุ้มลึก ลดอาการวอกแวกและช่วยโฟกัส',
+    id: 'ocean_waves',
+    label: 'คลื่นทะเลกระทบฝั่ง (Ocean Waves)',
+    shortLabel: 'คลื่นทะเล',
+    desc: 'เสียงคลื่นซัดขึ้น-ลงเป็นจังหวะช้าๆ ผ่อนคลาย',
     icon: 'waves',
+    category: 'nature',
   },
   {
-    id: 'pink_noise',
-    label: 'Pink Noise สม่ำเสมอ (Soft Pink)',
-    shortLabel: 'Pink Noise',
-    desc: 'เสียงซ่าสมดุลนุ่มนวล กลบเสียงรอบข้างได้ดี',
-    icon: 'wind',
+    id: 'mountain_stream',
+    label: 'ลำธารภูเขา (Forest Stream)',
+    shortLabel: 'ลำธารใส',
+    desc: 'เสียงน้ำไหลรินผ่านโขดหินใสๆ สดชื่นใจ',
+    icon: 'mountain',
+    category: 'nature',
   },
   {
     id: 'forest_night',
@@ -1271,20 +1440,49 @@ export const AMBIENT_SOUNDS: AmbientSoundDef[] = [
     shortLabel: 'ป่าราตรี',
     desc: 'สายลมพัดยอดไม้และบรรยากาศป่ากลางคืน',
     icon: 'trees',
+    category: 'nature',
   },
+
+  // Category 3: Cozy Places & Arcane (5)
   {
     id: 'library',
     label: 'ห้องสมุดโบราณ (Ancient Library)',
     shortLabel: 'ห้องสมุด',
     desc: 'บรรยากาศห้องอ่านหนังสือเงียบสงบ',
     icon: 'book-open',
+    category: 'places',
+  },
+  {
+    id: 'cozy_cafe',
+    label: 'คาเฟ่นักปราชญ์ (Study Café)',
+    shortLabel: 'คาเฟ่',
+    desc: 'บรรยากาศร้านกาแฟอุ่นๆ จอแจเบาๆ พร้อมเสียงแก้วกาแฟ',
+    icon: 'coffee',
+    category: 'places',
+  },
+  {
+    id: 'night_train',
+    label: 'รถไฟเวทมนตร์ยามค่ำ (Midnight Train)',
+    shortLabel: 'รถไฟกลางคืน',
+    desc: 'เสียงรางรถไฟเป็นจังหวะนุ่มๆ ชวนเพลินและมีสมาธิ',
+    icon: 'train-front',
+    category: 'places',
+  },
+  {
+    id: 'fan_hum',
+    label: 'เสียงพัดลม/แอร์นิ่งๆ (Room Fan)',
+    shortLabel: 'เสียงพัดลม',
+    desc: 'เสียงพัดลมนิ่งสม่ำเสมอ ฟังคุ้นหูและกลบเสียงรอบห้อง',
+    icon: 'fan',
+    category: 'places',
   },
   {
     id: 'astral',
     label: 'เสียงกระซิบแห่งดวงดาว (Astral Drone)',
     shortLabel: 'คลื่นดวงดาว',
-    desc: 'คลื่นฮาร์โมนิกทุ้มเบาสำหรับทำสมาธิ',
+    desc: 'คลื่นฮาร์โมนิกทุ้มเบาสำหรับทำสมาธิลึก',
     icon: 'sparkles',
+    category: 'places',
   },
   {
     id: 'off',
@@ -1292,6 +1490,7 @@ export const AMBIENT_SOUNDS: AmbientSoundDef[] = [
     shortLabel: 'ปิดเสียง',
     desc: 'เงียบสนิทตลอดรอบโฟกัส',
     icon: 'volume-x',
+    category: 'noise',
   },
 ];
 

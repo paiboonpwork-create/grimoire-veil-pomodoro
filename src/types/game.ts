@@ -44,6 +44,8 @@ export type TalentId =
 
 export type TimerMode = 'focus' | 'shortBreak' | 'longBreak';
 
+export type ThemeMode = 'light' | 'dark';
+
 export type TabId = 'home' | 'focus' | 'journey' | 'armory' | 'profile';
 
 export interface MageClass {
@@ -245,6 +247,7 @@ export interface GameState {
   sfxEnabled: boolean;
   keepAwakeEnabled: boolean;
   notificationsEnabled: boolean;
+  themeMode: ThemeMode;
   demoFastMode: boolean;
   armedSpellSlot: SpellSlot;
   tasks: FocusTask[];
