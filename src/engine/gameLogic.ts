@@ -6,7 +6,15 @@ import {
   MAGE_CLASSES,
   POTIONS,
 } from '../data/gameData';
+import {
+  localizeClass,
+  localizeCombatNote,
+  localizeFocusCategory,
+  localizeTierLabel,
+  tx,
+} from '../i18n/translations';
 import type {
+  AppLanguage,
   ArmoryItem,
   ChestDropReward,
   ClassEvolutionStage,
@@ -63,7 +71,8 @@ export function getNextEvolution(cls: MageClass, rank: ClassRank): ClassEvolutio
 }
 
 export function getClassDisplayInfo(state: GameState, classId: MageClassId = state.classId) {
-  const cls = getMageClass(classId);
+  const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
+  const cls = localizeClass(getMageClass(classId), lang);
   const rank = getClassRank(state, classId);
   const activeEvo = getActiveEvolution(cls, rank);
   const nextEvo = getNextEvolution(cls, rank);
@@ -173,6 +182,7 @@ export function createInitialState(): GameState {
     keepAwakeEnabled: true,
     notificationsEnabled: true,
     themeMode: 'light',
+    language: 'th',
     demoFastMode: false,
     armedSpellSlot: 'none',
     tasks: [
@@ -199,6 +209,7 @@ function normalizeAndMigrate(rawObj: Record<string, unknown>): GameState {
     ...base,
     ...(rawObj as Partial<GameState>),
     appName: 'GRIMOIRE VEIL',
+    language: rawObj.language === 'en' ? 'en' : 'th',
     classRanks: {
       ...((rawObj.classRanks as Partial<Record<MageClassId, ClassRank>>) || {}),
     },
@@ -417,15 +428,18 @@ export function getEncounterImage(enc: { tier: EnemyTier; artKind?: EnemyArtKind
   return ENEMY_IMAGES.monster;
 }
 
-export function getCategoryLabel(catId: FocusCategoryId): string {
-  return FOCUS_CATEGORIES.find((c) => c.id === catId)?.label || 'โฟกัส';
+export function getCategoryLabel(catId: FocusCategoryId, lang: AppLanguage = 'th'): string {
+  const found = FOCUS_CATEGORIES.find((c) => c.id === catId);
+  if (!found) return tx(lang, 'โฟกัส', 'Focus');
+  return localizeFocusCategory(catId, found.label, found.en, lang);
 }
 
-export function getTierMeta(tier: EnemyTier): { label: string; colorClass: string; icon: string } {
-  if (tier === 'monster') return { label: 'มอนสเตอร์', colorClass: 'badge-tier-monster', icon: 'skull' };
-  if (tier === 'elite') return { label: 'มอนสเตอร์ชั้นสูง', colorClass: 'badge-tier-elite', icon: 'swords' };
-  if (tier === 'miniboss') return { label: 'มินิบอส', colorClass: 'badge-tier-miniboss', icon: 'flame' };
-  return { label: 'บอสประจำบท', colorClass: 'badge-tier-boss', icon: 'crown' };
+export function getTierMeta(tier: EnemyTier, lang: AppLanguage = 'th'): { label: string; colorClass: string; icon: string } {
+  const label = localizeTierLabel(tier, lang);
+  if (tier === 'monster') return { label, colorClass: 'badge-tier-monster', icon: 'skull' };
+  if (tier === 'elite') return { label, colorClass: 'badge-tier-elite', icon: 'swords' };
+  if (tier === 'miniboss') return { label, colorClass: 'badge-tier-miniboss', icon: 'flame' };
+  return { label, colorClass: 'badge-tier-boss', icon: 'crown' };
 }
 
 export function getEquippedItems(state: GameState): ArmoryItem[] {
@@ -917,24 +931,25 @@ export function calculateSessionRewards(
   if (potionId) {
     const pot = POTIONS.find((p) => p.id === potionId);
     if (pot) {
+      const potName = state.language === 'en' ? pot.name : pot.thName;
       if (potionId === 'elixir_xp') {
         xpMult += 0.3;
-        notes.push(`⚗️ ${pot.thName}: +30% XP`);
+        notes.push(`⚗️ ${potName}: +30% XP`);
       } else if (potionId === 'draught_dmg') {
         dmgMult += 0.35;
-        notes.push(`⚗️ ${pot.thName}: +35% ดาเมจ`);
+        notes.push(`⚗️ ${potName}: +35% ${tx(state.language || 'th', 'ดาเมจ', 'Damage')}`);
       } else if (potionId === 'gilded_tincture') {
         shardMult += 0.5;
-        notes.push(`⚗️ ${pot.thName}: +50% Shards`);
+        notes.push(`⚗️ ${potName}: +50% Shards`);
       } else if (potionId === 'critical_elixir') {
         isCrit = true;
         critMultiplier = Math.max(critMultiplier, 1.6);
-        notes.push(`⚡ ${pot.thName}: การันตีคริติคอล x1.6`);
+        notes.push(`⚡ ${potName}: ${tx(state.language || 'th', 'การันตีคริติคอล x1.6', 'Guaranteed Crit x1.6')}`);
       } else if (potionId === 'scroll_haste') {
         xpMult += 0.22;
         dmgMult += 0.22;
         shardMult += 0.25;
-        notes.push(`📜 ${pot.thName}: +22% XP/ดาเมจ, +25% Shards`);
+        notes.push(`📜 ${potName}: +22% XP/${tx(state.language || 'th', 'ดาเมจ', 'DMG')}, +25% Shards`);
       }
     }
   }
@@ -943,19 +958,22 @@ export function calculateSessionRewards(
   const clampedCritChance = Math.min(0.95, critChance);
   if (!isCrit && rollRandomCrit && clampedCritChance > 0 && Math.random() < clampedCritChance) {
     isCrit = true;
-    notes.push(`⚡ ติดคริติคอล! (ดาเมจ x${critMultiplier})`);
+    notes.push(tx(state.language || 'th', `⚡ ติดคริติคอล! (ดาเมจ x${critMultiplier})`, `⚡ Critical Hit! (Damage x${critMultiplier})`));
   }
 
   if (isCrit) {
     dmgMult *= critMultiplier;
   }
 
+  const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
+  const localizedNotes = lang === 'en' ? notes.map((n) => localizeCombatNote(n, 'en')) : notes;
+
   return {
     xp: Math.round(baseXp * xpMult) + flatXp,
     damage: Math.round(baseDmg * dmgMult) + flatDmg,
     shards: Math.round(baseShards * shardMult) + flatShards,
     manaGain: 35 + bonusManaRestore,
-    notes,
+    notes: localizedNotes,
     isCrit,
     critChance: Math.round(clampedCritChance * 100),
     weaknessHit,
@@ -963,30 +981,30 @@ export function calculateSessionRewards(
   };
 }
 
-export function rollBossChestDrop(enc: FlatEncounter): ChestDropReward | null {
+export function rollBossChestDrop(enc: FlatEncounter, lang: AppLanguage = 'th'): ChestDropReward | null {
   if (enc.tier !== 'miniboss' && enc.tier !== 'boss') return null;
 
   const roll = Math.random();
   if (enc.tier === 'boss') {
     if (roll < 0.35) {
       return {
-        title: 'หีบสมบัติราชันย์บอส',
-        desc: 'ได้รับ คัมภีร์เร่งพลังรอบด้าน x1 และ +25 Veil Shards!',
+        title: tx(lang, 'หีบสมบัติราชันย์บอส', 'Sovereign Boss Chest'),
+        desc: tx(lang, 'ได้รับ คัมภีร์เร่งพลังรอบด้าน x1 และ +25 Veil Shards!', 'Received Scroll of Arcane Surge x1 & +25 Veil Shards!'),
         potionId: 'scroll_haste',
         bonusShards: 25,
       };
     }
     if (roll < 0.7) {
       return {
-        title: 'หีบสมบัติเนตรคริติคอล',
-        desc: 'ได้รับ น้ำยาเนตรคมกริบ x1 และ +20 Veil Shards!',
+        title: tx(lang, 'หีบสมบัติเนตรคริติคอล', 'Keen Eye Treasure Chest'),
+        desc: tx(lang, 'ได้รับ น้ำยาเนตรคมกริบ x1 และ +20 Veil Shards!', 'Received Keen Eye Elixir x1 & +20 Veil Shards!'),
         potionId: 'critical_elixir',
         bonusShards: 20,
       };
     }
     return {
-      title: 'หีบศิลามหาเวทย์',
-      desc: 'ได้รับโบนัสพิเศษ +45 Veil Shards!',
+      title: tx(lang, 'หีบศิลามหาเวทย์', 'Grand Shard Coffer'),
+      desc: tx(lang, 'ได้รับโบนัสพิเศษ +45 Veil Shards!', 'Received bonus +45 Veil Shards!'),
       bonusShards: 45,
     };
   }
@@ -994,15 +1012,15 @@ export function rollBossChestDrop(enc: FlatEncounter): ChestDropReward | null {
   // Mini-boss drop
   if (roll < 0.5) {
     return {
-      title: 'หีบสมบัติมินิบอส',
-      desc: 'ได้รับ น้ำยาเพลิงมังกร x1 และ +12 Veil Shards!',
+      title: tx(lang, 'หีบสมบัติมินิบอส', 'Mini-Boss Chest'),
+      desc: tx(lang, 'ได้รับ น้ำยาเพลิงมังกร x1 และ +12 Veil Shards!', 'Received Dragonfire Draught x1 & +12 Veil Shards!'),
       potionId: 'draught_dmg',
       bonusShards: 12,
     };
   }
   return {
-    title: 'หีบโอสถแห่งปัญญา',
-    desc: 'ได้รับ โอสถเร่งปัญญา x1 และ +12 Veil Shards!',
+    title: tx(lang, 'หีบโอสถแห่งปัญญา', "Scholar's Elixir Chest"),
+    desc: tx(lang, 'ได้รับ โอสถเร่งปัญญา x1 และ +12 Veil Shards!', 'Received Elixir of Focus x1 & +12 Veil Shards!'),
     potionId: 'elixir_xp',
     bonusShards: 12,
   };

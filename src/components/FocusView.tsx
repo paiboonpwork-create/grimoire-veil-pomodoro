@@ -9,8 +9,15 @@ import {
   getSpellCost,
   getTierMeta,
 } from '../engine/gameLogic';
+import {
+  localizeAmbient,
+  localizeEncounter,
+  localizeFocusCategory,
+  localizePotion,
+  tx,
+} from '../i18n/translations';
 import type { AmbientSoundId } from '../services/audioEngine';
-import type { FocusCategoryId, GameState, PotionId, SpellSlot, TimerMode } from '../types/game';
+import type { AppLanguage, FocusCategoryId, GameState, PotionId, SpellSlot, TimerMode } from '../types/game';
 import { Icon } from './Icon';
 import { PixelBattleCanvas } from './PixelBattleCanvas';
 
@@ -77,10 +84,12 @@ export const FocusView: React.FC<FocusViewProps> = ({
     AMBIENT_SOUNDS.find((s) => s.id === state.ambientSound)?.category || 'noise';
   const [soundCat, setSoundCat] = useState<AmbientCategoryId>(initialSoundCat);
 
+  const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
   const classInfo = getClassDisplayInfo(state);
   const cls = classInfo.cls;
   const enc = getCurrentEncounter(state);
-  const tierMeta = getTierMeta(enc.tier);
+  const encLoc = localizeEncounter(enc, lang);
+  const tierMeta = getTierMeta(enc.tier, lang);
   const basicCost = getSpellCost(cls, 'basic', state.level, classInfo.rank);
   const ultCost = getSpellCost(cls, 'ultimate', state.level, classInfo.rank);
   const ultUnlocked = state.level >= cls.ultimateSpell.unlockLevel;
@@ -102,22 +111,26 @@ export const FocusView: React.FC<FocusViewProps> = ({
   const openTasks = state.tasks.filter((t) => !t.done);
   const activeTask = openTasks.find((t) => t.id === state.activeTaskId) || null;
   const cycleDotIndex = state.pomodoroCycleCount % 4;
-  const weaknessLabel = getCategoryLabel(enc.weaknessCategory);
+  const weaknessLabel = getCategoryLabel(enc.weaknessCategory, lang);
 
   return (
     <div className="tab-enter" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Header */}
       <header style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 }}>
         <div>
-          <p className="eyebrow">{isBreak ? 'พักฟื้นพลังจิตและมานา' : 'ARCANE FOCUS ARENA'}</p>
+          <p className="eyebrow">
+            {isBreak ? tx(lang, 'พักฟื้นพลังจิตและมานา', 'RESTORE SPIRIT & MANA') : 'ARCANE FOCUS ARENA'}
+          </p>
           <h1 className="font-display page-title">
-            {isBreak ? 'พักผ่อนเติมพลัง' : 'ลานฝึกสมาธิเวทมนตร์'}
+            {isBreak ? tx(lang, 'พักผ่อนเติมพลัง', 'Rest & Recharge') : tx(lang, 'ลานฝึกสมาธิเวทมนตร์', 'Arcane Focus Arena')}
           </h1>
         </div>
 
         {/* Pomodoro 4-Cycle Dots */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
-          <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.06em' }}>รอบที่ {cycleDotIndex}/4</span>
+          <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.06em' }}>
+            {tx(lang, `รอบที่ ${cycleDotIndex}/4`, `Cycle ${cycleDotIndex}/4`)}
+          </span>
           <div style={{ display: 'flex', gap: 5 }}>
             {[0, 1, 2, 3].map((i) => (
               <span
@@ -142,7 +155,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
           onClick={() => onSelectMode('focus')}
           className={`segmented-btn ${timerMode === 'focus' ? 'active' : ''}`}
         >
-          โฟกัส ({state.focusMinutes}m)
+          {tx(lang, `โฟกัส (${state.focusMinutes}m)`, `Focus (${state.focusMinutes}m)`)}
         </button>
         <button
           id="modeShortBreakBtn"
@@ -150,7 +163,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
           onClick={() => onSelectMode('shortBreak')}
           className={`segmented-btn ${timerMode === 'shortBreak' ? 'active' : ''}`}
         >
-          พักสั้น ({state.shortBreakMinutes}m)
+          {tx(lang, `พักสั้น (${state.shortBreakMinutes}m)`, `Short (${state.shortBreakMinutes}m)`)}
         </button>
         <button
           id="modeLongBreakBtn"
@@ -158,7 +171,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
           onClick={() => onSelectMode('longBreak')}
           className={`segmented-btn ${timerMode === 'longBreak' ? 'active' : ''}`}
         >
-          พักยาว ({state.longBreakMinutes}m)
+          {tx(lang, `พักยาว (${state.longBreakMinutes}m)`, `Long (${state.longBreakMinutes}m)`)}
         </button>
       </div>
 
@@ -203,11 +216,13 @@ export const FocusView: React.FC<FocusViewProps> = ({
               color: state.demoFastMode ? 'var(--chip-gold-text)' : 'var(--text-muted)',
             }}
           >
-            {state.demoFastMode ? 'ทดสอบเร็ว 10 วิ: เปิด' : 'โหมดทดสอบ 10 วิ'}
+            {state.demoFastMode
+              ? tx(lang, 'ทดสอบเร็ว 10 วิ: เปิด', '10s Demo: ON')
+              : tx(lang, 'โหมดทดสอบ 10 วิ', '10s Demo Mode')}
           </button>
         </div>
 
-        {/* Live 16-bit Pixel Art Battle Arena */}
+        {/* Live 64-pixel HD Battle Arena */}
         {!isBreak ? (
           <PixelBattleCanvas
             mageClass={cls}
@@ -219,6 +234,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
             timerPaused={timerPaused}
             armedSpellSlot={state.armedSpellSlot}
             themeMode={state.themeMode}
+            lang={lang}
             lastHitEffect={lastHitEffect}
           />
         ) : (
@@ -238,10 +254,16 @@ export const FocusView: React.FC<FocusViewProps> = ({
             <Icon name="coffee" size={20} style={{ color: 'var(--text-emerald-accent)' }} />
             <div style={{ textAlign: 'left' }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--chip-emerald-text)' }}>
-                {timerMode === 'shortBreak' ? 'พักสายตาสั้น · ฟื้นฟู +20 MP' : 'พักยาวประจำรอบ · ฟื้นฟู +40 MP'}
+                {timerMode === 'shortBreak'
+                  ? tx(lang, 'พักสายตาสั้น · ฟื้นฟู +20 MP', 'Short Break · Restores +20 MP')
+                  : tx(lang, 'พักยาวประจำรอบ · ฟื้นฟู +40 MP', 'Long Break · Restores +40 MP')}
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-                ลุกยืดเส้น ดื่มน้ำ และพักสายตาจากหน้าจอ เมื่อครบเวลาจะได้ Mana กลับไปร่ายเวทย์ต่อ
+                {tx(
+                  lang,
+                  'ลุกยืดเส้น ดื่มน้ำ และพักสายตาจากหน้าจอ เมื่อครบเวลาจะได้ Mana กลับไปร่ายเวทย์ต่อ',
+                  'Stretch, hydrate, and rest your eyes. Completing your break restores Mana for spells.'
+                )}
               </div>
             </div>
           </div>
@@ -267,8 +289,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
             <Icon name="swords" size={12} />
             <span>
               {preview.weaknessHit
-                ? `จุดอ่อนทำงาน! แพ้ทาง "${weaknessLabel}" (+20% ดาเมจ)`
-                : `จุดอ่อนศัตรู: โหมด "${weaknessLabel}" (+20% ดาเมจ)`}
+                ? tx(lang, `จุดอ่อนทำงาน! แพ้ทาง "${weaknessLabel}" (+20% ดาเมจ)`, `Weakness Active! "${weaknessLabel}" (+20% Damage)`)
+                : tx(lang, `จุดอ่อนศัตรู: โหมด "${weaknessLabel}" (+20% ดาเมจ)`, `Enemy Weakness: "${weaknessLabel}" (+20% Damage)`)}
             </span>
           </div>
         )}
@@ -291,13 +313,13 @@ export const FocusView: React.FC<FocusViewProps> = ({
         <p style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.16em', color: 'var(--text-muted)', fontWeight: 700, margin: '4px 0 0' }}>
           {timerRunning
             ? timerPaused
-              ? 'หยุดเวลาชั่วคราว'
+              ? tx(lang, 'หยุดเวลาชั่วคราว', 'PAUSED')
               : isBreak
-                ? 'กำลังฟื้นฟูมานา...'
-                : 'กำลังต่อสู้ด้วยพลังสมาธิ!'
+                ? tx(lang, 'กำลังฟื้นฟูมานา...', 'RESTORING MANA...')
+                : tx(lang, 'กำลังต่อสู้ด้วยพลังสมาธิ!', 'CHANNELING FOCUS SPELL!')
             : isBreak
-              ? 'พร้อมเริ่มช่วงพักผ่อน'
-              : 'พร้อมเริ่มรอบโฟกัส'}
+              ? tx(lang, 'พร้อมเริ่มช่วงพักผ่อน', 'READY FOR BREAK')
+              : tx(lang, 'พร้อมเริ่มรอบโฟกัส', 'READY TO FOCUS')}
         </p>
 
         {/* Active Progress Bar or Focus Duration Presets */}
@@ -328,7 +350,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
                   border: `1px solid ${state.focusMinutes === m ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
                 }}
               >
-                {m} นาที
+                {tx(lang, `${m} นาที`, `${m} min`)}
               </button>
             ))}
             <button
@@ -344,7 +366,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 border: `1px solid ${!presets.includes(state.focusMinutes) ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
               }}
             >
-              {!presets.includes(state.focusMinutes) ? `${state.focusMinutes} นาที` : 'กำหนดเอง'}
+              {!presets.includes(state.focusMinutes) ? tx(lang, `${state.focusMinutes} นาที`, `${state.focusMinutes} min`) : tx(lang, 'กำหนดเอง', 'Custom')}
             </button>
           </div>
         ) : null}
@@ -370,7 +392,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--sky)' }}>
               <Icon name="wand-2" size={15} />
-              <span>เวทย์ประจำสาย ({cls.enName})</span>
+              <span>{tx(lang, `เวทย์ประจำสาย (${cls.enName})`, `Class Spells (${cls.enName})`)}</span>
             </div>
             <span className="tabular-nums" style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
               Mana: <strong style={{ color: 'var(--sky)' }}>{state.mana}</strong>/{state.maxMana}
@@ -418,7 +440,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
                       : 'var(--text-muted)',
               }}
             >
-              {state.armedSpellSlot === 'basic' ? '✦ เตรียมแล้ว' : `${basicCost} MP`}
+              {state.armedSpellSlot === 'basic' ? tx(lang, '✦ เตรียมแล้ว', '✦ Armed') : `${basicCost} MP`}
             </button>
           </div>
 
@@ -479,19 +501,24 @@ export const FocusView: React.FC<FocusViewProps> = ({
                       : 'var(--text-muted)',
               }}
             >
-              {!ultUnlocked ? `Lv.${cls.ultimateSpell.unlockLevel}` : state.armedSpellSlot === 'ultimate' ? '✦ ไม้ตายพร้อม' : `${ultCost} MP`}
+              {!ultUnlocked
+                ? `Lv.${cls.ultimateSpell.unlockLevel}`
+                : state.armedSpellSlot === 'ultimate'
+                  ? tx(lang, '✦ ไม้ตายพร้อม', '✦ Ult Ready')
+                  : `${ultCost} MP`}
             </button>
           </div>
 
           {/* Quick Potion Strip (6 Potions) */}
           <div className="divider-line" style={{ paddingTop: 10 }}>
             <div style={{ fontSize: 10, letterSpacing: '0.12em', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 7 }}>
-              น้ำยาบัฟในกระเป๋า (6 ชนิด)
+              {tx(lang, 'น้ำยาบัฟในกระเป๋า (6 ชนิด)', 'Potion Pouch (6 Types)')}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}>
               {POTIONS.map((pot) => {
                 const count = state.potions[pot.id] || 0;
                 const armed = state.armedPotionId === pot.id;
+                const potLoc = localizePotion(pot, lang);
                 return (
                   <button
                     key={pot.id}
@@ -511,10 +538,10 @@ export const FocusView: React.FC<FocusViewProps> = ({
                     <Icon name={pot.icon} size={14} style={{ color: pot.accent, flexShrink: 0 }} />
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {pot.thName}
+                        {potLoc.name}
                       </div>
                       <div style={{ fontSize: 10, color: armed ? 'var(--text-gold-accent)' : 'var(--text-muted)', fontWeight: 600 }}>
-                        {armed ? '✦ พร้อมใช้รอบนี้' : `มี ${count} ขวด`}
+                        {armed ? tx(lang, '✦ พร้อมใช้รอบนี้', '✦ Armed') : tx(lang, `มี ${count} ขวด`, `${count} owned`)}
                       </div>
                     </div>
                   </button>
@@ -532,7 +559,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
             <div className="surface-card" style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', flexShrink: 0 }}>
                 <Icon name="list-todo" size={15} style={{ color: 'var(--gold)' }} />
-                <span>งานที่ทำ</span>
+                <span>{tx(lang, 'งานที่ทำ', 'Active Task')}</span>
               </div>
               <select
                 disabled={timerRunning}
@@ -541,7 +568,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 className="text-input"
                 style={{ width: 'auto', maxWidth: '68%', padding: '6px 10px', fontSize: 12 }}
               >
-                <option value="">ไม่ระบุงาน</option>
+                <option value="">{tx(lang, 'ไม่ระบุงาน', 'No linked task')}</option>
                 {openTasks.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.title} ({t.completedPomodoros}/{t.targetPomodoros})
@@ -552,11 +579,14 @@ export const FocusView: React.FC<FocusViewProps> = ({
           )}
 
           <div>
-            <p className="eyebrow" style={{ color: 'var(--text-muted)', marginBottom: 8 }}>จะโฟกัสเรื่องอะไร?</p>
+            <p className="eyebrow" style={{ color: 'var(--text-muted)', marginBottom: 8 }}>
+              {tx(lang, 'จะโฟกัสเรื่องอะไร?', 'FOCUS CATEGORY')}
+            </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
               {FOCUS_CATEGORIES.map((cat) => {
                 const selected = state.focusCategory === cat.id;
                 const isWeakness = enc.weaknessCategory === cat.id;
+                const label = localizeFocusCategory(cat.id, cat.label, cat.en, lang);
                 return (
                   <button
                     key={cat.id}
@@ -575,7 +605,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
                       border: `1px solid ${selected ? 'var(--chip-gold-border)' : isWeakness ? 'var(--chip-emerald-border)' : 'var(--border-subtle)'}`,
                     }}
                   >
-                    <span>{cat.label}</span>
+                    <span>{label}</span>
                     {isWeakness && <span style={{ fontSize: 9, color: 'var(--text-emerald-accent)', fontWeight: 800 }}>+20%</span>}
                   </button>
                 );
@@ -595,7 +625,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 700, minWidth: 0 }}>
             <Icon name="headphones" size={15} style={{ color: 'var(--text-sky-accent)', flexShrink: 0 }} />
             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              เสียงบรรยากาศโหมดโฟกัส
+              {tx(lang, 'เสียงบรรยากาศโหมดโฟกัส', 'Focus Soundscape')}
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
@@ -613,7 +643,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 color: state.ambientEnabled ? 'var(--chip-sky-text)' : 'var(--text-muted)',
               }}
             >
-              {state.ambientEnabled ? 'เปิดอยู่' : 'ปิดเสียง'}
+              {state.ambientEnabled ? tx(lang, 'เปิดอยู่', 'ON') : tx(lang, 'ปิดเสียง', 'OFF')}
             </button>
             <button
               id="focusOpenMixerBtn"
@@ -622,7 +652,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
               style={{ padding: '4px 9px', fontSize: 11, color: 'var(--text-gold-accent)', whiteSpace: 'nowrap' }}
             >
               <Icon name="sliders" size={12} />
-              <span>มิกซ์เสียง</span>
+              <span>{tx(lang, 'มิกซ์เสียง', 'Mixer')}</span>
             </button>
           </div>
         </div>
@@ -630,7 +660,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
         {/* Distinct Segmented Category Header Bar (Gold Tab Style vs Sky Audio Cards) */}
         <div
           role="tablist"
-          aria-label="หมวดหมู่เสียงบรรยากาศ"
+          aria-label={tx(lang, 'หมวดหมู่เสียงบรรยากาศ', 'Ambient sound categories')}
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
@@ -644,9 +674,9 @@ export const FocusView: React.FC<FocusViewProps> = ({
           {(
             [
               { id: 'noise', label: 'Noise', count: 12, icon: 'radio' },
-              { id: 'brainwave', label: 'คลื่นสมอง', count: 6, icon: 'brain' },
-              { id: 'nature', label: 'ธรรมชาติ', count: 12, icon: 'trees' },
-              { id: 'places', label: 'สถานที่', count: 10, icon: 'coffee' },
+              { id: 'brainwave', label: tx(lang, 'คลื่นสมอง', 'Waves'), count: 6, icon: 'brain' },
+              { id: 'nature', label: tx(lang, 'ธรรมชาติ', 'Nature'), count: 12, icon: 'trees' },
+              { id: 'places', label: tx(lang, 'สถานที่', 'Places'), count: 10, icon: 'coffee' },
             ] as { id: AmbientCategoryId; label: string; count: number; icon: string }[]
           ).map((cat) => {
             const active = soundCat === cat.id;
@@ -686,7 +716,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
                     lineHeight: 1,
                   }}
                 >
-                  {cat.count} เสียง
+                  {tx(lang, `${cat.count} เสียง`, `${cat.count} tracks`)}
                 </span>
               </button>
             );
@@ -708,8 +738,9 @@ export const FocusView: React.FC<FocusViewProps> = ({
         >
           {/* Active sound description bar inside the tray */}
           {(() => {
-            const currentDef = AMBIENT_SOUNDS.find((s) => s.id === state.ambientSound && s.id !== 'off');
-            if (!currentDef) return null;
+            const rawDef = AMBIENT_SOUNDS.find((s) => s.id === state.ambientSound && s.id !== 'off');
+            if (!rawDef) return null;
+            const currentDef = localizeAmbient(rawDef, lang);
             return (
               <div
                 style={{
@@ -738,7 +769,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
           })()}
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
-            {AMBIENT_SOUNDS.filter((s) => s.id !== 'off' && s.category === soundCat).map((sound) => {
+            {AMBIENT_SOUNDS.filter((s) => s.id !== 'off' && s.category === soundCat).map((rawSound) => {
+              const sound = localizeAmbient(rawSound, lang);
               const selected = state.ambientSound === sound.id;
               const isActive = selected && state.ambientEnabled;
               return (
@@ -803,7 +835,13 @@ export const FocusView: React.FC<FocusViewProps> = ({
             }}
           >
             <Icon name={ambientPreviewing ? 'square' : 'play'} size={12} />
-            <span>{timerRunning ? 'กำลังเล่น' : ambientPreviewing ? 'หยุดฟัง' : 'ลองฟัง'}</span>
+            <span>
+              {timerRunning
+                ? tx(lang, 'กำลังเล่น', 'Playing')
+                : ambientPreviewing
+                  ? tx(lang, 'หยุดฟัง', 'Stop')
+                  : tx(lang, 'ลองฟัง', 'Preview')}
+            </span>
           </button>
 
           <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -814,7 +852,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
               value={Math.round(state.ambientVolume * 100)}
               onChange={(e) => onChangeVolume(Number(e.target.value) / 100)}
               className="gold-slider"
-              aria-label="ระดับเสียงบรรยากาศ"
+              aria-label={tx(lang, 'ระดับเสียงบรรยากาศ', 'Ambient volume')}
             />
           </div>
 
@@ -829,7 +867,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
               color: state.bgmEnabled ? 'var(--chip-gold-text)' : undefined,
               flexShrink: 0,
             }}
-            title="เปิด/ปิดเพลงประกอบ RPG"
+            title={tx(lang, 'เปิด/ปิดเพลงประกอบ RPG', 'Toggle RPG BGM')}
           >
             <Icon name="music" size={12} />
             <span>BGM</span>
@@ -844,7 +882,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
               color: state.sfxEnabled ? 'var(--text-gold-accent)' : 'var(--text-muted)',
               flexShrink: 0,
             }}
-            title="เปิด/ปิดเสียงเอฟเฟกต์"
+            title={tx(lang, 'เปิด/ปิดเสียงเอฟเฟกต์', 'Toggle sound effects')}
           >
             <Icon name={state.sfxEnabled ? 'volume-2' : 'volume-x'} size={13} />
           </button>
@@ -856,17 +894,17 @@ export const FocusView: React.FC<FocusViewProps> = ({
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <button id="pauseTimerBtn" className="btn-outline-gold" onClick={onTogglePause}>
             <Icon name={timerPaused ? 'play' : 'pause'} size={16} />
-            <span>{timerPaused ? 'เดินเวลาต่อ' : 'พักชั่วคราว'}</span>
+            <span>{timerPaused ? tx(lang, 'เดินเวลาต่อ', 'Resume') : tx(lang, 'พักชั่วคราว', 'Pause')}</span>
           </button>
           <button id="abandonTimerBtn" className="btn-danger" onClick={onAbandon}>
             <Icon name="square" size={15} />
-            <span>หยุดรอบนี้</span>
+            <span>{tx(lang, 'หยุดรอบนี้', 'Abandon')}</span>
           </button>
         </div>
       ) : (
         <button id="beginFocusBtn" className="btn-gold" onClick={onStart}>
           <Icon name={isBreak ? 'coffee' : 'play'} size={16} />
-          <span>{isBreak ? 'เริ่มเวลาพัก · เติมมานา' : 'เริ่มโฟกัสและต่อสู้!'}</span>
+          <span>{isBreak ? tx(lang, 'เริ่มเวลาพัก · เติมมานา', 'Start Break · Restore Mana') : tx(lang, 'เริ่มโฟกัสและต่อสู้!', 'Begin Focus Battle!')}</span>
         </button>
       )}
 
@@ -876,12 +914,12 @@ export const FocusView: React.FC<FocusViewProps> = ({
           <p className="tabular-nums" style={{ fontSize: 12, margin: 0, color: 'var(--text-secondary)', fontWeight: 600 }}>
             <span style={{ color: 'var(--text-gold-accent)', fontWeight: 800 }}>+{preview.xp} XP</span> ·{' '}
             <span style={{ color: 'var(--text-crimson-accent)', fontWeight: 800 }}>
-              {preview.damage} Damage{preview.isCrit ? ' (CRIT!)' : preview.critChance > 0 ? ` (${preview.critChance}% คริ)` : ''}
+              {preview.damage} Damage{preview.isCrit ? ' (CRIT!)' : preview.critChance > 0 ? ` (${preview.critChance}% ${tx(lang, 'คริ', 'Crit')})` : ''}
             </span>{' '}
             · <span style={{ color: 'var(--text-sky-accent)', fontWeight: 800 }}>+{preview.shards} Shards</span>
           </p>
           <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: 0 }}>
-            เป้าหมาย ({tierMeta.label}): {enc.thName}
+            {tx(lang, 'เป้าหมาย', 'Target')} ({tierMeta.label}): {encLoc.name}
           </p>
           {preview.notes.slice(0, 2).map((n, i) => (
             <p key={i} style={{ fontSize: 11, color: 'var(--gold-dim)', fontWeight: 600, margin: 0 }}>

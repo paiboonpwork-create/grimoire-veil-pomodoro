@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { ARMORY_ITEMS, POTIONS, TALENTS } from '../data/gameData';
-import { getEquippedItems, getMageClass, isItemUnlocked } from '../engine/gameLogic';
-import type { ArmoryItem, GameState, ItemSlot, PotionId, TalentId } from '../types/game';
+import { getClassDisplayInfo, getEquippedItems, isItemUnlocked } from '../engine/gameLogic';
+import { localizeArmoryItem, localizePotion, localizeTalent, tx } from '../i18n/translations';
+import type { AppLanguage, ArmoryItem, GameState, ItemSlot, PotionId, TalentId } from '../types/game';
 import { Icon } from './Icon';
 
 interface ArmoryViewProps {
@@ -13,10 +14,10 @@ interface ArmoryViewProps {
   onUpgradeTalent: (id: TalentId) => void;
 }
 
-const SLOT_META: { id: ItemSlot; label: string; icon: string }[] = [
-  { id: 'weapon', label: 'คัมภีร์ / คทา', icon: 'wand-2' },
-  { id: 'armor', label: 'ชุด / ผ้าคลุม', icon: 'shield' },
-  { id: 'relic', label: 'เครื่องราง', icon: 'gem' },
+const SLOT_META: { id: ItemSlot; thLabel: string; enLabel: string; icon: string }[] = [
+  { id: 'weapon', thLabel: 'คัมภีร์ / คทา', enLabel: 'Tome / Staff', icon: 'wand-2' },
+  { id: 'armor', thLabel: 'ชุด / ผ้าคลุม', enLabel: 'Robe / Mantle', icon: 'shield' },
+  { id: 'relic', thLabel: 'เครื่องราง', enLabel: 'Relic', icon: 'gem' },
 ];
 
 export const ArmoryView: React.FC<ArmoryViewProps> = ({
@@ -30,7 +31,9 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
   const [subTab, setSubTab] = useState<'gear' | 'potions' | 'talents'>('gear');
   const [slotFilter, setSlotFilter] = useState<ItemSlot | 'all'>('all');
 
-  const cls = getMageClass(state.classId);
+  const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
+  const classInfo = getClassDisplayInfo(state);
+  const cls = classInfo.cls;
   const equippedList = getEquippedItems(state);
   const hasFullSet = equippedList.length === 3;
   const totalXpBonus = Math.round((equippedList.reduce((acc, i) => acc + i.xpBonus, 0) + (hasFullSet ? 0.1 : 0)) * 100);
@@ -40,12 +43,18 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
   const filteredItems =
     slotFilter === 'all' ? ARMORY_ITEMS : ARMORY_ITEMS.filter((i) => i.slot === slotFilter);
 
+  const getSlotLabel = (slotId: ItemSlot) => {
+    const found = SLOT_META.find((s) => s.id === slotId);
+    if (!found) return '';
+    return lang === 'en' ? found.enLabel : found.thLabel;
+  };
+
   return (
     <div className="tab-enter" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <header style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
         <div>
-          <p className="eyebrow">ARCANE TREASURY · 18 ศาสตราเวทย์</p>
-          <h1 className="font-display page-title">คลังศาสตราเวทย์</h1>
+          <p className="eyebrow">{tx(lang, 'ARCANE TREASURY · 18 ศาสตราเวทย์', 'ARCANE TREASURY · 18 RELICS')}</p>
+          <h1 className="font-display page-title">{tx(lang, 'คลังศาสตราเวทย์', 'Arcane Armory')}</h1>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5 }}>
           <div
@@ -67,7 +76,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
           </div>
           {state.skillPoints > 0 && (
             <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-gold-accent)' }}>
-              ✦ {state.skillPoints} Skill Points พร้อมใช้
+              ✦ {state.skillPoints} {tx(lang, 'Skill Points พร้อมใช้', 'Skill Points Ready')}
             </span>
           )}
         </div>
@@ -80,21 +89,21 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
           onClick={() => setSubTab('gear')}
           className={`segmented-btn ${subTab === 'gear' ? 'active' : ''}`}
         >
-          อุปกรณ์ ({ARMORY_ITEMS.length})
+          {tx(lang, `อุปกรณ์ (${ARMORY_ITEMS.length})`, `Gear (${ARMORY_ITEMS.length})`)}
         </button>
         <button
           id="armoryTabPotions"
           onClick={() => setSubTab('potions')}
           className={`segmented-btn ${subTab === 'potions' ? 'active' : ''}`}
         >
-          ร้านปรุงยา ({POTIONS.length})
+          {tx(lang, `ร้านปรุงยา (${POTIONS.length})`, `Potions (${POTIONS.length})`)}
         </button>
         <button
           id="armoryTabTalents"
           onClick={() => setSubTab('talents')}
           className={`segmented-btn ${subTab === 'talents' ? 'active' : ''}`}
         >
-          สกิลทรี {state.skillPoints > 0 ? `(${state.skillPoints})` : `(${TALENTS.length})`}
+          {tx(lang, 'สกิลทรี', 'Talents')} {state.skillPoints > 0 ? `(${state.skillPoints})` : `(${TALENTS.length})`}
         </button>
       </div>
 
@@ -110,31 +119,33 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
               />
               <div>
                 <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-                  โบนัสรวมจากอุปกรณ์ที่สวมใส่
+                  {tx(lang, 'โบนัสรวมจากอุปกรณ์ที่สวมใส่', 'TOTAL EQUIPPED GEAR BONUS')}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 4, fontSize: 12, fontWeight: 800 }}>
                   <span style={{ color: 'var(--text-gold-accent)' }}>+{totalXpBonus}% XP</span>
-                  <span style={{ color: 'var(--text-crimson-accent)' }}>+{totalDmgBonus}% ดาเมจ</span>
+                  <span style={{ color: 'var(--text-crimson-accent)' }}>+{totalDmgBonus}% {tx(lang, 'ดาเมจ', 'DMG')}</span>
                   <span style={{ color: 'var(--text-sky-accent)' }}>+{totalShardBonus}% Shards</span>
                 </div>
                 <div style={{ fontSize: 10, marginTop: 4, fontWeight: 700, color: hasFullSet ? 'var(--text-emerald-accent)' : 'var(--text-muted)' }}>
                   {hasFullSet
-                    ? '✦ โบนัสเซตครบ 3 ช่องทำงาน! (+10% XP, ดาเมจ, Shards)'
-                    : `สวมใส่ครบ 3 ช่อง (${equippedList.length}/3) เพื่อปลดล็อกโบนัสเซต +10% ทุกค่า`}
+                    ? tx(lang, '✦ โบนัสเซตครบ 3 ช่องทำงาน! (+10% XP, ดาเมจ, Shards)', '✦ Full 3-Slot Set Bonus Active! (+10% XP, DMG, Shards)')
+                    : tx(lang, `สวมใส่ครบ 3 ช่อง (${equippedList.length}/3) เพื่อปลดล็อกโบนัสเซต +10% ทุกค่า`, `Equip all 3 slots (${equippedList.length}/3) to unlock +10% Set Bonus`)}
                 </div>
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
               {SLOT_META.map((slot) => {
                 const eqId = state.equippedSlots[slot.id];
                 const eqItem = ARMORY_ITEMS.find((i) => i.id === eqId) || null;
+                const eqLoc = eqItem ? localizeArmoryItem(eqItem, lang) : null;
                 return (
                   <button
                     key={slot.id}
                     onClick={() => setSlotFilter(slotFilter === slot.id ? 'all' : slot.id)}
                     className="surface-inset"
                     style={{
+                      minWidth: 0,
                       padding: '10px 8px',
                       textAlign: 'center',
                       background: slotFilter === slot.id ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
@@ -144,7 +155,9 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                     <div style={{ display: 'flex', justifyContent: 'center', color: eqItem ? 'var(--text-gold-accent)' : 'var(--text-muted)' }}>
                       <Icon name={eqItem ? eqItem.icon : slot.icon} size={18} />
                     </div>
-                    <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 5, fontWeight: 600 }}>{slot.label}</div>
+                    <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 5, fontWeight: 600 }}>
+                      {lang === 'en' ? slot.enLabel : slot.thLabel}
+                    </div>
                     <div
                       style={{
                         fontSize: 11,
@@ -156,7 +169,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      {eqItem ? eqItem.thName : 'ว่าง'}
+                      {eqLoc ? eqLoc.name : tx(lang, 'ว่าง', 'Empty')}
                     </div>
                   </button>
                 );
@@ -176,7 +189,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                 color: slotFilter === 'all' ? 'var(--chip-gold-text)' : undefined,
               }}
             >
-              ทั้งหมด ({ARMORY_ITEMS.length})
+              {tx(lang, `ทั้งหมด (${ARMORY_ITEMS.length})`, `All (${ARMORY_ITEMS.length})`)}
             </button>
             {SLOT_META.map((s) => (
               <button
@@ -191,7 +204,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                   color: slotFilter === s.id ? 'var(--chip-gold-text)' : undefined,
                 }}
               >
-                {s.label}
+                {lang === 'en' ? s.enLabel : s.thLabel}
               </button>
             ))}
           </div>
@@ -201,7 +214,8 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
               const owned = state.ownedItems.includes(item.id) || (item.source === 'progression' && isItemUnlocked(item, state));
               const isEq = state.equippedSlots[item.slot] === item.id;
               const canBuy = item.source === 'shop' && !owned && state.shards >= (item.cost || 0);
-              const slotLabel = SLOT_META.find((s) => s.id === item.slot)?.label || '';
+              const slotLabel = getSlotLabel(item.slot);
+              const itemLoc = localizeArmoryItem(item, lang);
 
               return (
                 <div
@@ -223,9 +237,9 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                       <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>· {slotLabel}</span>
                     </div>
                     <div className="font-display" style={{ fontSize: 18, fontWeight: 700, marginTop: 2, lineHeight: 1.15 }}>
-                      {item.thName}
+                      {itemLoc.name}
                     </div>
-                    <div style={{ fontSize: 11, color: 'var(--text-gold-accent)', fontWeight: 700, marginTop: 3 }}>✦ {item.bonusText}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-gold-accent)', fontWeight: 700, marginTop: 3 }}>✦ {itemLoc.bonusText}</div>
                   </div>
                   <div style={{ flexShrink: 0 }}>
                     {isEq ? (
@@ -240,7 +254,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                           fontWeight: 700,
                         }}
                       >
-                        สวมใส่อยู่
+                        {tx(lang, 'สวมใส่อยู่', 'Equipped')}
                       </span>
                     ) : owned ? (
                       <button
@@ -254,7 +268,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                           fontWeight: 700,
                         }}
                       >
-                        สวมใส่
+                        {tx(lang, 'สวมใส่', 'Equip')}
                       </button>
                     ) : item.source === 'shop' ? (
                       <button
@@ -274,7 +288,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                     ) : (
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>
                         <Icon name="lock" size={12} />
-                        {item.unlockLabel}
+                        {itemLoc.unlockLabel}
                       </span>
                     )}
                   </div>
@@ -289,11 +303,16 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
       {subTab === 'potions' && (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
-            ซื้อน้ำยาบัฟด้วย Veil Shards เพื่อเตรียมใช้ก่อนเริ่มรอบโฟกัส หรือดื่มน้ำทิพย์ฟื้น Mana ทันที
+            {tx(
+              lang,
+              'ซื้อน้ำยาบัฟด้วย Veil Shards เพื่อเตรียมใช้ก่อนเริ่มรอบโฟกัส หรือดื่มน้ำทิพย์ฟื้น Mana ทันที',
+              'Craft potions with Veil Shards to arm before a focus session, or drink Mana Wellspring anytime.'
+            )}
           </p>
           {POTIONS.map((pot) => {
             const count = state.potions[pot.id] || 0;
             const canBuy = state.shards >= pot.cost;
+            const potLoc = localizePotion(pot, lang);
             return (
               <div key={pot.id} className="surface-card" style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div
@@ -304,10 +323,10 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>{pot.thName}</span>
+                    <span className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>{potLoc.name}</span>
                     <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-gold-accent)' }}>x{count}</span>
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.45 }}>{pot.desc}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.45 }}>{potLoc.desc}</div>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0 }}>
                   <button
@@ -322,7 +341,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                       fontWeight: 700,
                     }}
                   >
-                    ซื้อ {pot.cost} Shards
+                    {tx(lang, `ซื้อ ${pot.cost} Shards`, `Buy ${pot.cost}`)}
                   </button>
                   {pot.instant && count > 0 && (
                     <button
@@ -337,7 +356,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                         fontWeight: 700,
                       }}
                     >
-                      ดื่มเลย (+50 MP)
+                      {tx(lang, 'ดื่มเลย (+50 MP)', 'Drink (+50 MP)')}
                     </button>
                   )}
                 </div>
@@ -352,9 +371,15 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div className="surface-card surface-card-gold" style={{ padding: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <div style={{ fontSize: 11, color: 'var(--text-gold-accent)', fontWeight: 800 }}>ARCANE SKILL TREE · 6 สายอัปเกรด</div>
+              <div style={{ fontSize: 11, color: 'var(--text-gold-accent)', fontWeight: 800 }}>
+                {tx(lang, 'ARCANE SKILL TREE · 6 สายอัปเกรด', 'ARCANE SKILL TREE · 6 TALENTS')}
+              </div>
               <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-                รับ +1 Skill Point ทุกครั้งที่เลื่อนเลเวล อัปเกรดติดตัวถาวรทุกสายอาชีพ
+                {tx(
+                  lang,
+                  'รับ +1 Skill Point ทุกครั้งที่เลื่อนเลเวล อัปเกรดติดตัวถาวรทุกสายอาชีพ',
+                  'Earn +1 Skill Point every level up. Upgrades apply permanently across all 20 classes.'
+                )}
               </div>
             </div>
             <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-gold-accent)', paddingLeft: 10 }}>
@@ -366,6 +391,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
             const rank = state.talents[t.id] || 0;
             const maxed = rank >= t.maxRank;
             const canUp = state.skillPoints > 0 && !maxed;
+            const talLoc = localizeTalent(t, lang);
             return (
               <div key={t.id} className="surface-card" style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div
@@ -376,12 +402,12 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>{t.thName}</span>
+                    <span className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>{talLoc.name}</span>
                     <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-gold-accent)' }}>
                       Lv.{rank}/{t.maxRank}
                     </span>
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>{t.desc}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>{talLoc.desc}</div>
                   <div style={{ display: 'flex', gap: 4, marginTop: 7 }}>
                     {Array.from({ length: t.maxRank }).map((_, idx) => (
                       <span
@@ -409,7 +435,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                     flexShrink: 0,
                   }}
                 >
-                  {maxed ? 'MAX' : 'อัปเกรด (1 SP)'}
+                  {maxed ? 'MAX' : tx(lang, 'อัปเกรด (1 SP)', 'Upgrade (1 SP)')}
                 </button>
               </div>
             );

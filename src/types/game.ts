@@ -54,6 +54,8 @@ export type TimerMode = 'focus' | 'shortBreak' | 'longBreak';
 
 export type ThemeMode = 'light' | 'dark';
 
+export type AppLanguage = 'th' | 'en';
+
 export type TabId = 'home' | 'focus' | 'journey' | 'armory' | 'profile';
 
 export type ClassRank = 1 | 2 | 3;
@@ -276,6 +278,7 @@ export interface GameState {
   keepAwakeEnabled: boolean;
   notificationsEnabled: boolean;
   themeMode: ThemeMode;
+  language: AppLanguage;
   demoFastMode: boolean;
   armedSpellSlot: SpellSlot;
   tasks: FocusTask[];

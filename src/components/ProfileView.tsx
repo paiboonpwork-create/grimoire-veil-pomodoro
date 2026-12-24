@@ -8,7 +8,8 @@ import {
   getSpellCost,
   xpNeededForLevel,
 } from '../engine/gameLogic';
-import type { GameState } from '../types/game';
+import { localizeClass, tx } from '../i18n/translations';
+import type { AppLanguage, GameState } from '../types/game';
 import { Icon } from './Icon';
 
 interface ProfileViewProps {
@@ -23,6 +24,7 @@ interface ProfileViewProps {
 }
 
 const TH_WEEKDAYS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+const EN_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
   state,
@@ -37,6 +39,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [openMilestone, setOpenMilestone] = useState<string | null>('foundations');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
   const classInfo = getClassDisplayInfo(state);
   const cls = classInfo.cls;
   const neededXp = xpNeededForLevel(state.level);
@@ -58,7 +61,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         : state.dailyHistory[key]?.minutes || 0;
     return {
       key,
-      label: TH_WEEKDAYS[d.getDay()],
+      label: (lang === 'en' ? EN_WEEKDAYS : TH_WEEKDAYS)[d.getDay()],
       minutes,
       isToday: offset === 0,
     };
@@ -80,45 +83,47 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     return { key, dayNum: d.getDate(), mins, level };
   });
 
+  const triedCount = state.classesTried?.length || 1;
+
   const milestones = [
     {
       id: 'foundations',
-      title: 'ปฐมบทนักปราชญ์ (Foundations)',
+      title: tx(lang, 'ปฐมบทนักปราชญ์ (Foundations)', 'Scholar Foundations'),
       items: [
-        { name: 'ก้าวแรกแห่งสมาธิ', desc: 'โฟกัสสำเร็จครั้งแรก', done: state.totalSessions >= 1 },
-        { name: 'ผู้สะสมปัญญา', desc: 'สะสมเวลาโฟกัสรวมครบ 60 นาที', done: state.totalMinutes >= 60 },
-        { name: 'ปลดล็อกสกิลขั้นสูง', desc: 'ขึ้นสู่เลเวล 3', done: state.level >= 3 },
-        { name: 'ปลดล็อกเวทย์ท่าไม้ตาย & คลาสขั้น II', desc: 'ขึ้นสู่เลเวล 5', done: state.level >= 5 },
+        { name: tx(lang, 'ก้าวแรกแห่งสมาธิ', 'First Spark of Focus'), desc: tx(lang, 'โฟกัสสำเร็จครั้งแรก', 'Complete your first focus session'), done: state.totalSessions >= 1 },
+        { name: tx(lang, 'ผู้สะสมปัญญา', 'Keeper of Wisdom'), desc: tx(lang, 'สะสมเวลาโฟกัสรวมครบ 60 นาที', 'Accumulate 60 total focus minutes'), done: state.totalMinutes >= 60 },
+        { name: tx(lang, 'ปลดล็อกสกิลขั้นสูง', 'Arcane Mastery'), desc: tx(lang, 'ขึ้นสู่เลเวล 3', 'Reach Level 3'), done: state.level >= 3 },
+        { name: tx(lang, 'ปลดล็อกเวทย์ท่าไม้ตาย & คลาสขั้น II', 'Ultimate & Rank II Promotion'), desc: tx(lang, 'ขึ้นสู่เลเวล 5', 'Reach Level 5'), done: state.level >= 5 },
       ],
     },
     {
       id: 'ch12',
-      title: 'บทที่ I – II · หอคอยและเตาหลอม',
+      title: tx(lang, 'บทที่ I – II · หอคอยและเตาหลอม', 'Chapters I – II · Awakening & Tempering'),
       items: [
-        { name: 'นักล่าอสูรหมึก', desc: 'ปราบ Sloth Ink Imp', done: state.defeatedBossIds.includes('c1_m1') },
-        { name: 'ผู้พิชิตบทที่ I', desc: 'ปราบบอส Warden of Stagnation', done: state.defeatedBossIds.includes('c1_boss') },
-        { name: 'เจ้าแห่งกาลเวลา', desc: 'ปราบบอส Clockwork Specter (บทที่ II)', done: state.defeatedBossIds.includes('c2_boss') },
+        { name: tx(lang, 'นักล่าอสูรหมึก', 'Ink Imp Hunter'), desc: tx(lang, 'ปราบ Sloth Ink Imp', 'Defeat Sloth Ink Imp'), done: state.defeatedBossIds.includes('c1_m1') },
+        { name: tx(lang, 'ผู้พิชิตบทที่ I', 'Chapter I Conqueror'), desc: tx(lang, 'ปราบบอส Warden of Stagnation', 'Defeat Warden of Stagnation'), done: state.defeatedBossIds.includes('c1_boss') },
+        { name: tx(lang, 'เจ้าแห่งกาลเวลา', 'Clockwork Vanquisher'), desc: tx(lang, 'ปราบบอส Clockwork Specter (บทที่ II)', 'Defeat Clockwork Specter (Chapter II)'), done: state.defeatedBossIds.includes('c2_boss') },
       ],
     },
     {
       id: 'ch345',
-      title: 'บทที่ III – V & หอคอยอนันต์',
+      title: tx(lang, 'บทที่ III – V & หอคอยอนันต์', 'Chapters III – V & Endless Tower'),
       items: [
-        { name: 'ผู้พิชิตราชันย์ม่านหมอก', desc: 'ปราบบอสบทที่ III', done: state.defeatedBossIds.includes('c3_boss') },
-        { name: 'ผู้ทำลายคราสอนันต์', desc: 'ปราบบอสบทที่ IV', done: state.defeatedBossIds.includes('c4_boss') },
-        { name: 'ผู้ปราบมังกรดารา', desc: 'ปราบ Aurelion (บอสบทที่ V)', done: state.defeatedBossIds.includes('c5_boss') },
-        { name: 'ผู้ไต่หอคอยอนันต์', desc: 'พิชิตหอคอย Endless อย่างน้อย 1 ชั้น', done: state.endlessClearedCount >= 1 },
+        { name: tx(lang, 'ผู้พิชิตราชันย์ม่านหมอก', 'Veil Sovereign Slayer'), desc: tx(lang, 'ปราบบอสบทที่ III', 'Defeat Chapter III Boss'), done: state.defeatedBossIds.includes('c3_boss') },
+        { name: tx(lang, 'ผู้ทำลายคราสอนันต์', 'Eclipse Breaker'), desc: tx(lang, 'ปราบบอสบทที่ IV', 'Defeat Chapter IV Boss'), done: state.defeatedBossIds.includes('c4_boss') },
+        { name: tx(lang, 'ผู้ปราบมังกรดารา', 'Astral Dragonslayer'), desc: tx(lang, 'ปราบ Aurelion (บอสบทที่ V)', 'Slay Aurelion (Chapter V Boss)'), done: state.defeatedBossIds.includes('c5_boss') },
+        { name: tx(lang, 'ผู้ไต่หอคอยอนันต์', 'Endless Climber'), desc: tx(lang, 'พิชิตหอคอย Endless อย่างน้อย 1 ชั้น', 'Clear at least 1 Endless Tower floor'), done: state.endlessClearedCount >= 1 },
       ],
     },
     {
       id: 'collector',
-      title: 'นักสะสมแห่งสถาบันเวทมนตร์',
+      title: tx(lang, 'นักสะสมแห่งสถาบันเวทมนตร์', 'Arcane Academy Collector'),
       items: [
-        { name: 'นักทดลองศาสตร์เวทย์', desc: `ลองเปลี่ยนสายอาชีพอย่างน้อย 3 สาย (${state.classesTried?.length || 1}/20)`, done: (state.classesTried?.length || 1) >= 3 },
-        { name: 'ปรมาจารย์ 10 สายเวทย์', desc: `ลองฝึกฝนสายอาชีพครบ 10 สาย (${state.classesTried?.length || 1}/20)`, done: (state.classesTried?.length || 1) >= 10 },
-        { name: 'มหาปราชญ์ครบ 20 สาย', desc: `เชี่ยวชาญครบทั้ง 20 สายจอมเวทย์ (${state.classesTried?.length || 1}/20)`, done: (state.classesTried?.length || 1) >= 20 },
-        { name: 'นักล่าหีบสมบัติ', desc: 'เปิดหีบสมบัติบอสอย่างน้อย 3 หีบ', done: (state.totalChestsOpened || 0) >= 3 },
-        { name: 'คัมภีร์อสูรครึ่งเล่ม', desc: 'ปราบมอนสเตอร์ครบ 15 ชนิด', done: state.defeatedBossIds.length >= 15 },
+        { name: tx(lang, 'นักทดลองศาสตร์เวทย์', 'Arcane Experimenter'), desc: tx(lang, `ลองเปลี่ยนสายอาชีพอย่างน้อย 3 สาย (${triedCount}/20)`, `Try at least 3 mage classes (${triedCount}/20)`), done: triedCount >= 3 },
+        { name: tx(lang, 'ปรมาจารย์ 10 สายเวทย์', 'Master of 10 Paths'), desc: tx(lang, `ลองฝึกฝนสายอาชีพครบ 10 สาย (${triedCount}/20)`, `Try 10 different mage classes (${triedCount}/20)`), done: triedCount >= 10 },
+        { name: tx(lang, 'มหาปราชญ์ครบ 20 สาย', 'Grandmaster of All 20 Paths'), desc: tx(lang, `เชี่ยวชาญครบทั้ง 20 สายจอมเวทย์ (${triedCount}/20)`, `Try all 20 mage classes (${triedCount}/20)`), done: triedCount >= 20 },
+        { name: tx(lang, 'นักล่าหีบสมบัติ', 'Treasure Seeker'), desc: tx(lang, 'เปิดหีบสมบัติบอสอย่างน้อย 3 หีบ', 'Open at least 3 boss treasure chests'), done: (state.totalChestsOpened || 0) >= 3 },
+        { name: tx(lang, 'คัมภีร์อสูรครึ่งเล่ม', 'Half-Filled Bestiary'), desc: tx(lang, 'ปราบมอนสเตอร์ครบ 15 ชนิด', 'Defeat 15 unique creatures'), done: state.defeatedBossIds.length >= 15 },
       ],
     },
   ];
@@ -140,14 +145,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     <div className="tab-enter" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
-          <p className="eyebrow">SCHOLAR CHRONICLE · สถิติและบันทึก</p>
-          <h1 className="font-display page-title">บันทึกนักปราชญ์</h1>
+          <p className="eyebrow">{tx(lang, 'SCHOLAR CHRONICLE · สถิติและตั้งค่า', 'SCHOLAR CHRONICLE · STATS & SETTINGS')}</p>
+          <h1 className="font-display page-title">{tx(lang, 'บันทึกและตั้งค่า', 'Chronicle & Settings')}</h1>
         </div>
         <button
           id="profileResetBtn"
           onClick={onResetProgress}
           className="btn-subtle"
-          title="รีเซ็ตข้อมูล"
+          title={tx(lang, 'รีเซ็ตข้อมูล', 'Reset progress')}
           style={{ padding: 9, color: 'var(--text-crimson-accent)' }}
         >
           <Icon name="rotate-ccw" size={16} />
@@ -194,7 +199,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <div style={{ display: 'grid', gap: 10 }}>
           <div>
             <label htmlFor="profileStatusInput" className="eyebrow" style={{ display: 'block', marginBottom: 5, color: 'var(--text-muted)' }}>
-              ปณิธาน / สถานะปัจจุบัน
+              {tx(lang, 'ปณิธาน / สถานะปัจจุบัน', 'MOTTO / CURRENT STATUS')}
             </label>
             <input
               id="profileStatusInput"
@@ -222,9 +227,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       <section className="surface-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <div>
-            <p className="eyebrow">เส้นทางพัฒนาสายอาชีพ (3 ขั้น)</p>
+            <p className="eyebrow">{tx(lang, 'เส้นทางพัฒนาสายอาชีพ (3 ขั้น)', 'CLASS EVOLUTION TREE (3 RANKS)')}</p>
             <h2 className="font-display" style={{ fontSize: 20, fontWeight: 700, margin: '2px 0 0' }}>
-              {classInfo.name} ({classInfo.enName})
+              {lang === 'en' ? classInfo.name : `${classInfo.name} (${classInfo.enName})`}
             </h2>
           </div>
           <button
@@ -233,7 +238,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             className="btn-outline-gold"
             style={{ padding: '7px 12px', fontSize: 11, borderRadius: 10, flexShrink: 0 }}
           >
-            เปลี่ยนสาย (12)
+            {tx(lang, 'เปลี่ยนสาย (20)', 'Switch (20)')}
           </button>
         </div>
 
@@ -254,14 +259,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <div style={{ minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span style={{ fontSize: 9, fontWeight: 800, padding: '1px 6px', borderRadius: 99, background: 'var(--chip-emerald-bg)', color: 'var(--chip-emerald-text)' }}>
-                  ขั้น I · Lv.1
+                  {tx(lang, 'ขั้น I · Lv.1', 'Rank I · Lv.1')}
                 </span>
                 <span style={{ fontSize: 12, fontWeight: 700 }}>{cls.name}</span>
               </div>
-              <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>{cls.enName} · {cls.roleTag}</div>
+              <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
+                {lang === 'en' ? cls.roleTag : `${cls.enName} · ${cls.roleTag}`}
+              </div>
             </div>
             <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-emerald-accent)', flexShrink: 0 }}>
-              {classInfo.rank === 1 ? 'ปัจจุบัน' : 'ผ่านแล้ว'}
+              {classInfo.rank === 1 ? tx(lang, 'ปัจจุบัน', 'Current') : tx(lang, 'ผ่านแล้ว', 'Cleared')}
             </span>
           </div>
 
@@ -296,15 +303,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                         color: achieved ? 'var(--chip-emerald-text)' : canPromoteNow ? 'var(--chip-gold-active-text)' : 'var(--text-muted)',
                       }}
                     >
-                      ขั้น {evo.rank === 3 ? 'III' : 'II'} · Lv.{evo.unlockLevel}
+                      {tx(lang, `ขั้น ${evo.rank === 3 ? 'III' : 'II'} · Lv.${evo.unlockLevel}`, `Rank ${evo.rank === 3 ? 'III' : 'II'} · Lv.${evo.unlockLevel}`)}
                     </span>
                     <span style={{ fontSize: 12, fontWeight: 800, color: achieved || canPromoteNow ? 'var(--text-main)' : 'var(--text-secondary)' }}>
                       {evo.name}
                     </span>
                   </div>
-                  <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>{evo.enName}</div>
+                  {lang !== 'en' && <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>{evo.enName}</div>}
                   <div style={{ fontSize: 10, fontWeight: 700, color: achieved || canPromoteNow ? 'var(--text-gold-accent)' : 'var(--text-muted)', marginTop: 2 }}>
-                    ✦ {evo.bonusText} {evo.rank === 3 ? '· ชุดราชันย์ 64px + ปีก/วงเวทย์' : '· เปลี่ยนชุด+ผ้าคลุม 64px'}
+                    ✦ {evo.bonusText}{' '}
+                    {evo.rank === 3
+                      ? tx(lang, '· ชุดราชันย์ 64px + ปีก/วงเวทย์', '· 64px Sovereign Regalia + Wings/Aura')
+                      : tx(lang, '· เปลี่ยนชุด+ผ้าคลุม 64px', '· 64px Upgraded Robe + Cape')}
                   </div>
                 </div>
 
@@ -312,7 +322,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   {achieved ? (
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 800, color: 'var(--text-emerald-accent)' }}>
                       <Icon name="check-circle-2" size={13} />
-                      {classInfo.rank === evo.rank ? 'ปัจจุบัน' : 'ผ่านแล้ว'}
+                      {classInfo.rank === evo.rank ? tx(lang, 'ปัจจุบัน', 'Current') : tx(lang, 'ผ่านแล้ว', 'Cleared')}
                     </span>
                   ) : canPromoteNow ? (
                     <button
@@ -327,7 +337,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                         fontWeight: 800,
                       }}
                     >
-                      เลื่อนขั้น!
+                      {tx(lang, 'เลื่อนขั้น!', 'Promote!')}
                     </button>
                   ) : (
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, color: 'var(--text-muted)' }}>
@@ -355,7 +365,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
           <div className="divider-line" style={{ paddingTop: 8 }}>
             <strong style={{ color: masteryUnlocked ? 'var(--text-emerald-accent)' : 'var(--text-muted)' }}>
-              3. Mastery — {cls.masteryName} {masteryUnlocked ? '(ปลดล็อกแล้ว)' : '(ล็อก: Lv.3)'}:
+              3. Mastery — {cls.masteryName} {masteryUnlocked ? tx(lang, '(ปลดล็อกแล้ว)', '(Unlocked)') : tx(lang, '(ล็อก: Lv.3)', '(Locked: Lv.3)')}:
             </strong>
             <p style={{ margin: '2px 0 0', color: masteryUnlocked ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 11 }}>
               {cls.masteryDesc}
@@ -363,7 +373,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
           <div className="divider-line" style={{ paddingTop: 8 }}>
             <strong style={{ color: ultUnlocked ? 'var(--text-ult-accent)' : 'var(--text-muted)' }}>
-              4. Ultimate — {cls.ultimateSpell.name} ({getSpellCost(cls, 'ultimate', state.level, classInfo.rank)} MP) {ultUnlocked ? '(พร้อมใช้!)' : `(ล็อก: Lv.${cls.ultimateSpell.unlockLevel})`}:
+              4. Ultimate — {cls.ultimateSpell.name} ({getSpellCost(cls, 'ultimate', state.level, classInfo.rank)} MP){' '}
+              {ultUnlocked ? tx(lang, '(พร้อมใช้!)', '(Ready!)') : tx(lang, `(ล็อก: Lv.${cls.ultimateSpell.unlockLevel})`, `(Locked: Lv.${cls.ultimateSpell.unlockLevel})`)}:
             </strong>
             <p style={{ margin: '2px 0 0', color: ultUnlocked ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 11 }}>
               {cls.ultimateSpell.desc}
@@ -375,13 +386,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       {/* Weekly Focus Bar Chart & 28-Day Heatmap */}
       <section>
         <div className="section-header">
-          <h2 className="font-display section-title">สถิติโฟกัส 7 วัน & 28 วัน</h2>
-          <span className="section-meta tabular-nums">7 วัน · {weeklyTotalMin} นาที</span>
+          <h2 className="font-display section-title">{tx(lang, 'สถิติโฟกัส 7 วัน & 28 วัน', '7-Day & 28-Day Focus Stats')}</h2>
+          <span className="section-meta tabular-nums">{tx(lang, `7 วัน · ${weeklyTotalMin} นาที`, `7d · ${weeklyTotalMin} min`)}</span>
         </div>
 
         <div className="surface-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, marginBottom: 4 }}>เวลาโฟกัสรายวัน (นาที)</div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, marginBottom: 4 }}>
+              {tx(lang, 'เวลาโฟกัสรายวัน (นาที)', 'Daily Focus Minutes')}
+            </div>
             <div className="bar-chart">
               {weeklyDays.map((day) => {
                 const heightPct = day.minutes > 0 ? Math.max(12, Math.round((day.minutes / maxWeeklyMin) * 100)) : 6;
@@ -408,13 +421,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
           <div className="divider-line" style={{ paddingTop: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>ปฏิทินความสม่ำเสมอ (28 วันล่าสุด)</span>
+              <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>
+                {tx(lang, 'ปฏิทินความสม่ำเสมอ (28 วันล่าสุด)', 'Consistency Calendar (Last 28 Days)')}
+              </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, color: 'var(--text-muted)', fontWeight: 600 }}>
-                <span>น้อย</span>
+                <span>{tx(lang, 'น้อย', 'Less')}</span>
                 {[0, 1, 2, 3, 4].map((lvl) => (
                   <span key={lvl} className={`heatmap-l${lvl}`} style={{ width: 10, height: 10, borderRadius: 3, display: 'inline-block' }} />
                 ))}
-                <span>มาก</span>
+                <span>{tx(lang, 'มาก', 'More')}</span>
               </div>
             </div>
             <div className="heatmap-grid">
@@ -422,7 +437,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <div
                   key={cell.key}
                   className={`heatmap-cell heatmap-l${cell.level}`}
-                  title={`${cell.key}: ${cell.mins} นาที`}
+                  title={`${cell.key}: ${cell.mins} ${tx(lang, 'นาที', 'min')}`}
                 >
                   {cell.dayNum}
                 </div>
@@ -435,7 +450,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       {/* Overall Stats */}
       <section>
         <div className="section-header">
-          <h2 className="font-display section-title">สถิติสะสมทั้งหมด</h2>
+          <h2 className="font-display section-title">{tx(lang, 'สถิติสะสมทั้งหมด', 'All-Time Statistics')}</h2>
           <span className="section-meta">ALL TIME</span>
         </div>
 
@@ -443,7 +458,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <div className="surface-card" style={{ padding: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
               <Icon name="clock" size={14} style={{ color: 'var(--gold)' }} />
-              เวลาโฟกัสรวม
+              {tx(lang, 'เวลาโฟกัสรวม', 'Total Focus Time')}
             </div>
             <div className="tabular-nums" style={{ fontSize: 24, fontWeight: 800, marginTop: 6 }}>
               {formatHoursMinutes(state.totalMinutes)}
@@ -452,7 +467,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <div className="surface-card" style={{ padding: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
               <Icon name="swords" size={14} style={{ color: 'var(--text-crimson-accent)' }} />
-              ด่านที่พิชิตแล้ว
+              {tx(lang, 'ด่านที่พิชิตแล้ว', 'Stages Cleared')}
             </div>
             <div className="tabular-nums" style={{ fontSize: 24, fontWeight: 800, marginTop: 6 }}>
               {state.defeatedBossIds.length}{' '}
@@ -465,19 +480,23 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', textAlign: 'center', paddingBottom: 12, borderBottom: '1px solid var(--divider-color)' }}>
             <div>
               <div className="tabular-nums" style={{ fontSize: 23, fontWeight: 800 }}>{state.streak}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>สตรีคปัจจุบัน</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>{tx(lang, 'สตรีคปัจจุบัน', 'Current Streak')}</div>
             </div>
             <div>
               <div className="tabular-nums" style={{ fontSize: 23, fontWeight: 800 }}>{state.bestStreak}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>สถิติสูงสุด</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>{tx(lang, 'สถิติสูงสุด', 'Best Streak')}</div>
             </div>
             <div>
               <div className="tabular-nums" style={{ fontSize: 23, fontWeight: 800 }}>{state.focusDays}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>วันที่โฟกัส</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>{tx(lang, 'วันที่โฟกัส', 'Focus Days')}</div>
             </div>
           </div>
           <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '10px 0 0', fontWeight: 500 }}>
-            วันนี้: {focusDayProg} / 10 นาที เพื่อนับเป็น 1 วันโฟกัสต่อเนื่อง
+            {tx(
+              lang,
+              `วันนี้: ${focusDayProg} / 10 นาที เพื่อนับเป็น 1 วันโฟกัสต่อเนื่อง`,
+              `Today: ${focusDayProg} / 10 min required to extend your daily streak`
+            )}
           </p>
         </div>
       </section>
@@ -485,7 +504,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       {/* Milestones Accordion */}
       <section>
         <div className="section-header">
-          <h2 className="font-display section-title">ความสำเร็จและเกียรติยศ</h2>
+          <h2 className="font-display section-title">{tx(lang, 'ความสำเร็จและเกียรติยศ', 'Achievements & Honors')}</h2>
           <span className="section-meta">ACHIEVEMENTS</span>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -544,20 +563,51 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </section>
 
-      {/* Mobile & Save Backup Settings */}
+      {/* Mobile, Language, Theme & Save Backup Settings */}
       <section>
         <div className="section-header">
-          <h2 className="font-display section-title">ตั้งค่ามือถือและสำรองข้อมูล</h2>
+          <h2 className="font-display section-title">{tx(lang, 'ตั้งค่าภาษา มือถือ และสำรองข้อมูล', 'Language, App & Backup Settings')}</h2>
           <span className="section-meta">SETTINGS</span>
         </div>
 
         <div className="surface-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {/* Language Switcher (TH / EN) */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 10, borderBottom: '1px solid var(--divider-color)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 700 }}>
+                <Icon name="compass" size={15} style={{ color: 'var(--gold)' }} />
+                <span>{tx(lang, 'ภาษาของแอป (Language)', 'App Language (ภาษา)')}</span>
+              </div>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-gold-accent)' }}>
+                {lang === 'en' ? 'English (EN)' : 'ภาษาไทย (TH)'}
+              </span>
+            </div>
+            <div className="segmented-bar" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <button
+                id="langThaiBtn"
+                onClick={() => lang !== 'th' && onUpdateProfile({ language: 'th' })}
+                className={`segmented-btn ${lang === 'th' ? 'active' : ''}`}
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+              >
+                <span>ภาษาไทย (TH)</span>
+              </button>
+              <button
+                id="langEnglishBtn"
+                onClick={() => lang !== 'en' && onUpdateProfile({ language: 'en' })}
+                className={`segmented-btn ${lang === 'en' ? 'active' : ''}`}
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+              >
+                <span>English (EN)</span>
+              </button>
+            </div>
+          </div>
+
           {/* Theme Mode Selector (Light Sunlit / Dark Obsidian) */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 10, borderBottom: '1px solid var(--divider-color)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 700 }}>
                 <Icon name={state.themeMode === 'dark' ? 'moon' : 'sun'} size={15} style={{ color: 'var(--gold)' }} />
-                <span>โหมดสีหน้าจอ (Theme UI)</span>
+                <span>{tx(lang, 'โหมดสีหน้าจอ (Theme UI)', 'Color Theme (UI Mode)')}</span>
               </div>
               <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-gold-accent)' }}>
                 {state.themeMode === 'dark' ? 'Dark · Obsidian' : 'Light · Sunlit'}
@@ -571,7 +621,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
               >
                 <Icon name="sun" size={13} />
-                <span>โหมดสว่าง (Sunlit)</span>
+                <span>{tx(lang, 'โหมดสว่าง (Sunlit)', 'Light (Sunlit)')}</span>
               </button>
               <button
                 id="toggleThemeModeBtn"
@@ -580,14 +630,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
               >
                 <Icon name="moon" size={13} />
-                <span>โหมดมืด (Dark UI)</span>
+                <span>{tx(lang, 'โหมดมืด (Dark UI)', 'Dark (Obsidian)')}</span>
               </button>
             </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div>
-              <label style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: 4 }}>เวลาพักสั้น (นาที)</label>
+              <label style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                {tx(lang, 'เวลาพักสั้น (นาที)', 'Short Break (min)')}
+              </label>
               <input
                 type="number"
                 min={1}
@@ -598,7 +650,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               />
             </div>
             <div>
-              <label style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: 4 }}>เวลาพักยาว (นาที)</label>
+              <label style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                {tx(lang, 'เวลาพักยาว (นาที)', 'Long Break (min)')}
+              </label>
               <input
                 type="number"
                 min={5}
@@ -613,7 +667,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600 }}>
               <Icon name="smartphone" size={15} style={{ color: 'var(--gold)' }} />
-              <span>ป้องกันหน้าจอดับระหว่างโฟกัส (Wake Lock)</span>
+              <span>{tx(lang, 'ป้องกันหน้าจอดับระหว่างโฟกัส (Wake Lock)', 'Keep Screen Awake (Wake Lock)')}</span>
             </div>
             <button
               onClick={() => onUpdateProfile({ keepAwakeEnabled: !state.keepAwakeEnabled })}
@@ -626,14 +680,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 color: state.keepAwakeEnabled ? 'var(--chip-gold-text)' : undefined,
               }}
             >
-              {state.keepAwakeEnabled ? 'เปิด' : 'ปิด'}
+              {state.keepAwakeEnabled ? tx(lang, 'เปิด', 'ON') : tx(lang, 'ปิด', 'OFF')}
             </button>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600 }}>
               <Icon name="bell" size={15} style={{ color: 'var(--gold)' }} />
-              <span>แจ้งเตือนเมื่อครบเวลา (Notification)</span>
+              <span>{tx(lang, 'แจ้งเตือนเมื่อครบเวลา (Notification)', 'Timer Completion Alerts')}</span>
             </div>
             <button
               onClick={onRequestNotifications}
@@ -646,18 +700,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 color: state.notificationsEnabled ? 'var(--chip-gold-text)' : undefined,
               }}
             >
-              {state.notificationsEnabled ? 'เปิดใช้งาน' : 'อนุญาต'}
+              {state.notificationsEnabled ? tx(lang, 'เปิดใช้งาน', 'Enabled') : tx(lang, 'อนุญาต', 'Allow')}
             </button>
           </div>
 
           <div className="divider-line" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, paddingTop: 10 }}>
             <button id="exportSaveBtn" className="btn-subtle" onClick={onExportSave}>
               <Icon name="download" size={14} />
-              <span>สำรองเซฟ JSON</span>
+              <span>{tx(lang, 'สำรองเซฟ JSON', 'Export Save JSON')}</span>
             </button>
             <button id="importSaveBtn" className="btn-subtle" onClick={() => fileInputRef.current?.click()}>
               <Icon name="upload" size={14} />
-              <span>กู้คืนเซฟ JSON</span>
+              <span>{tx(lang, 'กู้คืนเซฟ JSON', 'Import Save JSON')}</span>
             </button>
             <input ref={fileInputRef} type="file" accept="application/json,.json" onChange={handleFileImport} style={{ display: 'none' }} />
           </div>
@@ -667,18 +721,22 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       {/* Recent Focus Sessions */}
       <section>
         <div className="section-header">
-          <h2 className="font-display section-title">ประวัติการโฟกัสล่าสุด</h2>
-          <span className="section-meta">15 รอบล่าสุด</span>
+          <h2 className="font-display section-title">{tx(lang, 'ประวัติการโฟกัสล่าสุด', 'Recent Focus History')}</h2>
+          <span className="section-meta">{tx(lang, '15 รอบล่าสุด', 'LAST 15 SESSIONS')}</span>
         </div>
         <div className="surface-card" style={{ padding: 14 }}>
           {state.recentSessions.length === 0 ? (
             <div style={{ padding: '16px 0', textAlign: 'center' }}>
-              <div className="font-display" style={{ fontSize: 20, fontWeight: 700 }}>เรื่องราวของคุณเพิ่งเริ่มต้น</div>
-              <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 0' }}>รอบโฟกัสที่ทำสำเร็จจะถูกบันทึกไว้ที่นี่</p>
+              <div className="font-display" style={{ fontSize: 20, fontWeight: 700 }}>
+                {tx(lang, 'เรื่องราวของคุณเพิ่งเริ่มต้น', 'Your Chronicle Begins')}
+              </div>
+              <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 0' }}>
+                {tx(lang, 'รอบโฟกัสที่ทำสำเร็จจะถูกบันทึกไว้ที่นี่', 'Completed focus sessions will be logged here.')}
+              </p>
             </div>
           ) : (
             state.recentSessions.map((s, idx) => {
-              const c = getMageClass(s.classId);
+              const c = localizeClass(getMageClass(s.classId), lang);
               return (
                 <div
                   key={s.id}
@@ -694,7 +752,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 >
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {s.taskTitle ? `${s.taskTitle} · ` : ''}{s.category} · {s.minutes} นาที
+                      {s.taskTitle ? `${s.taskTitle} · ` : ''}{s.category} · {s.minutes} {tx(lang, 'นาที', 'min')}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
                       {c.name} · {s.date}

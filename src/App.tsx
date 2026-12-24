@@ -26,20 +26,34 @@ import {
   rollBossChestDrop,
   saveGameState,
 } from './engine/gameLogic';
+import {
+  localizeAmbient,
+  localizeArmoryItem,
+  localizeBgm,
+  localizeClass,
+  localizeEncounter,
+  localizeFocusCategory,
+  localizePotion,
+  localizeTalent,
+  tx,
+} from './i18n/translations';
 import { audioEngine, type AmbientSoundId, type BgmTrackId } from './services/audioEngine';
 import {
   acquireWakeLock,
   applyNativeTheme,
   cancelScheduledTimerNotification,
+  exitNativeApp,
   fireImmediateWebNotification,
   initNativeShell,
   isNativePlatform,
+  registerBackButtonHandler,
   releaseWakeLock,
   requestNotificationPermission,
   scheduleTimerEndNotification,
   triggerHaptic,
 } from './services/nativeBridge';
 import type {
+  AppLanguage,
   ArmoryItem,
   ChestDropReward,
   ClassEvolutionStage,
@@ -55,12 +69,12 @@ import type {
   TimerMode,
 } from './types/game';
 
-const NAV_TABS: { id: TabId; label: string; icon: string }[] = [
-  { id: 'home', label: 'หน้าหลัก', icon: 'home' },
-  { id: 'focus', label: 'โฟกัส', icon: 'hourglass' },
-  { id: 'journey', label: 'ผจญภัย', icon: 'compass' },
-  { id: 'armory', label: 'คลังเวทย์', icon: 'backpack' },
-  { id: 'profile', label: 'บันทึก', icon: 'user' },
+const NAV_TABS: { id: TabId; thLabel: string; enLabel: string; icon: string }[] = [
+  { id: 'home', thLabel: 'หน้าหลัก', enLabel: 'Home', icon: 'home' },
+  { id: 'focus', thLabel: 'โฟกัส', enLabel: 'Focus', icon: 'hourglass' },
+  { id: 'journey', thLabel: 'ผจญภัย', enLabel: 'Journey', icon: 'compass' },
+  { id: 'armory', thLabel: 'คลังเวทย์', enLabel: 'Armory', icon: 'backpack' },
+  { id: 'profile', thLabel: 'บันทึก', enLabel: 'Settings', icon: 'user' },
 ];
 
 function getDurationForMode(state: GameState, mode: TimerMode): number {
@@ -103,8 +117,22 @@ export function App() {
   }>({ open: false, title: '', body: '', onConfirm: () => {} });
   const [toast, setToast] = useState<{ msg: string; icon: string; key: number } | null>(null);
 
+  const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
   const stateRef = useRef(state);
   stateRef.current = state;
+
+  const tabHistoryRef = useRef<TabId[]>([]);
+  const lastBackPressMsRef = useRef<number>(0);
+
+  const navigateToTab = useCallback((nextTab: TabId) => {
+    setActiveTab((prev) => {
+      if (prev !== nextTab) {
+        tabHistoryRef.current = [...tabHistoryRef.current.slice(-19), prev];
+      }
+      return nextTab;
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   const showToast = useCallback((msg: string, icon = 'sparkles') => {
     setToast({ msg, icon, key: Date.now() });
@@ -116,14 +144,88 @@ export function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Persist state & sync CSS theme + native status bar + audio settings
+  // Native Android Hardware/Gesture Back Button + Escape key handler
+  const handleBackActionRef = useRef<() => void>(() => {});
+  handleBackActionRef.current = () => {
+    const curLang: AppLanguage = stateRef.current.language === 'en' ? 'en' : 'th';
+
+    if (confirmState.open) {
+      setConfirmState((p) => ({ ...p, open: false }));
+      return;
+    }
+    if (customMinOpen) {
+      setCustomMinOpen(false);
+      return;
+    }
+    if (audioMixerOpen) {
+      setAudioMixerOpen(false);
+      return;
+    }
+    if (evolutionPopup) {
+      setEvolutionPopup(null);
+      return;
+    }
+    if (resultSummary) {
+      setResultSummary(null);
+      return;
+    }
+    if (classModalOpen) {
+      if (classModalAllowClose) {
+        setClassModalOpen(false);
+      }
+      return;
+    }
+    if (tabHistoryRef.current.length > 0) {
+      const prevTab = tabHistoryRef.current.pop()!;
+      setActiveTab(prevTab);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      void triggerHaptic('light');
+      return;
+    }
+    if (activeTab !== 'home') {
+      setActiveTab('home');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      void triggerHaptic('light');
+      return;
+    }
+
+    // On Home tab with no modals open: double-back within 2.2s exits native Android app
+    const now = Date.now();
+    if (now - lastBackPressMsRef.current < 2200) {
+      void exitNativeApp();
+    } else {
+      lastBackPressMsRef.current = now;
+      showToast(
+        tx(curLang, 'กดย้อนกลับอีกครั้งเพื่อออกจากแอป', 'Press Back again to exit'),
+        'alert-circle'
+      );
+    }
+  };
+
+  useEffect(() => {
+    const unregisterNative = registerBackButtonHandler(() => handleBackActionRef.current());
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleBackActionRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      unregisterNative();
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
+  // Persist state & sync CSS theme + language + native status bar + audio settings
   useEffect(() => {
     saveGameState(state);
     const cls = getMageClass(state.classId);
+    const curLang: AppLanguage = state.language === 'en' ? 'en' : 'th';
     document.documentElement.style.setProperty('--class-accent', cls.accent);
     document.documentElement.setAttribute('data-theme', state.themeMode || 'light');
+    document.documentElement.lang = curLang;
     void applyNativeTheme(state.themeMode || 'light');
-    document.title = 'GRIMOIRE VEIL — RPG Pomodoro จอมเวทย์';
+    document.title = tx(curLang, 'GRIMOIRE VEIL — RPG Pomodoro จอมเวทย์', 'GRIMOIRE VEIL — Mage RPG Pomodoro');
     audioEngine.setVolume(state.ambientVolume);
     audioEngine.setBgmVolume(state.bgmVolume);
     audioEngine.setSfxEnabled(state.sfxEnabled);
@@ -153,6 +255,7 @@ export function App() {
 
   const completeCurrentTimer = useCallback(() => {
     const cur = stateRef.current;
+    const curLang: AppLanguage = cur.language === 'en' ? 'en' : 'th';
     const active = cur.activeTimer;
     if (!active || !active.running) return;
 
@@ -181,7 +284,10 @@ export function App() {
       next.mana = Math.min(next.maxMana, next.mana + manaRestore);
       audioEngine.playBreakChime();
       void triggerHaptic('success');
-      fireImmediateWebNotification('พักผ่อนครบเวลาแล้ว!', `ฟื้นฟู Mana +${manaRestore} MP พร้อมลุยรอบโฟกัสถัดไป`);
+      fireImmediateWebNotification(
+        tx(curLang, 'พักผ่อนครบเวลาแล้ว!', 'Break Complete!'),
+        tx(curLang, `ฟื้นฟู Mana +${manaRestore} MP พร้อมลุยรอบโฟกัสถัดไป`, `Restored +${manaRestore} MP. Ready for your next focus round!`)
+      );
 
       setState(next);
       setTimerMode('focus');
@@ -265,7 +371,7 @@ export function App() {
       rewards.xp += encounter.rewardXp;
       rewards.shards += encounter.rewardShards;
 
-      chestDrop = rollBossChestDrop(encounter);
+      chestDrop = rollBossChestDrop(encounter, curLang);
       if (chestDrop) {
         next.totalChestsOpened += 1;
         if (chestDrop.bonusShards) {
@@ -303,9 +409,9 @@ export function App() {
     const catObj = FOCUS_CATEGORIES.find((c) => c.id === cur.focusCategory) || FOCUS_CATEGORIES[0];
     next.recentSessions.unshift({
       id: Date.now(),
-      date: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }),
+      date: new Date().toLocaleTimeString(curLang === 'en' ? 'en-US' : 'th-TH', { hour: '2-digit', minute: '2-digit' }),
       dayKey: today,
-      category: catObj.label,
+      category: localizeFocusCategory(catObj.id, catObj.label, catObj.en, curLang),
       taskTitle: taskTitleForLog,
       minutes: mins,
       xp: rewards.xp,
@@ -330,8 +436,11 @@ export function App() {
       void triggerHaptic(rewards.isCrit ? 'heavy' : 'medium');
     }
 
+    const defeatedName = defeatedEnc ? localizeEncounter(defeatedEnc, curLang).name : '';
     fireImmediateWebNotification(
-      defeatedEnc ? `พิชิต ${defeatedEnc.thName} สำเร็จ!` : `โฟกัสครบ ${mins} นาทีแล้ว!`,
+      defeatedEnc
+        ? tx(curLang, `พิชิต ${defeatedName} สำเร็จ!`, `Defeated ${defeatedName}!`)
+        : tx(curLang, `โฟกัสครบ ${mins} นาทีแล้ว!`, `${mins}-Min Focus Complete!`),
       `+${rewards.xp} XP · -${rewards.damage} HP · +${rewards.shards} Shards`
     );
 
@@ -404,6 +513,7 @@ export function App() {
 
   const startTimerForMode = (mode: TimerMode) => {
     const cur = stateRef.current;
+    const curLang: AppLanguage = cur.language === 'en' ? 'en' : 'th';
     if (cur.activeTimer?.running) return;
 
     const total = getDurationForMode(cur, mode);
@@ -467,8 +577,8 @@ export function App() {
       if (cur.keepAwakeEnabled) void acquireWakeLock();
       if (cur.notificationsEnabled) {
         void scheduleTimerEndNotification(
-          'GRIMOIRE VEIL — โฟกัสสำเร็จ!',
-          `ครบ ${cur.focusMinutes} นาทีแล้ว กลับมารับ XP และโจมตีศัตรู`,
+          tx(curLang, 'GRIMOIRE VEIL — โฟกัสสำเร็จ!', 'GRIMOIRE VEIL — Focus Complete!'),
+          tx(curLang, `ครบ ${cur.focusMinutes} นาทีแล้ว กลับมารับ XP และโจมตีศัตรู`, `${cur.focusMinutes} minutes complete! Return to claim XP and strike the enemy.`),
           endAtMs
         );
       }
@@ -477,8 +587,8 @@ export function App() {
       setAmbientPreviewing(false);
       if (cur.notificationsEnabled) {
         void scheduleTimerEndNotification(
-          'GRIMOIRE VEIL — พักผ่อนครบเวลาแล้ว',
-          'ฟื้นฟู Mana เรียบร้อย พร้อมเริ่มรอบโฟกัสถัดไป',
+          tx(curLang, 'GRIMOIRE VEIL — พักผ่อนครบเวลาแล้ว', 'GRIMOIRE VEIL — Break Complete'),
+          tx(curLang, 'ฟื้นฟู Mana เรียบร้อย พร้อมเริ่มรอบโฟกัสถัดไป', 'Mana restored! Ready for your next focus session.'),
           endAtMs
         );
       }
@@ -510,8 +620,10 @@ export function App() {
       }
       if (state.notificationsEnabled) {
         void scheduleTimerEndNotification(
-          'GRIMOIRE VEIL — ครบเวลาแล้ว!',
-          active.mode === 'focus' ? 'กลับมารับรางวัลและโจมตีศัตรู' : 'หมดเวลาพักแล้ว พร้อมลุยต่อ',
+          tx(lang, 'GRIMOIRE VEIL — ครบเวลาแล้ว!', 'GRIMOIRE VEIL — Time Up!'),
+          active.mode === 'focus'
+            ? tx(lang, 'กลับมารับรางวัลและโจมตีศัตรู', 'Return to claim rewards and strike the enemy')
+            : tx(lang, 'หมดเวลาพักแล้ว พร้อมลุยต่อ', 'Break over! Ready for your next round'),
           newEndAt
         );
       }
@@ -526,11 +638,14 @@ export function App() {
   const handleAbandon = () => {
     setConfirmState({
       open: true,
-      title: timerMode === 'focus' ? 'ยกเลิกรอบโฟกัสนี้?' : 'ข้ามเวลาพักนี้?',
+      title:
+        timerMode === 'focus'
+          ? tx(lang, 'ยกเลิกรอบโฟกัสนี้?', 'Abandon this focus session?')
+          : tx(lang, 'ข้ามเวลาพักนี้?', 'Skip this break?'),
       body:
         timerMode === 'focus'
-          ? 'หากหยุดก่อนครบเวลา คุณจะไม่ได้รับ XP หรือดาเมจต่อศัตรูในรอบนี้'
-          : 'หากข้ามเวลาพัก คุณจะไม่ได้รับโบนัสฟื้นฟู Mana จากรอบพักนี้',
+          ? tx(lang, 'หากหยุดก่อนครบเวลา คุณจะไม่ได้รับ XP หรือดาเมจต่อศัตรูในรอบนี้', 'Stopping early means you will not earn XP or deal enemy damage for this session.')
+          : tx(lang, 'หากข้ามเวลาพัก คุณจะไม่ได้รับโบนัสฟื้นฟู Mana จากรอบพักนี้', 'Skipping this break forfeits the bonus Mana recovery.'),
       onConfirm: () => {
         audioEngine.stopAmbient();
         setAmbientPreviewing(false);
@@ -541,7 +656,10 @@ export function App() {
           setRemainingSeconds(getDurationForMode(next, timerMode));
           return next;
         });
-        showToast(timerMode === 'focus' ? 'ยกเลิกรอบโฟกัสแล้ว' : 'ข้ามเวลาพักแล้ว', 'alert-circle');
+        showToast(
+          timerMode === 'focus' ? tx(lang, 'ยกเลิกรอบโฟกัสแล้ว', 'Focus session abandoned') : tx(lang, 'ข้ามเวลาพักแล้ว', 'Break skipped'),
+          'alert-circle'
+        );
       },
     });
   };
@@ -560,30 +678,36 @@ export function App() {
     setState((prev) => {
       const next = { ...prev, demoFastMode: !prev.demoFastMode };
       setRemainingSeconds(getDurationForMode(next, timerMode));
-      showToast(next.demoFastMode ? 'เปิดโหมดทดสอบเร็ว (10 วิ = จบโฟกัส)' : 'กลับสู่เวลาโฟกัสจริง', 'zap');
+      showToast(
+        next.demoFastMode
+          ? tx(lang, 'เปิดโหมดทดสอบเร็ว (10 วิ = จบโฟกัส)', 'Fast Demo Mode ON (10s focus)')
+          : tx(lang, 'กลับสู่เวลาโฟกัสจริง', 'Returned to real focus duration'),
+        'zap'
+      );
       return next;
     });
   };
 
   const handleSelectSpellSlot = (slot: SpellSlot) => {
     if (timerRunning) return;
-    const cls = getMageClass(state.classId);
+    const rawCls = getMageClass(state.classId);
+    const cls = localizeClass(rawCls, lang);
     if (slot === 'ultimate' && state.level < cls.ultimateSpell.unlockLevel) {
-      showToast(`ปลดล็อกท่าไม้ตายที่เลเวล ${cls.ultimateSpell.unlockLevel}`, 'lock');
+      showToast(tx(lang, `ปลดล็อกท่าไม้ตายที่เลเวล ${cls.ultimateSpell.unlockLevel}`, `Ultimate unlocks at Lv.${cls.ultimateSpell.unlockLevel}`), 'lock');
       return;
     }
     if (slot !== 'none') {
-      const cost = getSpellCost(cls, slot, state.level, getClassRank(state));
+      const cost = getSpellCost(rawCls, slot, state.level, getClassRank(state));
       if (state.mana < cost) {
-        showToast('Mana ไม่พอสำหรับการร่ายเวทย์นี้', 'alert-circle');
+        showToast(tx(lang, 'Mana ไม่พอสำหรับการร่ายเวทย์นี้', 'Not enough Mana to cast this spell'), 'alert-circle');
         return;
       }
     }
     setState((prev) => ({ ...prev, armedSpellSlot: slot }));
     void triggerHaptic('light');
-    if (slot === 'basic') showToast(`เตรียมร่าย ${cls.activeSpell.name} แล้ว!`, 'wand-2');
-    else if (slot === 'ultimate') showToast(`เตรียมปลดปล่อยท่าไม้ตาย ${cls.ultimateSpell.name}!`, 'flame');
-    else showToast('ยกเลิกการเตรียมเวทย์', 'wand-2');
+    if (slot === 'basic') showToast(tx(lang, `เตรียมร่าย ${cls.activeSpell.name} แล้ว!`, `Armed ${cls.activeSpell.name}!`), 'wand-2');
+    else if (slot === 'ultimate') showToast(tx(lang, `เตรียมปลดปล่อยท่าไม้ตาย ${cls.ultimateSpell.name}!`, `Armed Ultimate: ${cls.ultimateSpell.name}!`), 'flame');
+    else showToast(tx(lang, 'ยกเลิกการเตรียมเวทย์', 'Spell disarmed'), 'wand-2');
   };
 
   const handleToggleArmPotion = (id: PotionId) => {
@@ -594,7 +718,13 @@ export function App() {
     setState((prev) => ({ ...prev, armedPotionId: nextId }));
     void triggerHaptic('light');
     if (pot) {
-      showToast(nextId ? `เตรียมใช้ ${pot.thName} ในรอบนี้` : `เก็บ ${pot.thName} กลับกระเป๋า`, 'flask-conical');
+      const potName = localizePotion(pot, lang).name;
+      showToast(
+        nextId
+          ? tx(lang, `เตรียมใช้ ${potName} ในรอบนี้`, `Equipped ${potName} for this round`)
+          : tx(lang, `เก็บ ${potName} กลับกระเป๋า`, `Returned ${potName} to pouch`),
+        'flask-conical'
+      );
     }
   };
 
@@ -602,7 +732,7 @@ export function App() {
     if ((state.potions[id] || 0) <= 0) return;
     if (id === 'mana_wellspring') {
       if (state.mana >= state.maxMana) {
-        showToast('Mana เต็มอยู่แล้ว!', 'droplets');
+        showToast(tx(lang, 'Mana เต็มอยู่แล้ว!', 'Mana is already full!'), 'droplets');
         return;
       }
       audioEngine.playPotion();
@@ -612,7 +742,7 @@ export function App() {
         mana: Math.min(prev.maxMana, prev.mana + 50),
         potions: { ...prev.potions, [id]: Math.max(0, (prev.potions[id] || 0) - 1) },
       }));
-      showToast('ดื่มน้ำทิพย์ฟื้นมานา +50 MP!', 'droplets');
+      showToast(tx(lang, 'ดื่มน้ำทิพย์ฟื้นมานา +50 MP!', 'Drank Mana Wellspring (+50 MP)!'), 'droplets');
     }
   };
 
@@ -634,7 +764,7 @@ export function App() {
     });
     audioEngine.playChime();
     void triggerHaptic('success');
-    showToast(`รับรางวัล +${q.xp} XP และ +${shardGain} Shards!`, 'award');
+    showToast(tx(lang, `รับรางวัล +${q.xp} XP และ +${shardGain} Shards!`, `Claimed +${q.xp} XP & +${shardGain} Shards!`), 'award');
   };
 
   const handleEquipItem = (item: ArmoryItem) => {
@@ -643,7 +773,8 @@ export function App() {
       equippedSlots: { ...prev.equippedSlots, [item.slot]: item.id },
     }));
     void triggerHaptic('light');
-    showToast(`สวมใส่ ${item.thName} แล้ว`, 'shield');
+    const name = localizeArmoryItem(item, lang).name;
+    showToast(tx(lang, `สวมใส่ ${name} แล้ว`, `Equipped ${name}`), 'shield');
   };
 
   const handleBuyItem = (item: ArmoryItem) => {
@@ -656,7 +787,8 @@ export function App() {
     }));
     audioEngine.playChime();
     void triggerHaptic('success');
-    showToast(`ปลดล็อกและสวมใส่ ${item.thName} แล้ว!`, 'sparkles');
+    const name = localizeArmoryItem(item, lang).name;
+    showToast(tx(lang, `ปลดล็อกและสวมใส่ ${name} แล้ว!`, `Unlocked & equipped ${name}!`), 'sparkles');
   };
 
   const handleBuyPotion = (id: PotionId) => {
@@ -669,7 +801,8 @@ export function App() {
     }));
     audioEngine.playPotion();
     void triggerHaptic('light');
-    showToast(`ซื้อ ${pot.thName} +1 ขวดแล้ว`, 'flask-conical');
+    const potName = localizePotion(pot, lang).name;
+    showToast(tx(lang, `ซื้อ ${potName} +1 ขวดแล้ว`, `Bought ${potName} x1`), 'flask-conical');
   };
 
   const handleUpgradeTalent = (id: TalentId) => {
@@ -691,7 +824,8 @@ export function App() {
     });
     audioEngine.playLevelUp();
     void triggerHaptic('medium');
-    showToast(`อัปเกรด ${def.thName} เป็น Lv.${curRank + 1}!`, 'sparkles');
+    const talName = localizeTalent(def, lang).name;
+    showToast(tx(lang, `อัปเกรด ${talName} เป็น Lv.${curRank + 1}!`, `Upgraded ${talName} to Lv.${curRank + 1}!`), 'sparkles');
   };
 
   const handleAddTask = (title: string, categoryId: FocusCategoryId, targetPomodoros: number) => {
@@ -704,7 +838,7 @@ export function App() {
       ],
       activeTaskId: id,
     }));
-    showToast('เพิ่มภารกิจงานแล้ว', 'list-todo');
+    showToast(tx(lang, 'เพิ่มภารกิจงานแล้ว', 'Quest task added'), 'list-todo');
   };
 
   const handleToggleTaskDone = (taskId: string) => {
@@ -736,13 +870,13 @@ export function App() {
     a.download = `grimoire-veil-backup-${getTodayStr()}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('ดาวน์โหลดไฟล์สำรองเซฟเรียบร้อย', 'download');
+    showToast(tx(lang, 'ดาวน์โหลดไฟล์สำรองเซฟเรียบร้อย', 'Backup JSON downloaded'), 'download');
   };
 
   const handleImportSave = (jsonText: string) => {
     const parsed = parseImportedSave(jsonText);
     if (!parsed) {
-      showToast('ไฟล์เซฟไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', 'alert-circle');
+      showToast(tx(lang, 'ไฟล์เซฟไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', 'Invalid backup file. Please try again.'), 'alert-circle');
       return;
     }
     audioEngine.stopAmbient();
@@ -750,23 +884,28 @@ export function App() {
     setState({ ...parsed, activeTimer: null });
     setTimerMode('focus');
     setRemainingSeconds(getDurationForMode(parsed, 'focus'));
-    showToast('กู้คืนข้อมูลจอมเวทย์สำเร็จ!', 'check-circle-2');
+    showToast(tx(parsed.language || lang, 'กู้คืนข้อมูลจอมเวทย์สำเร็จ!', 'Mage save restored successfully!'), 'check-circle-2');
   };
 
   const handleResetProgress = () => {
     setConfirmState({
       open: true,
-      title: 'รีเซ็ตความคืบหน้าทั้งหมด?',
-      body: 'เลเวล, XP, มอนสเตอร์/บอสที่พิชิต, วัตถุเวทย์ และสถิติทั้งหมดจะถูกล้างเพื่อเริ่มต้นใหม่',
+      title: tx(lang, 'รีเซ็ตความคืบหน้าทั้งหมด?', 'Reset all progress?'),
+      body: tx(
+        lang,
+        'เลเวล, XP, มอนสเตอร์/บอสที่พิชิต, วัตถุเวทย์ และสถิติทั้งหมดจะถูกล้างเพื่อเริ่มต้นใหม่',
+        'Levels, XP, defeated bosses, armory items, and all focus stats will be cleared to start fresh.'
+      ),
       onConfirm: () => {
         audioEngine.stopAmbient();
         setAmbientPreviewing(false);
         void releaseWakeLock();
         void cancelScheduledTimerNotification();
-        const fresh = createInitialState();
+        const fresh = { ...createInitialState(), language: stateRef.current.language };
         setState(fresh);
         setTimerMode('focus');
         setRemainingSeconds(getDurationForMode(fresh, 'focus'));
+        tabHistoryRef.current = [];
         setActiveTab('home');
         setClassModalAllowClose(false);
         setClassModalOpen(true);
@@ -780,10 +919,10 @@ export function App() {
     setState((prev) => ({ ...prev, bgmEnabled: nextEnabled, bgmTrack: track }));
     if (nextEnabled) {
       audioEngine.startBgm(track);
-      showToast('เปิดเพลงประกอบ RPG คลอเบาๆ แล้ว', 'music');
+      showToast(tx(lang, 'เปิดเพลงประกอบ RPG คลอเบาๆ แล้ว', 'Background music turned ON'), 'music');
     } else {
       audioEngine.stopBgm();
-      showToast('ปิดเพลงประกอบ RPG แล้ว', 'volume-x');
+      showToast(tx(lang, 'ปิดเพลงประกอบ RPG แล้ว', 'Background music turned OFF'), 'volume-x');
     }
     void triggerHaptic('light');
   };
@@ -793,8 +932,11 @@ export function App() {
     setState((prev) => ({ ...prev, bgmTrack: track, bgmEnabled: enabled }));
     if (enabled) {
       audioEngine.startBgm(track);
-      const info = BGM_TRACKS.find((t) => t.id === track);
-      if (info) showToast(`กำลังเล่น: ${info.label}`, 'music');
+      const rawInfo = BGM_TRACKS.find((t) => t.id === track);
+      if (rawInfo) {
+        const info = localizeBgm(rawInfo, lang);
+        showToast(tx(lang, `กำลังเล่น: ${info.label}`, `Now Playing: ${info.label}`), 'music');
+      }
     } else {
       audioEngine.stopBgm();
     }
@@ -808,12 +950,12 @@ export function App() {
     if (!nextEnabled) {
       audioEngine.stopAmbient();
       setAmbientPreviewing(false);
-      showToast('ปิดเสียงบรรยากาศโหมดโฟกัสแล้ว', 'volume-x');
+      showToast(tx(lang, 'ปิดเสียงบรรยากาศโหมดโฟกัสแล้ว', 'Focus ambient sound OFF'), 'volume-x');
     } else {
       if (timerRunning && !timerPaused && timerMode === 'focus') {
         audioEngine.startAmbient(sound);
       }
-      showToast('เปิดเสียงบรรยากาศโหมดโฟกัสแล้ว', 'headphones');
+      showToast(tx(lang, 'เปิดเสียงบรรยากาศโหมดโฟกัสแล้ว', 'Focus ambient sound ON'), 'headphones');
     }
     void triggerHaptic('light');
   };
@@ -850,9 +992,12 @@ export function App() {
     const info = getClassDisplayInfo(state);
     if (!info.canEvolve || !info.nextEvo) {
       if (info.nextEvo) {
-        showToast(`ต้องการเลเวล ${info.nextEvo.unlockLevel} เพื่อเลื่อนขั้นเป็น ${info.nextEvo.name}`, 'lock');
+        showToast(
+          tx(lang, `ต้องการเลเวล ${info.nextEvo.unlockLevel} เพื่อเลื่อนขั้นเป็น ${info.nextEvo.name}`, `Reach Lv.${info.nextEvo.unlockLevel} to promote to ${info.nextEvo.enName}`),
+          'lock'
+        );
       } else {
-        showToast('สายอาชีพนี้พัฒนาถึงขั้นสูงสุดแล้ว!', 'crown');
+        showToast(tx(lang, 'สายอาชีพนี้พัฒนาถึงขั้นสูงสุดแล้ว!', 'This class has reached its highest rank!'), 'crown');
       }
       return;
     }
@@ -879,14 +1024,16 @@ export function App() {
   };
 
   const nextBreakSuggestion: TimerMode = state.pomodoroCycleCount > 0 && state.pomodoroCycleCount % 4 === 0 ? 'longBreak' : 'shortBreak';
-  const currentBgmInfo = BGM_TRACKS.find((t) => t.id === state.bgmTrack);
-  const currentAmbientInfo = AMBIENT_SOUNDS.find((s) => s.id === state.ambientSound);
+  const rawBgmInfo = BGM_TRACKS.find((t) => t.id === state.bgmTrack);
+  const currentBgmInfo = rawBgmInfo ? localizeBgm(rawBgmInfo, lang) : undefined;
+  const rawAmbientInfo = AMBIENT_SOUNDS.find((s) => s.id === state.ambientSound);
+  const currentAmbientInfo = rawAmbientInfo ? localizeAmbient(rawAmbientInfo, lang) : undefined;
   const canEvolveNow = getClassDisplayInfo(state).canEvolve;
 
   return (
     <div className="app-shell">
       <main className="app-container">
-        {/* Bright Global RPG Music & Pomodoro Soundscape Bar */}
+        {/* Global RPG Music & Pomodoro Soundscape Bar */}
         <div
           style={{
             display: 'flex',
@@ -919,7 +1066,7 @@ export function App() {
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {state.bgmEnabled
                 ? `BGM: ${currentBgmInfo?.label.split(' (')[0] || 'RPG'}`
-                : 'เพลง RPG: ปิดอยู่'}
+                : tx(lang, 'เพลง RPG: ปิดอยู่', 'BGM: Off')}
             </span>
           </button>
 
@@ -944,9 +1091,9 @@ export function App() {
               border: '1px solid var(--chip-gold-border)',
               color: 'var(--chip-gold-text)',
             }}
-            title="เปลี่ยนบทเพลง RPG ถัดไป (12 เพลง)"
+            title={tx(lang, 'เปลี่ยนบทเพลงถัดไป (14 เพลง)', 'Next BGM track (14 tracks)')}
           >
-            <span>เปลี่ยนเพลง</span>
+            <span>{tx(lang, 'เปลี่ยนเพลง', 'Next')}</span>
             <Icon name="chevron-right" size={12} />
           </button>
 
@@ -969,7 +1116,9 @@ export function App() {
           >
             <Icon name="sliders" size={12} />
             <span>
-              {state.ambientEnabled && currentAmbientInfo ? currentAmbientInfo.shortLabel : 'ปรับเสียง'}
+              {state.ambientEnabled && currentAmbientInfo
+                ? currentAmbientInfo.shortLabel
+                : tx(lang, 'ปรับเสียง', 'Mixer')}
             </span>
           </button>
         </div>
@@ -978,7 +1127,7 @@ export function App() {
           <HomeView
             state={state}
             timerRunning={timerRunning}
-            onNavigate={setActiveTab}
+            onNavigate={navigateToTab}
             onOpenClassModal={() => {
               setClassModalAllowClose(true);
               setClassModalOpen(true);
@@ -1028,7 +1177,7 @@ export function App() {
           <JourneyView
             state={state}
             onSelectChapter={(chId) => setState((prev) => ({ ...prev, selectedChapterId: chId }))}
-            onGoFocus={() => setActiveTab('focus')}
+            onGoFocus={() => navigateToTab('focus')}
           />
         )}
 
@@ -1047,13 +1196,18 @@ export function App() {
           <ProfileView
             state={state}
             onUpdateProfile={(patch) => {
+              const nextLang: AppLanguage = patch.language || lang;
               setState((prev) => ({ ...prev, ...patch }));
-              if (patch.themeMode === 'dark') {
-                showToast('เปลี่ยนเป็นโหมดมืด (Obsidian Dark UI) แล้ว', 'moon');
+              if (patch.language === 'en') {
+                showToast('Switched to English (EN)', 'sparkles');
+              } else if (patch.language === 'th') {
+                showToast('เปลี่ยนเป็นภาษาไทย (TH) แล้ว', 'sparkles');
+              } else if (patch.themeMode === 'dark') {
+                showToast(tx(nextLang, 'เปลี่ยนเป็นโหมดมืด (Obsidian Dark UI) แล้ว', 'Switched to Dark Mode (Obsidian)'), 'moon');
               } else if (patch.themeMode === 'light') {
-                showToast('เปลี่ยนเป็นโหมดสว่าง (Sunlit Academy) แล้ว', 'sun');
+                showToast(tx(nextLang, 'เปลี่ยนเป็นโหมดสว่าง (Sunlit Academy) แล้ว', 'Switched to Light Mode (Sunlit)'), 'sun');
               } else {
-                showToast('บันทึกการตั้งค่าแล้ว', 'check');
+                showToast(tx(nextLang, 'บันทึกการตั้งค่าแล้ว', 'Settings saved'), 'check');
               }
             }}
             onOpenClassModal={() => {
@@ -1064,7 +1218,12 @@ export function App() {
             onRequestNotifications={async () => {
               const ok = await requestNotificationPermission();
               setState((prev) => ({ ...prev, notificationsEnabled: ok }));
-              showToast(ok ? 'เปิดรับการแจ้งเตือนเรียบร้อย' : 'ไม่ได้รับสิทธิ์แจ้งเตือนจากอุปกรณ์', 'bell');
+              showToast(
+                ok
+                  ? tx(lang, 'เปิดรับการแจ้งเตือนเรียบร้อย', 'Notifications enabled')
+                  : tx(lang, 'ไม่ได้รับสิทธิ์แจ้งเตือนจากอุปกรณ์', 'Notification permission denied'),
+                'bell'
+              );
             }}
             onExportSave={handleExportSave}
             onImportSave={handleImportSave}
@@ -1074,7 +1233,7 @@ export function App() {
       </main>
 
       {/* Bottom Navigation */}
-      <nav className="bottom-nav" aria-label="เมนูหลัก">
+      <nav className="bottom-nav" aria-label={tx(lang, 'เมนูหลัก', 'Main navigation')}>
         <div className="bottom-nav-inner">
           {NAV_TABS.map((t) => {
             const active = activeTab === t.id;
@@ -1086,15 +1245,12 @@ export function App() {
               <button
                 key={t.id}
                 id={`nav-${t.id}`}
-                onClick={() => {
-                  setActiveTab(t.id);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
+                onClick={() => navigateToTab(t.id)}
                 className={`nav-item ${active ? 'active' : ''}`}
               >
                 {showDot && <span className="nav-dot" />}
                 <Icon name={t.icon} size={20} />
-                <span>{t.label}</span>
+                <span>{lang === 'en' ? t.enLabel : t.thLabel}</span>
               </button>
             );
           })}
@@ -1121,6 +1277,7 @@ export function App() {
       <ClassModal
         open={classModalOpen}
         allowClose={classModalAllowClose}
+        lang={lang}
         initialHeroName={state.heroName}
         initialClassId={state.classId}
         onClose={() => setClassModalOpen(false)}
@@ -1143,13 +1300,17 @@ export function App() {
           });
           setClassModalOpen(false);
           const previewInfo = getClassDisplayInfo({ ...state, classId });
-          showToast(`เลือกสาย ${previewInfo.name} (${previewInfo.enName}) แล้ว!`, 'sparkles');
+          showToast(
+            tx(lang, `เลือกสาย ${previewInfo.name} (${previewInfo.enName}) แล้ว!`, `Selected ${previewInfo.enName}!`),
+            'sparkles'
+          );
         }}
       />
 
-      <EvolutionModal info={evolutionPopup} onClose={() => setEvolutionPopup(null)} />
+      <EvolutionModal lang={lang} info={evolutionPopup} onClose={() => setEvolutionPopup(null)} />
 
       <ResultModal
+        lang={lang}
         summary={resultSummary}
         currentMana={state.mana}
         maxMana={state.maxMana}
@@ -1159,12 +1320,13 @@ export function App() {
         onClose={() => setResultSummary(null)}
         onStartSuggestedBreak={(mode) => {
           setResultSummary(null);
-          setActiveTab('focus');
+          navigateToTab('focus');
           startTimerForMode(mode);
         }}
       />
 
       <CustomMinModal
+        lang={lang}
         open={customMinOpen}
         currentMinutes={state.focusMinutes}
         onCancel={() => setCustomMinOpen(false)}
@@ -1175,6 +1337,7 @@ export function App() {
       />
 
       <ConfirmModal
+        lang={lang}
         open={confirmState.open}
         title={confirmState.title}
         body={confirmState.body}

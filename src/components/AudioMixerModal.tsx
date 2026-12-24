@@ -7,8 +7,15 @@ import {
   type AmbientCategoryId,
   type BgmCategoryId,
 } from '../data/gameData';
+import {
+  localizeAmbient,
+  localizeAmbientCategory,
+  localizeBgm,
+  localizeBgmCategory,
+  tx,
+} from '../i18n/translations';
 import type { AmbientSoundId, BgmTrackId } from '../services/audioEngine';
-import type { GameState } from '../types/game';
+import type { AppLanguage, GameState } from '../types/game';
 import { Icon } from './Icon';
 
 interface AudioMixerModalProps {
@@ -47,6 +54,7 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
 
   if (!open) return null;
 
+  const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
   const allBgmTracks = BGM_TRACKS.filter((t) => t.id !== 'off');
   const playableBgmTracks =
     bgmCat === 'all' ? allBgmTracks : allBgmTracks.filter((t) => t.category === bgmCat);
@@ -80,10 +88,10 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
           <div>
             <p className="eyebrow">ARCANE SOUNDSTUDIO · 14 BGM & 40 NOISE</p>
             <h2 className="font-display" style={{ fontSize: 23, fontWeight: 700, margin: '2px 0 0' }}>
-              เพลงประกอบและคลื่นโฟกัส
+              {tx(lang, 'เพลงประกอบและคลื่นโฟกัส', 'Music & Focus Soundscapes')}
             </h2>
           </div>
-          <button id="closeAudioMixerBtn" onClick={onClose} aria-label="ปิด" className="btn-subtle" style={{ padding: 6 }}>
+          <button id="closeAudioMixerBtn" onClick={onClose} aria-label={tx(lang, 'ปิด', 'Close')} className="btn-subtle" style={{ padding: 6 }}>
             <Icon name="x" size={17} />
           </button>
         </div>
@@ -95,8 +103,12 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Icon name="music" size={16} style={{ color: 'var(--gold)' }} />
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 700 }}>เพลง Cafe Jazz & Lo-Fi (14 บทเพลง)</div>
-                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Studio Audio MP3 สมูทใส ไร้เสียงซ่า มิกซ์คู่ White Noise ได้</div>
+                  <div style={{ fontSize: 13, fontWeight: 700 }}>
+                    {tx(lang, 'เพลง Cafe Jazz & Lo-Fi (14 บทเพลง)', 'Cafe Jazz & Lo-Fi BGM (14 Tracks)')}
+                  </div>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                    {tx(lang, 'Studio Audio MP3 สมูทใส ไร้เสียงซ่า มิกซ์คู่ White Noise ได้', 'Crystal-clear offline MP3 audio · Mix freely with White Noise')}
+                  </div>
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -105,10 +117,10 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                   onClick={handleRandomBgm}
                   className="btn-subtle"
                   style={{ padding: '5px 8px', fontSize: 10, color: 'var(--text-gold-accent)' }}
-                  title="สุ่มเพลง RPG"
+                  title={tx(lang, 'สุ่มเพลง RPG', 'Shuffle BGM track')}
                 >
                   <Icon name="sparkles" size={11} />
-                  <span>สุ่ม</span>
+                  <span>{tx(lang, 'สุ่ม', 'Shuffle')}</span>
                 </button>
                 <button
                   id="mixerToggleBgmBtn"
@@ -123,7 +135,7 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                     color: state.bgmEnabled ? 'var(--chip-gold-text)' : 'var(--text-muted)',
                   }}
                 >
-                  {state.bgmEnabled ? 'เปิดอยู่' : 'ปิดอยู่'}
+                  {state.bgmEnabled ? tx(lang, 'เปิดอยู่', 'ON') : tx(lang, 'ปิดอยู่', 'OFF')}
                 </button>
               </div>
             </div>
@@ -146,14 +158,15 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                       color: active ? 'var(--chip-gold-text)' : 'var(--text-secondary)',
                     }}
                   >
-                    {c.label}
+                    {localizeBgmCategory(c.id, c.label, lang)}
                   </button>
                 );
               })}
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 220, overflowY: 'auto', paddingRight: 2 }}>
-              {playableBgmTracks.map((track) => {
+              {playableBgmTracks.map((rawTrack) => {
+                const track = localizeBgm(rawTrack, lang);
                 const selected = state.bgmTrack === track.id;
                 return (
                   <button
@@ -178,7 +191,9 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                       <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 1 }}>{track.desc}</div>
                     </div>
                     {selected && state.bgmEnabled && (
-                      <span style={{ fontSize: 10, color: 'var(--chip-gold-text)', fontWeight: 800, flexShrink: 0 }}>♪ เล่นอยู่</span>
+                      <span style={{ fontSize: 10, color: 'var(--chip-gold-text)', fontWeight: 800, flexShrink: 0 }}>
+                        ♪ {tx(lang, 'เล่นอยู่', 'Playing')}
+                      </span>
                     )}
                   </button>
                 );
@@ -186,7 +201,9 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingTop: 2 }}>
-              <span style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, minWidth: 74 }}>ความดัง BGM</span>
+              <span style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, minWidth: 74 }}>
+                {tx(lang, 'ความดัง BGM', 'BGM Volume')}
+              </span>
               <input
                 type="range"
                 min={0}
@@ -194,7 +211,7 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                 value={Math.round(state.bgmVolume * 100)}
                 onChange={(e) => onChangeBgmVolume(Number(e.target.value) / 100)}
                 className="gold-slider"
-                aria-label="ระดับเสียงเพลงประกอบ RPG"
+                aria-label={tx(lang, 'ระดับเสียงเพลงประกอบ RPG', 'RPG BGM volume')}
               />
               <span className="tabular-nums" style={{ fontSize: 11, color: 'var(--text-gold-accent)', fontWeight: 700, minWidth: 32, textAlign: 'right' }}>
                 {Math.round(state.bgmVolume * 100)}%
@@ -208,8 +225,12 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Icon name="headphones" size={16} style={{ color: 'var(--text-sky-accent)' }} />
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 700 }}>White Noise & บรรยากาศโฟกัส (40 เสียง)</div>
-                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>ลูปไร้รอยต่อ ครบทุกสี Noise + คลื่นสมอง + ธรรมชาติ + คาเฟ่/เครื่องบิน/ยาน</div>
+                  <div style={{ fontSize: 13, fontWeight: 700 }}>
+                    {tx(lang, 'White Noise & บรรยากาศโฟกัส (40 เสียง)', 'White Noise & Focus Ambience (40 Sounds)')}
+                  </div>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                    {tx(lang, 'ลูปไร้รอยต่อ ครบทุกสี Noise + คลื่นสมอง + ธรรมชาติ + คาเฟ่/เครื่องบิน/ยาน', 'Seamless loops · Color noises, brainwaves, nature & cozy places')}
+                  </div>
                 </div>
               </div>
               <button
@@ -226,7 +247,7 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                   flexShrink: 0,
                 }}
               >
-                {state.ambientEnabled ? 'เปิดอยู่' : 'ปิดอยู่'}
+                {state.ambientEnabled ? tx(lang, 'เปิดอยู่', 'ON') : tx(lang, 'ปิดอยู่', 'OFF')}
               </button>
             </div>
 
@@ -258,7 +279,7 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                       color: active ? 'var(--chip-gold-active-text)' : 'var(--text-secondary)',
                     }}
                   >
-                    {c.label}
+                    {localizeAmbientCategory(c.id, c.label, lang)}
                   </button>
                 );
               })}
@@ -279,7 +300,8 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                 overflowX: 'hidden',
               }}
             >
-              {playableAmbients.map((sound) => {
+              {playableAmbients.map((rawSound) => {
+                const sound = localizeAmbient(rawSound, lang);
                 const selected = state.ambientSound === sound.id;
                 return (
                   <button
@@ -331,7 +353,13 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                 }}
               >
                 <Icon name={ambientPreviewing ? 'square' : 'play'} size={12} />
-                <span>{timerRunning ? 'กำลังเล่นในโฟกัส' : ambientPreviewing ? 'หยุดลองฟัง' : 'ลองฟังเสียงนี้'}</span>
+                <span>
+                  {timerRunning
+                    ? tx(lang, 'กำลังเล่นในโฟกัส', 'Playing in Focus')
+                    : ambientPreviewing
+                      ? tx(lang, 'หยุดลองฟัง', 'Stop Preview')
+                      : tx(lang, 'ลองฟังเสียงนี้', 'Preview Sound')}
+                </span>
               </button>
 
               <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -342,7 +370,7 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                   value={Math.round(state.ambientVolume * 100)}
                   onChange={(e) => onChangeAmbientVolume(Number(e.target.value) / 100)}
                   className="gold-slider"
-                  aria-label="ระดับเสียงบรรยากาศโหมดโฟกัส"
+                  aria-label={tx(lang, 'ระดับเสียงบรรยากาศโหมดโฟกัส', 'Focus ambient volume')}
                 />
                 <span className="tabular-nums" style={{ fontSize: 11, color: 'var(--text-sky-accent)', fontWeight: 700, minWidth: 32, textAlign: 'right' }}>
                   {Math.round(state.ambientVolume * 100)}%
@@ -359,8 +387,12 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Icon name={state.sfxEnabled ? 'volume-2' : 'volume-x'} size={16} style={{ color: 'var(--gold)' }} />
               <div>
-                <div style={{ fontSize: 12, fontWeight: 700 }}>เสียงเอฟเฟกต์ต่อสู้และแจ้งเตือน (SFX)</div>
-                <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>ร่ายเวทย์, โจมตีบอส, เลเวลอัป และระฆังครบเวลา</div>
+                <div style={{ fontSize: 12, fontWeight: 700 }}>
+                  {tx(lang, 'เสียงเอฟเฟกต์ต่อสู้และแจ้งเตือน (SFX)', 'Battle & Alert Sound Effects (SFX)')}
+                </div>
+                <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                  {tx(lang, 'ร่ายเวทย์, โจมตีบอส, เลเวลอัป และระฆังครบเวลา', 'Spell casts, boss hits, level-ups & timer chimes')}
+                </div>
               </div>
             </div>
             <button
@@ -374,7 +406,7 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                 color: state.sfxEnabled ? 'var(--chip-gold-text)' : 'var(--text-muted)',
               }}
             >
-              {state.sfxEnabled ? 'เปิด' : 'ปิด'}
+              {state.sfxEnabled ? tx(lang, 'เปิด', 'ON') : tx(lang, 'ปิด', 'OFF')}
             </button>
           </div>
         </div>

@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { MAGE_CLASSES } from '../data/gameData';
 import { getTierMeta } from '../engine/gameLogic';
-import type { ClassEvolutionStage, MageClass, MageClassId, SessionResultSummary, TimerMode } from '../types/game';
+import { localizeClass, localizeEncounter, tx } from '../i18n/translations';
+import type { AppLanguage, ClassEvolutionStage, MageClass, MageClassId, SessionResultSummary, TimerMode } from '../types/game';
 import { Icon } from './Icon';
 
 interface ClassModalProps {
   open: boolean;
   allowClose: boolean;
+  lang: AppLanguage;
   initialHeroName: string;
   initialClassId: MageClassId;
   onClose: () => void;
@@ -25,6 +27,7 @@ const CLASS_FILTER_GROUPS: Record<Exclude<ClassFilterId, 'all'>, MageClassId[]> 
 export const ClassModal: React.FC<ClassModalProps> = ({
   open,
   allowClose,
+  lang,
   initialHeroName,
   initialClassId,
   onClose,
@@ -45,21 +48,25 @@ export const ClassModal: React.FC<ClassModalProps> = ({
         <div style={{ padding: '16px 16px 12px', borderBottom: '1px solid var(--divider-color)' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
             <div>
-              <p className="eyebrow">ARCANE ACADEMY · 20 สายจอมเวทย์ (60 ขั้นอาชีพ)</p>
+              <p className="eyebrow">
+                {tx(lang, 'ARCANE ACADEMY · 20 สายจอมเวทย์ (60 ขั้นอาชีพ)', 'ARCANE ACADEMY · 20 MAGE CLASSES (60 RANKS)')}
+              </p>
               <h2 className="font-display" style={{ fontSize: 25, fontWeight: 700, margin: '3px 0 0' }}>
-                เลือกเส้นทางจอมเวทย์
+                {tx(lang, 'เลือกเส้นทางจอมเวทย์', 'Choose Your Mage Path')}
               </h2>
             </div>
             {allowClose && (
-              <button onClick={onClose} aria-label="ปิด" className="btn-subtle" style={{ padding: 6 }}>
+              <button onClick={onClose} aria-label={tx(lang, 'ปิด', 'Close')} className="btn-subtle" style={{ padding: 6 }}>
                 <Icon name="x" size={17} />
               </button>
             )}
           </div>
           <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '6px 0 0', lineHeight: 1.5 }}>
-            ทุกสายมี <strong style={{ color: 'var(--text-gold-accent)' }}>3 ขั้นพัฒนาอาชีพ</strong> (Lv.1 → Lv.5 → Lv.10) พร้อม{' '}
+            {tx(lang, 'ทุกสายมี ', 'Every class has ')}
+            <strong style={{ color: 'var(--text-gold-accent)' }}>{tx(lang, '3 ขั้นพัฒนาอาชีพ', '3 Evolution Ranks')}</strong>{' '}
+            (Lv.1 → Lv.5 → Lv.10) {tx(lang, 'พร้อม ', 'with ')}
             <strong style={{ color: 'var(--text-sky-accent)' }}>Active Spell</strong>,{' '}
-            <strong style={{ color: 'var(--text-emerald-accent)' }}>Mastery Lv.3</strong> และ{' '}
+            <strong style={{ color: 'var(--text-emerald-accent)' }}>Mastery Lv.3</strong> {tx(lang, 'และ ', '& ')}
             <strong style={{ color: 'var(--text-ult-accent)' }}>Ultimate Lv.5</strong>
           </p>
 
@@ -67,11 +74,11 @@ export const ClassModal: React.FC<ClassModalProps> = ({
           <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 9 }}>
             {(
               [
-                { id: 'all', label: `ทั้งหมด (${MAGE_CLASSES.length})` },
-                { id: 'damage', label: 'สายตีแรง/คริ' },
-                { id: 'xp', label: 'สายอัปเวล XP' },
-                { id: 'shards', label: 'สายฟาร์ม Shards' },
-                { id: 'utility', label: 'สาย MP/สมดุล' },
+                { id: 'all', label: tx(lang, `ทั้งหมด (${MAGE_CLASSES.length})`, `All (${MAGE_CLASSES.length})`) },
+                { id: 'damage', label: tx(lang, 'สายตีแรง/คริ', 'Burst / Crit') },
+                { id: 'xp', label: tx(lang, 'สายอัปเวล XP', 'Fast XP') },
+                { id: 'shards', label: tx(lang, 'สายฟาร์ม Shards', 'Shards / Gear') },
+                { id: 'utility', label: tx(lang, 'สาย MP/สมดุล', 'Mana / Utility') },
               ] as { id: ClassFilterId; label: string }[]
             ).map((tab) => {
               const active = filter === tab.id;
@@ -99,7 +106,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
           {!allowClose && (
             <div style={{ marginTop: 12 }}>
               <label htmlFor="onboardingNameInput" className="eyebrow" style={{ display: 'block', marginBottom: 4, color: 'var(--text-secondary)' }}>
-                นามแห่งจอมเวทย์
+                {tx(lang, 'นามแห่งจอมเวทย์', 'MAGE NAME')}
               </label>
               <input
                 id="onboardingNameInput"
@@ -107,7 +114,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
                 maxLength={24}
                 value={heroName}
                 onChange={(e) => setHeroName(e.target.value)}
-                placeholder="เช่น Dexter, นักปราชญ์แห่งหอคอย"
+                placeholder={tx(lang, 'เช่น Dexter, นักปราชญ์แห่งหอคอย', 'e.g. Dexter, Tower Archmage')}
                 className="text-input"
               />
             </div>
@@ -115,7 +122,8 @@ export const ClassModal: React.FC<ClassModalProps> = ({
         </div>
 
         <div style={{ padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, flex: 1 }}>
-          {visibleClasses.map((c) => {
+          {visibleClasses.map((rawCls) => {
+            const c = localizeClass(rawCls, lang);
             const selected = c.id === selectedId;
             const [evo2, evo3] = c.evolutions;
             return (
@@ -144,20 +152,22 @@ export const ClassModal: React.FC<ClassModalProps> = ({
                 <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 3 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
                     <span className="font-display" style={{ fontSize: 17, fontWeight: 700, color: 'var(--text-main)' }}>{c.name}</span>
-                    <span
-                      style={{
-                        fontSize: 10,
-                        padding: '2px 8px',
-                        borderRadius: 999,
-                        fontWeight: 700,
-                        background: c.badgeBg,
-                        color: 'var(--text-main)',
-                        border: `1px solid ${c.accent}55`,
-                        flexShrink: 0,
-                      }}
-                    >
-                      {c.enName}
-                    </span>
+                    {lang !== 'en' && (
+                      <span
+                        style={{
+                          fontSize: 10,
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          fontWeight: 700,
+                          background: c.badgeBg,
+                          color: 'var(--text-main)',
+                          border: `1px solid ${c.accent}55`,
+                          flexShrink: 0,
+                        }}
+                      >
+                        {c.enName}
+                      </span>
+                    )}
                   </div>
                   <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-gold-accent)' }}>{c.roleTag}</div>
                   {/* 3-Tier Class Evolution Path Preview */}
@@ -173,8 +183,10 @@ export const ClassModal: React.FC<ClassModalProps> = ({
                       color: 'var(--text-secondary)',
                     }}
                   >
-                    <strong style={{ color: 'var(--text-gold-accent)' }}>สายพัฒนาอาชีพ:</strong>{' '}
-                    Lv.5 <strong>{evo2.name}</strong> ({evo2.enName}) → Lv.10 <strong>{evo3.name}</strong> ({evo3.enName})
+                    <strong style={{ color: 'var(--text-gold-accent)' }}>{tx(lang, 'สายพัฒนาอาชีพ:', 'Evolution:')}</strong>{' '}
+                    Lv.5 <strong>{evo2.name}</strong>
+                    {lang !== 'en' ? ` (${evo2.enName})` : ''} → Lv.10 <strong>{evo3.name}</strong>
+                    {lang !== 'en' ? ` (${evo3.enName})` : ''}
                   </div>
                   <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.4, marginTop: 2 }}>
                     <strong style={{ color: 'var(--text-main)' }}>Passive:</strong> {c.passiveDesc}
@@ -201,7 +213,11 @@ export const ClassModal: React.FC<ClassModalProps> = ({
             onClick={() => onConfirm(selectedId, !allowClose ? heroName.trim() : undefined)}
           >
             <Icon name="sparkles" size={16} />
-            <span>{allowClose ? 'เปลี่ยนสายจอมเวทย์นี้' : 'เริ่มต้นการเดินทาง'}</span>
+            <span>
+              {allowClose
+                ? tx(lang, 'เปลี่ยนสายจอมเวทย์นี้', 'Switch to This Class')
+                : tx(lang, 'เริ่มต้นการเดินทาง', 'Begin Your Journey')}
+            </span>
           </button>
         </div>
       </div>
@@ -210,6 +226,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
 };
 
 interface EvolutionModalProps {
+  lang: AppLanguage;
   info: {
     cls: MageClass;
     fromName: string;
@@ -218,7 +235,7 @@ interface EvolutionModalProps {
   onClose: () => void;
 }
 
-export const EvolutionModal: React.FC<EvolutionModalProps> = ({ info, onClose }) => {
+export const EvolutionModal: React.FC<EvolutionModalProps> = ({ lang, info, onClose }) => {
   if (!info) return null;
   const { cls, fromName, evolution } = info;
   return (
@@ -245,12 +262,20 @@ export const EvolutionModal: React.FC<EvolutionModalProps> = ({ info, onClose })
         <h3 className="font-display" style={{ fontSize: 27, fontWeight: 700, margin: '6px 0 0' }}>
           {evolution.name}
         </h3>
-        <div style={{ fontSize: 12, fontWeight: 700, color: evolution.auraColor, marginTop: 2 }}>
-          {evolution.enName}
-        </div>
+        {lang !== 'en' && (
+          <div style={{ fontSize: 12, fontWeight: 700, color: evolution.auraColor, marginTop: 2 }}>
+            {evolution.enName}
+          </div>
+        )}
 
         <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '10px 0 0', lineHeight: 1.5 }}>
-          เลื่อนขั้นจาก <strong>{fromName}</strong> สำเร็จแล้ว! พลังเวทย์ประจำสายอาชีพของคุณถูกปลุกตื่นขึ้นสู่ระดับใหม่
+          {tx(lang, 'เลื่อนขั้นจาก ', 'Promoted from ')}
+          <strong>{fromName}</strong>
+          {tx(
+            lang,
+            ' สำเร็จแล้ว! พลังเวทย์ประจำสายอาชีพของคุณถูกปลุกตื่นขึ้นสู่ระดับใหม่',
+            '! Your arcane class mastery has awakened to a higher tier.'
+          )}
         </p>
 
         <div
@@ -266,21 +291,31 @@ export const EvolutionModal: React.FC<EvolutionModalProps> = ({ info, onClose })
           }}
         >
           <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-gold-accent)' }}>
-            👑 โบนัสถาวรใหม่ที่ปลดล็อก:
+            👑 {tx(lang, 'โบนัสถาวรใหม่ที่ปลดล็อก:', 'Permanent Bonuses Unlocked:')}
           </div>
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-main)' }}>
             ✦ {evolution.bonusText}
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-emerald-accent)', fontWeight: 600 }}>
-            ✦ {evolution.rank === 3
-              ? 'เปลี่ยนชุดราชันย์ 64-Pixel + อาวุธขั้นเทพ + ปีก/วงเวทย์และรัศมีแสงใน Arena'
-              : 'เปลี่ยนชุดเกราะ 64-Pixel + ผ้าคลุม + เกราะไหล่และอาวุธขั้น 2 ใน Arena'} + ฟื้นฟู +30 MP
+            ✦{' '}
+            {evolution.rank === 3
+              ? tx(
+                  lang,
+                  'เปลี่ยนชุดราชันย์ 64-Pixel + อาวุธขั้นเทพ + ปีก/วงเวทย์และรัศมีแสงใน Arena',
+                  '64-Pixel Sovereign Regalia + Ascended Weapon + Wings/Aura in Battle Arena'
+                )
+              : tx(
+                  lang,
+                  'เปลี่ยนชุดเกราะ 64-Pixel + ผ้าคลุม + เกราะไหล่และอาวุธขั้น 2 ใน Arena',
+                  '64-Pixel Rank II Armor + Cape + Pauldrons & Upgraded Weapon in Arena'
+                )}{' '}
+            + {tx(lang, 'ฟื้นฟู +30 MP', '+30 MP Restored')}
           </div>
         </div>
 
         <button id="closeEvolutionModalBtn" className="btn-gold" style={{ marginTop: 16 }} onClick={onClose}>
           <Icon name="crown" size={16} />
-          <span>รับพลังขั้นใหม่และลุยต่อ!</span>
+          <span>{tx(lang, 'รับพลังขั้นใหม่และลุยต่อ!', 'Embrace New Power!')}</span>
         </button>
       </div>
     </div>
@@ -288,6 +323,7 @@ export const EvolutionModal: React.FC<EvolutionModalProps> = ({ info, onClose })
 };
 
 interface ResultModalProps {
+  lang: AppLanguage;
   summary: SessionResultSummary | null;
   currentMana: number;
   maxMana: number;
@@ -299,6 +335,7 @@ interface ResultModalProps {
 }
 
 export const ResultModal: React.FC<ResultModalProps> = ({
+  lang,
   summary,
   currentMana,
   maxMana,
@@ -311,7 +348,8 @@ export const ResultModal: React.FC<ResultModalProps> = ({
   if (!summary) return null;
 
   const isBreak = summary.mode !== 'focus';
-  const tierInfo = summary.defeatedEnc ? getTierMeta(summary.defeatedEnc.tier) : null;
+  const tierInfo = summary.defeatedEnc ? getTierMeta(summary.defeatedEnc.tier, lang) : null;
+  const defeatedName = summary.defeatedEnc ? localizeEncounter(summary.defeatedEnc, lang).name : '';
 
   return (
     <div className="modal-backdrop">
@@ -335,30 +373,42 @@ export const ResultModal: React.FC<ResultModalProps> = ({
 
         <p className="eyebrow" style={{ color: isBreak ? 'var(--text-emerald-accent)' : 'var(--text-gold-accent)' }}>
           {isBreak
-            ? 'พักผ่อนสำเร็จ · ฟื้นฟูมานา'
+            ? tx(lang, 'พักผ่อนสำเร็จ · ฟื้นฟูมานา', 'BREAK COMPLETE · MANA RESTORED')
             : summary.defeatedEnc
-              ? `พิชิต${tierInfo?.label}สำเร็จ!`
+              ? tx(lang, `พิชิต${tierInfo?.label}สำเร็จ!`, `${tierInfo?.label} VANQUISHED!`)
               : summary.leveledUp
-                ? `LEVEL UP! · ขึ้นสู่เลเวล ${summary.newLevel}`
-                : 'โฟกัสสำเร็จ! · สมาธิสัมฤทธิ์ผล'}
+                ? tx(lang, `LEVEL UP! · ขึ้นสู่เลเวล ${summary.newLevel}`, `LEVEL UP! · REACHED LV.${summary.newLevel}`)
+                : tx(lang, 'โฟกัสสำเร็จ! · สมาธิสัมฤทธิ์ผล', 'FOCUS COMPLETE!')}
         </p>
 
         <h3 className="font-display" style={{ fontSize: 26, fontWeight: 700, margin: '6px 0 0' }}>
           {isBreak
-            ? 'พลังจิตและมานาฟื้นฟูแล้ว!'
+            ? tx(lang, 'พลังจิตและมานาฟื้นฟูแล้ว!', 'Spirit & Mana Restored!')
             : summary.defeatedEnc
-              ? `พิชิต ${summary.defeatedEnc.thName}!`
+              ? tx(lang, `พิชิต ${defeatedName}!`, `Defeated ${defeatedName}!`)
               : summary.leveledUp
-                ? `เลื่อนขั้นเป็นเลเวล ${summary.newLevel}!`
-                : `โฟกัสครบ ${summary.mins} นาทีแล้ว`}
+                ? tx(lang, `เลื่อนขั้นเป็นเลเวล ${summary.newLevel}!`, `Promoted to Level ${summary.newLevel}!`)
+                : tx(lang, `โฟกัสครบ ${summary.mins} นาทีแล้ว`, `Completed ${summary.mins} Minutes!`)}
         </h3>
 
         <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '8px 0 0', lineHeight: 1.55 }}>
           {isBreak
-            ? `ฟื้นฟู Mana +${summary.breakManaRestored || 20} MP (ปัจจุบัน ${currentMana}/${maxMana} MP) พร้อมลุยรอบโฟกัสถัดไป`
+            ? tx(
+                lang,
+                `ฟื้นฟู Mana +${summary.breakManaRestored || 20} MP (ปัจจุบัน ${currentMana}/${maxMana} MP) พร้อมลุยรอบโฟกัสถัดไป`,
+                `Restored +${summary.breakManaRestored || 20} MP (Now ${currentMana}/${maxMana} MP). Ready for your next round!`
+              )
             : summary.defeatedEnc
-              ? `คุณปราบ ${summary.defeatedEnc.name} สำเร็จ รับโบนัส +${summary.defeatedEnc.rewardXp} XP และ +${summary.defeatedEnc.rewardShards} Shards!`
-              : `ฟื้นฟู Mana +${summary.rewards?.manaGain || 35} MP (ปัจจุบัน ${currentMana}/${maxMana} MP)`}
+              ? tx(
+                  lang,
+                  `คุณปราบ ${summary.defeatedEnc.name} สำเร็จ รับโบนัส +${summary.defeatedEnc.rewardXp} XP และ +${summary.defeatedEnc.rewardShards} Shards!`,
+                  `You vanquished ${summary.defeatedEnc.name} for +${summary.defeatedEnc.rewardXp} bonus XP & +${summary.defeatedEnc.rewardShards} Shards!`
+                )
+              : tx(
+                  lang,
+                  `ฟื้นฟู Mana +${summary.rewards?.manaGain || 35} MP (ปัจจุบัน ${currentMana}/${maxMana} MP)`,
+                  `Restored +${summary.rewards?.manaGain || 35} MP (Now ${currentMana}/${maxMana} MP)`
+                )}
         </p>
 
         {(summary.skillPointsGained ?? 0) > 0 && (
@@ -374,7 +424,7 @@ export const ResultModal: React.FC<ResultModalProps> = ({
               fontWeight: 700,
             }}
           >
-            ✦ ได้รับ +{summary.skillPointsGained} Skill Point สำหรับอัปเกรดสกิลทรี!
+            ✦ {tx(lang, `ได้รับ +${summary.skillPointsGained} Skill Point สำหรับอัปเกรดสกิลทรี!`, `Earned +${summary.skillPointsGained} Skill Point for the Talent Tree!`)}
           </div>
         )}
 
@@ -391,7 +441,7 @@ export const ResultModal: React.FC<ResultModalProps> = ({
               textAlign: 'left',
             }}
           >
-            <div style={{ fontWeight: 800 }}>🎁 ดรอปพิเศษ: {summary.chestDrop.title}!</div>
+            <div style={{ fontWeight: 800 }}>🎁 {tx(lang, 'ดรอปพิเศษ:', 'Bonus Drop:')} {summary.chestDrop.title}!</div>
             <div style={{ fontSize: 11, marginTop: 2 }}>{summary.chestDrop.desc}</div>
           </div>
         )}
@@ -409,7 +459,7 @@ export const ResultModal: React.FC<ResultModalProps> = ({
               fontWeight: 700,
             }}
           >
-            ✓ ทำภารกิจ &quot;{summary.completedTaskTitle}&quot; ครบเป้าหมาย! (+15 XP, +5 Shards)
+            ✓ {tx(lang, `ทำภารกิจ "${summary.completedTaskTitle}" ครบเป้าหมาย! (+15 XP, +5 Shards)`, `Completed task "${summary.completedTaskTitle}"! (+15 XP, +5 Shards)`)}
           </div>
         )}
 
@@ -417,13 +467,13 @@ export const ResultModal: React.FC<ResultModalProps> = ({
           <>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, margin: '15px 0' }}>
               <div className="surface-inset" style={{ padding: 10 }}>
-                <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>XP ที่ได้รับ</div>
+                <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>{tx(lang, 'XP ที่ได้รับ', 'XP Earned')}</div>
                 <div className="tabular-nums" style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-gold-accent)', marginTop: 3 }}>
                   +{summary.rewards.xp}
                 </div>
               </div>
               <div className="surface-inset" style={{ padding: 10 }}>
-                <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>ดาเมจที่ทำ</div>
+                <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>{tx(lang, 'ดาเมจที่ทำ', 'Damage Dealt')}</div>
                 <div className="tabular-nums" style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-crimson-accent)', marginTop: 3 }}>
                   -{summary.rewards.damage}{summary.rewards.isCrit ? '!' : ''}
                 </div>
@@ -442,7 +492,7 @@ export const ResultModal: React.FC<ResultModalProps> = ({
                 style={{ padding: '10px 12px', textAlign: 'left', marginBottom: 14, display: 'flex', flexDirection: 'column', gap: 3 }}
               >
                 <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-gold-accent)', marginBottom: 2 }}>
-                  สกิลและโบนัสที่ทำงาน:
+                  {tx(lang, 'สกิลและโบนัสที่ทำงาน:', 'Active Skills & Bonuses:')}
                 </div>
                 {summary.rewards.notes.map((n, idx) => (
                   <div key={idx} style={{ fontSize: 11, color: 'var(--text-secondary)' }}>• {n}</div>
@@ -461,13 +511,13 @@ export const ResultModal: React.FC<ResultModalProps> = ({
               <Icon name="coffee" size={15} />
               <span>
                 {nextBreakSuggestion === 'longBreak'
-                  ? `ครบ 4 รอบแล้ว! เริ่มพักยาว (${longBreakMins} นาที)`
-                  : `เริ่มพักสั้น (${shortBreakMins} นาที · +20 MP)`}
+                  ? tx(lang, `ครบ 4 รอบแล้ว! เริ่มพักยาว (${longBreakMins} นาที)`, `4 Cycles Done! Start Long Break (${longBreakMins}m)`)
+                  : tx(lang, `เริ่มพักสั้น (${shortBreakMins} นาที · +20 MP)`, `Start Short Break (${shortBreakMins}m · +20 MP)`)}
               </span>
             </button>
           )}
           <button id="closeResultBtn" className="btn-gold" onClick={onClose}>
-            {isBreak ? 'กลับสู่ลานโฟกัส' : 'รับรางวัลและไปต่อ'}
+            {isBreak ? tx(lang, 'กลับสู่ลานโฟกัส', 'Return to Focus Arena') : tx(lang, 'รับรางวัลและไปต่อ', 'Claim Rewards & Continue')}
           </button>
         </div>
       </div>
@@ -476,21 +526,26 @@ export const ResultModal: React.FC<ResultModalProps> = ({
 };
 
 interface CustomMinModalProps {
+  lang: AppLanguage;
   open: boolean;
   currentMinutes: number;
   onCancel: () => void;
   onSave: (mins: number) => void;
 }
 
-export const CustomMinModal: React.FC<CustomMinModalProps> = ({ open, currentMinutes, onCancel, onSave }) => {
+export const CustomMinModal: React.FC<CustomMinModalProps> = ({ lang, open, currentMinutes, onCancel, onSave }) => {
   const [val, setVal] = useState(String(currentMinutes));
   if (!open) return null;
 
   return (
     <div className="modal-backdrop">
       <div className="surface-card" style={{ width: '100%', maxWidth: 340, padding: 20 }}>
-        <h3 className="font-display" style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>กำหนดเวลาโฟกัส</h3>
-        <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 12px' }}>ใส่จำนวนนาทีที่ต้องการ (5 – 120 นาที)</p>
+        <h3 className="font-display" style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>
+          {tx(lang, 'กำหนดเวลาโฟกัส', 'Custom Focus Duration')}
+        </h3>
+        <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 12px' }}>
+          {tx(lang, 'ใส่จำนวนนาทีที่ต้องการ (5 – 120 นาที)', 'Enter desired duration (5 – 120 minutes)')}
+        </p>
         <input
           type="number"
           min={5}
@@ -501,13 +556,13 @@ export const CustomMinModal: React.FC<CustomMinModalProps> = ({ open, currentMin
           style={{ textAlign: 'center', fontSize: 20, fontWeight: 700 }}
         />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 14 }}>
-          <button className="btn-subtle" onClick={onCancel}>ยกเลิก</button>
+          <button className="btn-subtle" onClick={onCancel}>{tx(lang, 'ยกเลิก', 'Cancel')}</button>
           <button
             className="btn-gold"
             style={{ padding: '10px 14px', fontSize: 13 }}
             onClick={() => onSave(Math.max(5, Math.min(120, Number(val) || 25)))}
           >
-            ตกลง
+            {tx(lang, 'ตกลง', 'Save')}
           </button>
         </div>
       </div>
@@ -516,6 +571,7 @@ export const CustomMinModal: React.FC<CustomMinModalProps> = ({ open, currentMin
 };
 
 interface ConfirmModalProps {
+  lang: AppLanguage;
   open: boolean;
   title: string;
   body: string;
@@ -523,7 +579,7 @@ interface ConfirmModalProps {
   onConfirm: () => void;
 }
 
-export const ConfirmModal: React.FC<ConfirmModalProps> = ({ open, title, body, onCancel, onConfirm }) => {
+export const ConfirmModal: React.FC<ConfirmModalProps> = ({ lang, open, title, body, onCancel, onConfirm }) => {
   if (!open) return null;
   return (
     <div className="modal-backdrop">
@@ -531,9 +587,9 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({ open, title, body, o
         <h3 className="font-display" style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>{title}</h3>
         <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '8px 0 18px', lineHeight: 1.55 }}>{body}</p>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-          <button className="btn-subtle" onClick={onCancel}>ยกเลิก</button>
+          <button className="btn-subtle" onClick={onCancel}>{tx(lang, 'ยกเลิก', 'Cancel')}</button>
           <button className="btn-danger" style={{ padding: '10px 14px', borderRadius: 11 }} onClick={onConfirm}>
-            ยืนยัน
+            {tx(lang, 'ยืนยัน', 'Confirm')}
           </button>
         </div>
       </div>

@@ -1,0 +1,648 @@
+import type {
+  AmbientCategoryId,
+  AmbientSoundDef,
+  BgmCategoryId,
+  BgmTrackDef,
+  DailyQuestDef,
+} from '../data/gameData';
+import type {
+  AppLanguage,
+  ArmoryItem,
+  Chapter,
+  ClassEvolutionStage,
+  Encounter,
+  EnemyTier,
+  FocusCategoryId,
+  MageClass,
+  MageClassId,
+  PotionDef,
+  PotionId,
+  TalentDef,
+  TalentId,
+} from '../types/game';
+import type { AmbientSoundId, BgmTrackId } from '../services/audioEngine';
+
+export function tx(lang: AppLanguage, th: string, en: string): string {
+  return lang === 'en' ? en : th;
+}
+
+// =========================================================================
+// 1. MAGE CLASSES (20) & EVOLUTION STAGES (40) — ENGLISH METADATA
+// =========================================================================
+interface EnClassCopy {
+  roleTag: string;
+  passiveName: string;
+  passiveDesc: string;
+  activeName: string;
+  activeDesc: string;
+  ultName: string;
+  ultDesc: string;
+  masteryName: string;
+  masteryDesc: string;
+  evo2Bonus: string;
+  evo3Bonus: string;
+}
+
+const EN_CLASSES: Record<MageClassId, EnClassCopy> = {
+  pyromancer: {
+    roleTag: 'Heavy Burst · Study & Exam Specialist',
+    passiveName: 'Ember Surge',
+    passiveDesc: 'Focus 25+ min for +25% Damage · Study & Exam modes grant +15% XP',
+    activeName: 'Ignite Focus',
+    activeDesc: 'Channels blazing flame for +45% Damage this session',
+    ultName: 'Solar Cataclysm',
+    ultDesc: 'Meteor blaze deals +75% Damage plus +35 flat HP damage',
+    masteryName: 'Ignite Soul (Lv.3)',
+    masteryDesc: 'Scorches the enemy for +12 extra flat damage every focus session',
+    evo2Bonus: '+20% Damage · +10% XP',
+    evo3Bonus: '+38% Damage · +20% XP · +20 Max MP',
+  },
+  chronomancer: {
+    roleTag: 'Marathon Focus · Rapid Leveling',
+    passiveName: 'Temporal Flow',
+    passiveDesc: 'Long focus sessions (45+ min) gain +30% bonus XP',
+    activeName: 'Time Dilation',
+    activeDesc: 'Multiplies session XP by x1.4 for rapid leveling',
+    ultName: 'Chrono Singularity',
+    ultDesc: 'Multiplies XP by x1.75 and restores +30 Mana after session',
+    masteryName: 'Astral Echo (Lv.3)',
+    masteryDesc: 'Restores +15 extra Mana after every completed focus session',
+    evo2Bonus: '+20% XP · +15 Max MP',
+    evo3Bonus: '+38% XP · +30 Max MP · -15% Spell MP',
+  },
+  runesmith: {
+    roleTag: 'Shard Farmer · Relic Synergy',
+    passiveName: 'Runic Harvest',
+    passiveDesc: 'Earns +40% bonus Veil Shards from every focus session',
+    activeName: 'Forge Resonance',
+    activeDesc: 'Doubles (x2) Veil Shards earned this focus session',
+    ultName: 'Sovereign Anvil',
+    ultDesc: 'Multiplies Veil Shards by x2.8 and grants +25% XP',
+    masteryName: 'Relic Resonance (Lv.3)',
+    masteryDesc: 'While equipping at least 1 item, gain +12% XP and +12% Damage',
+    evo2Bonus: '+30% Shards · +10% Damage',
+    evo3Bonus: '+55% Shards · +20% Damage · +15% XP',
+  },
+  voidweaver: {
+    roleTag: 'Boss Execution · Guaranteed Crits',
+    passiveName: 'Void Rend',
+    passiveDesc: 'Guaranteed x1.5 Critical Hit from your 2nd session of the day onward',
+    activeName: 'Abyssal Rift',
+    activeDesc: 'Tears reality for a guaranteed x1.8 Critical Damage strike',
+    ultName: 'Event Horizon',
+    ultDesc: 'Guaranteed x2.2 Critical Hit +30% extra damage vs Mini-Boss/Boss',
+    masteryName: 'Midnight Pact (Lv.3)',
+    masteryDesc: 'Deals +20% extra damage against Mini-Bosses and Chapter Bosses',
+    evo2Bonus: '+15% Crit · +15% Damage',
+    evo3Bonus: '+25% Crit · +30% Damage · +20 Max MP',
+  },
+  cryomancer: {
+    roleTag: 'Reading & Notes · Steady All-Rounder',
+    passiveName: 'Frost Clarity',
+    passiveDesc: 'Reading & Notes categories grant +25% XP and +15% Damage',
+    activeName: 'Glacial Prism',
+    activeDesc: 'Crystalline frost grants +30% Damage and +20% XP',
+    ultName: 'Absolute Zero',
+    ultDesc: 'Shattering blizzard grants +55% Damage, +40% XP & +30% Shards',
+    masteryName: 'Permafrost Will (Lv.3)',
+    masteryDesc: 'Permanent +10% XP and +10% Damage across all focus categories',
+    evo2Bonus: '+15% XP · +15% Damage',
+    evo3Bonus: '+30% XP · +30% Damage · +20% Shards',
+  },
+  stormcaller: {
+    roleTag: 'Short Sprints · Lightning Strikes',
+    passiveName: 'Static Rush',
+    passiveDesc: 'Short sprints (≤25 min) unleash +35% Damage and +10% XP',
+    activeName: 'Chain Bolt',
+    activeDesc: 'Calls lightning for +25 flat bonus HP damage this session',
+    ultName: 'Tempest Judgement',
+    ultDesc: 'Triple thunderbolts strike for +65 flat HP damage and +30% XP',
+    masteryName: 'Overcharge (Lv.3)',
+    masteryDesc: 'Reduces all spell Mana costs by -10 MP permanently',
+    evo2Bonus: '+20% Damage · +12% Crit',
+    evo3Bonus: '+38% Damage · +22% Crit · +20 Max MP',
+  },
+  alchemist: {
+    roleTag: 'Balanced Growth · Potion Master',
+    passiveName: 'Botanical Brew',
+    passiveDesc: 'Always grants +12% XP, +12% Damage, and +20% Shards every session',
+    activeName: 'Golden Elixir',
+    activeDesc: 'Grants +25% XP, +30% Shards, and restores +20 Mana',
+    ultName: 'Philosopher Transmute',
+    ultDesc: 'Supreme elixir grants +45% XP, +40% Damage, +60% Shards & +25 MP',
+    masteryName: 'Verdant Bloom (Lv.3)',
+    masteryDesc: 'Harvests +4 extra flat Veil Shards after every focus session',
+    evo2Bonus: '+14% XP · +14% Damage · +20% Shards',
+    evo3Bonus: '+26% XP · +26% Damage · +40% Shards · -15% MP',
+  },
+  summoner: {
+    roleTag: 'Companion Owl · Guaranteed Flat Output',
+    passiveName: 'Owl Familiar',
+    passiveDesc: 'Astral Owl strikes for +10 flat Damage and +10 flat XP every round',
+    activeName: 'Starlight Familiar',
+    activeDesc: 'Guardian spirit dives for +35 flat Damage and +20% XP',
+    ultName: 'Celestial Archon',
+    ultDesc: 'Summons an Astral Archon for +75 flat HP, +35% XP & +12 Shards',
+    masteryName: 'Spirit Bond (Lv.3)',
+    masteryDesc: 'Doubles your Owl Familiar strike to +20 flat Damage every session',
+    evo2Bonus: '+18% Damage · +14% XP · +15 Max MP',
+    evo3Bonus: '+34% Damage · +26% XP · +30 Max MP',
+  },
+  bloodmage: {
+    roleTag: 'Boss Finisher · Execute Below 50% HP',
+    passiveName: 'Crimson Tithe',
+    passiveDesc: 'Deals +35% Damage when enemy HP is ≤50%, and +10% XP always',
+    activeName: 'Sanguine Rite',
+    activeDesc: 'Blood rite surges for +50% Damage and +15% XP',
+    ultName: 'Crimson Eclipse',
+    ultDesc: 'Blood moon detonation deals +55 flat HP plus +40% Damage',
+    masteryName: 'Scarlet Drain (Lv.3)',
+    masteryDesc: 'Drains enemy vitality to restore +12 Mana after every session',
+    evo2Bonus: '+22% Damage · +12% Crit',
+    evo3Bonus: '+42% Damage · +20% Crit · +20 Max MP',
+  },
+  paladin_sage: {
+    roleTag: 'Streak Master · Stronger Every Day',
+    passiveName: 'Radiant Discipline',
+    passiveDesc: 'Scales with daily streak (+6% Damage & +5% XP per day, up to 5 days)',
+    activeName: 'Dawn Aegis',
+    activeDesc: 'Radiant blessing grants +30% XP, +25% Damage & +20% Shards',
+    ultName: 'Solar Judgment',
+    ultDesc: 'Solar pillar strikes for +45 flat HP and multiplies XP by x1.45',
+    masteryName: 'Sunlit Focus (Lv.3)',
+    masteryDesc: 'Work & Study modes gain an extra +18% XP bonus',
+    evo2Bonus: '+16% XP · +15% Damage · +15 Max MP',
+    evo3Bonus: '+30% XP · +30% Damage · +35 Max MP',
+  },
+  illusionist: {
+    roleTag: 'Trickster · To-Do Synergy & Crits',
+    passiveName: 'Phantom Echo',
+    passiveDesc: '35% Critical chance (x1.55) and +20% XP when linked to a To-Do task',
+    activeName: 'Mirror Clone',
+    activeDesc: 'Illusionary clone amplifies +40% Damage and +25% Shards',
+    ultName: 'Grand Masquerade',
+    ultDesc: 'Guaranteed x2.0 Critical Hit and +35% XP this session',
+    masteryName: 'Lucid Mirage (Lv.3)',
+    masteryDesc: 'Boosts base Critical Chance to 55% and adds +6 flat Shards',
+    evo2Bonus: '+16% Crit · +18% Shards · +15 Max MP',
+    evo3Bonus: '+28% Crit · +35% Shards · +20% XP',
+  },
+  necromancer: {
+    roleTag: 'Soul Collector · Scales With Defeats',
+    passiveName: 'Soul Harvest',
+    passiveDesc: 'Gains +3% Damage per defeated stage/tower floor (up to +45%)',
+    activeName: 'Soul Barrage',
+    activeDesc: 'Unleashes spirits for +30 flat Damage and +30% Shards',
+    ultName: 'Reaper Requiem',
+    ultDesc: 'Spectral scythe deals +65 flat HP and multiplies Shards by x1.8',
+    masteryName: 'Eternal Vessel (Lv.3)',
+    masteryDesc: 'Grants +20 Max Mana while active and +15% XP every session',
+    evo2Bonus: '+18% Damage · +18% Shards',
+    evo3Bonus: '+34% Damage · +35% Shards · +25 Max MP',
+  },
+  astromancer: {
+    roleTag: 'Night/Morning Owl · High Max MP',
+    passiveName: 'Celestial Alignment',
+    passiveDesc: '+25% XP & +20% Damage during golden hours (20:00–09:00), or +15% XP anytime',
+    activeName: 'Starfall Chart',
+    activeDesc: 'Calls shooting stars for +30 flat HP damage and +25% XP',
+    ultName: 'Supernova Prophecy',
+    ultDesc: 'Stellar burst deals +60 flat HP, +45% XP & +30% Shards',
+    masteryName: 'Cosmic Observatory (Lv.3)',
+    masteryDesc: 'Grants +25 Max Mana and restores +12 Mana after each session',
+    evo2Bonus: '+18% XP · +12% Damage · +20 Max MP',
+    evo3Bonus: '+35% XP · +26% Damage · +40 Max MP',
+  },
+  druid: {
+    roleTag: 'Daily Momentum · Scales Per Session',
+    passiveName: 'World Tree Growth',
+    passiveDesc: 'Grows stronger with each session today (+10% Damage & +8% XP, max 5)',
+    activeName: 'Thornbind Bloom',
+    activeDesc: 'Vines deal +35% Damage and grant +15 flat XP',
+    ultName: 'Wrath of Yggdrasil',
+    ultDesc: 'World Tree surge grants +60% Damage, +35% XP & restores +25 MP',
+    masteryName: 'Forest Sanctuary (Lv.3)',
+    masteryDesc: 'Gathers +20% Shards and restores +15 Mana after every session',
+    evo2Bonus: '+16% XP · +16% Damage · +15 Max MP',
+    evo3Bonus: '+32% XP · +32% Damage · +25% Shards',
+  },
+  geomancer: {
+    roleTag: 'Boss Crusher · High Flat Damage',
+    passiveName: 'Tectonic Might',
+    passiveDesc: 'Grants +15 flat Damage every round and +30% Damage vs Mini-Boss/Boss',
+    activeName: 'Earthshatter Pillar',
+    activeDesc: 'Crushes foes for +55% Damage and +15% Shards',
+    ultName: 'Meteor Bastion',
+    ultDesc: 'Colossal meteor slams for +85 flat HP and +45% total Damage',
+    masteryName: 'Obsidian Core (Lv.3)',
+    masteryDesc: 'While equipping gear, gain +18 flat Damage and +12% XP',
+    evo2Bonus: '+24% Damage · +15% Shards',
+    evo3Bonus: '+44% Damage · +25% Shards · +20 Max MP',
+  },
+  hydromancer: {
+    roleTag: 'Mana Saver · Rapid Spellcaster',
+    passiveName: 'Tidal Flow',
+    passiveDesc: 'Reduces all spell Mana costs by 20% · Reading/Study/Notes gain +22% XP',
+    activeName: 'Abyssal Surge',
+    activeDesc: 'Crashing tide grants +35% Damage, +25% XP & restores +10 MP',
+    ultName: 'Tsunami Maelstrom',
+    ultDesc: 'Ocean vortex grants +50% Damage, +50% XP & restores +35 MP',
+    masteryName: 'Oceanic Calm (Lv.3)',
+    masteryDesc: 'Restores +18 Mana after every session and grants +15% Damage',
+    evo2Bonus: '+16% XP · +15% Damage · -15% Spell MP',
+    evo3Bonus: '+30% XP · +28% Damage · -25% Spell MP',
+  },
+  spellblade: {
+    roleTag: 'Blade Crit · Exam & Work Ace',
+    passiveName: 'Runic Edge',
+    passiveDesc: '+30% Critical Chance (x1.6) and +25% Damage in Exam & Work modes',
+    activeName: 'Aether Slash',
+    activeDesc: 'Arcane sword wave deals +45% Damage and +35% Critical Chance',
+    ultName: 'Astral Omnislash',
+    ultDesc: 'Guaranteed x2.3 Critical Hit plus +40 flat HP blade damage',
+    masteryName: 'Blade Resonance (Lv.3)',
+    masteryDesc: 'Upgrades Critical Multiplier to x1.85 and grants +15% XP',
+    evo2Bonus: '+18% Damage · +18% Crit',
+    evo3Bonus: '+35% Damage · +30% Crit · +20 Max MP',
+  },
+  arcanebard: {
+    roleTag: 'Music Synergy · Smooth XP & Shards',
+    passiveName: 'Symphony of Focus',
+    passiveDesc: '+18% XP & +25% Shards always (+12% extra XP while BGM or Noise plays!)',
+    activeName: 'Crescendo Ballad',
+    activeDesc: 'Inspiring melody grants +30% XP, +30% Damage & +35% Shards',
+    ultName: 'Grand Finale',
+    ultDesc: 'Multiplies XP x1.5, +50% Shards & +45 flat HP sonic blast',
+    masteryName: 'Golden Aria (Lv.3)',
+    masteryDesc: 'Grants +15 flat XP and +8 flat Shards after every session',
+    evo2Bonus: '+18% XP · +22% Shards · +15 Max MP',
+    evo3Bonus: '+34% XP · +42% Shards · +20% Damage',
+  },
+  artificer: {
+    roleTag: 'Gear Scaler · Clockwork Engineer',
+    passiveName: 'Arcane Engineering',
+    passiveDesc: 'Scales per equipped item (+12% Damage & +15% Shards each, up to 3)',
+    activeName: 'Overclock Turret',
+    activeDesc: 'Clockwork turret fires for +40 flat HP and +40% Shards',
+    ultName: 'Aether Cannon',
+    ultDesc: 'Fires aether beam for +75 flat HP, +50% Damage & x1.7 Shards',
+    masteryName: 'Masterwork Blueprint (Lv.3)',
+    masteryDesc: 'Grants +15% XP and +10 flat Shards every focus session',
+    evo2Bonus: '+16% Damage · +28% Shards',
+    evo3Bonus: '+30% Damage · +52% Shards · +20% XP',
+  },
+  dragonmage: {
+    roleTag: 'Ancient Wyrm · Scales With Hero Level',
+    passiveName: 'Draconic Bloodline',
+    passiveDesc: 'Grows with Hero Level (+3% Damage & +2% XP per level, up to Lv.15)',
+    activeName: 'Dragonbreath Nova',
+    activeDesc: 'Scorching dragon flame deals +55% Damage and +25 flat HP',
+    ultName: 'Cataclysmic Wyrm',
+    ultDesc: 'Summons an Elder Wyrm for +90 flat HP, +65% Damage & +35% XP',
+    masteryName: 'Ancient Scales (Lv.3)',
+    masteryDesc: 'Grants +20 Max Mana and +25% extra damage vs Mini-Boss/Boss',
+    evo2Bonus: '+24% Damage · +12% XP · +15 Max MP',
+    evo3Bonus: '+46% Damage · +24% XP · +35 Max MP',
+  },
+};
+
+export function localizeClass(cls: MageClass, lang: AppLanguage): MageClass {
+  if (lang !== 'en') return cls;
+  const en = EN_CLASSES[cls.id];
+  if (!en) return cls;
+  const evo2: ClassEvolutionStage = {
+    ...cls.evolutions[0],
+    name: cls.evolutions[0].enName,
+    bonusText: en.evo2Bonus,
+  };
+  const evo3: ClassEvolutionStage = {
+    ...cls.evolutions[1],
+    name: cls.evolutions[1].enName,
+    bonusText: en.evo3Bonus,
+  };
+  return {
+    ...cls,
+    name: cls.enName,
+    roleTag: en.roleTag,
+    passiveName: en.passiveName,
+    passiveDesc: en.passiveDesc,
+    activeSpell: { ...cls.activeSpell, name: en.activeName, desc: en.activeDesc },
+    ultimateSpell: { ...cls.ultimateSpell, name: en.ultName, desc: en.ultDesc },
+    masteryName: en.masteryName,
+    masteryDesc: en.masteryDesc,
+    evolutions: [evo2, evo3],
+  };
+}
+
+// =========================================================================
+// 2. BGM TRACKS (14) & AMBIENT SOUNDS (40)
+// =========================================================================
+const EN_BGM: Record<BgmTrackId, { label: string; desc: string }> = {
+  sanctum: { label: 'Sanctum Cafe Jazz (Tavern Glow)', desc: 'Warm Rhodes electric piano, wooden flute & walking bass RPG cafe vibe' },
+  hearthside_brew: { label: 'Hearthside Brew (Bonus)', desc: 'Cozy smooth cafe jazz chords for effortless long reading sessions' },
+  tavern_hearth: { label: 'Seaside Espresso (Bossa Nova)', desc: 'Acoustic nylon-string bossa nova & light rim click seaside coffee vibe' },
+  emerald_meadow: { label: 'Morning Stroll (Town Bossa)', desc: 'Bright nostalgic classic JRPG morning town guitar & flute bossa' },
+  morning_stroll_v2: { label: 'Morning Stroll v.2 (Bonus)', desc: 'Warm uplifting alternate morning bossa arrangement for fresh focus' },
+  elven_glade: { label: 'Twilight Tea House (Elven Lounge)', desc: 'Shimmering vibraphone, Rhodes 9th chords & gentle jazz brushes' },
+  starlight_study: { label: 'Midnight Study (Felt Piano)', desc: 'Intimate muffled felt piano & soft strings for calm midnight reading' },
+  academy_lofi: { label: 'Academy Chillhop (Lo-Fi Beats)', desc: 'Smooth study hip-hop groove with warm Rhodes chords & clean guitar' },
+  sakura_shrine: { label: 'Twilight Cafe (Kyoto Jazz)', desc: 'Graceful Japanese cafe piano trio at dusk, warm and distraction-free' },
+  crystal_cavern: { label: 'Velvet Window (Rain Lounge)', desc: 'Floating Rhodes & vibraphone lounge jazz for rainy study afternoons' },
+  midnight_cathedral: { label: 'Midnight Velvet (Jazz Bar)', desc: 'Mellow muted trumpet, lush jazz piano & soft brushes for late study' },
+  clockwork_observatory: { label: 'Parisian Waltz (3/4 Jazz)', desc: 'Charming European storybook cafe waltz with piano & vibraphone' },
+  boss_sanctum: { label: 'Study Flow (Arcane Groove)', desc: 'Crisp smooth lo-fi jazzhop rhythm to spark steady work momentum' },
+  dragon_horizon: { label: 'Golden Horizon (Sunset Jazz)', desc: 'Warm hollow-body jazz guitar & Rhodes pads for golden-hour focus' },
+  off: { label: 'Silent (BGM Off)', desc: 'No background music' },
+};
+
+export function localizeBgm(track: BgmTrackDef, lang: AppLanguage): BgmTrackDef {
+  if (lang !== 'en') return track;
+  const en = EN_BGM[track.id];
+  return en ? { ...track, label: en.label, desc: en.desc } : track;
+}
+
+export function localizeBgmCategory(id: BgmCategoryId | 'all', thLabel: string, lang: AppLanguage): string {
+  if (lang !== 'en') return thLabel;
+  if (id === 'all') return 'All (14)';
+  if (id === 'cozy') return 'Cafe Jazz & Bossa';
+  if (id === 'study') return 'Lo-Fi & Piano';
+  return 'Groove & Waltz';
+}
+
+const EN_AMBIENT: Record<AmbientSoundId, { label: string; shortLabel: string; desc: string }> = {
+  white_noise: { label: 'Pure White Noise', shortLabel: 'White Noise', desc: 'Full-spectrum sound masking to block outside distractions' },
+  soft_white_noise: { label: 'Velvet Soft White Noise', shortLabel: 'Soft White', desc: 'Rolled-off gentle white noise comfortable for hours' },
+  brown_noise: { label: 'Deep Brown Noise', shortLabel: 'Brown Noise', desc: 'Warm low rumble that calms racing thoughts and deepens focus' },
+  pink_noise: { label: 'Soft Pink Noise', shortLabel: 'Pink Noise', desc: 'Balanced natural waterfall-like tone for smooth concentration' },
+  green_noise: { label: 'Nature Green Noise', shortLabel: 'Green Noise', desc: '500Hz nature-centered spectrum for calm forest serenity' },
+  blue_noise: { label: 'Crisp Blue Noise', shortLabel: 'Blue Noise', desc: 'Bright airy upper frequencies that help counter drowsiness' },
+  violet_noise: { label: 'Fine Violet Noise', shortLabel: 'Violet Noise', desc: 'Crisp fine texture effective at masking nearby voices' },
+  grey_noise: { label: 'Psychoacoustic Grey Noise', shortLabel: 'Grey Noise', desc: 'Equal-loudness contoured balance for fatigue-free long reading' },
+  deep_sub_brown: { label: 'Ultra Deep Sub-Brown', shortLabel: 'Sub-Brown', desc: 'Sub-135Hz warm bass cocoon that melts anxiety & noise' },
+  warm_amber_noise: { label: 'Warm Amber Noise', shortLabel: 'Amber Noise', desc: 'Golden caramel midrange warmer than pink, brighter than brown' },
+  celestial_shimmer: { label: 'Silky Pearl Noise', shortLabel: 'Pearl Noise', desc: 'Delicate breathing high-mid silk to keep the mind fresh' },
+  tv_static_soft: { label: 'Soft Analog Radio Haze', shortLabel: 'Analog Haze', desc: 'Warm nostalgic filtered vintage static without harsh hiss' },
+  binaural_focus: { label: 'Alpha 12Hz Binaural Focus', shortLabel: 'Alpha 12Hz', desc: 'Calm 12Hz Alpha binaural beat + soft pad (best with headphones)' },
+  gamma_40hz: { label: 'Gamma 40Hz Peak Memory', shortLabel: 'Gamma 40Hz', desc: '40Hz Gamma beat for sharp memory, coding & problem solving' },
+  beta_16hz: { label: 'Beta 16Hz Active Alert', shortLabel: 'Beta 16Hz', desc: 'Low-Beta 16Hz beat to stay awake and alert while studying' },
+  theta_6hz: { label: 'Theta 6Hz Creative Flow', shortLabel: 'Theta 6Hz', desc: 'Deep 6Hz Theta wave ideal for writing, notes & brainstorming' },
+  delta_2hz: { label: 'Delta 2.5Hz Deep Calm', shortLabel: 'Delta 2.5Hz', desc: 'Ultra-slow 2.5Hz soothing pulse to release stress & tension' },
+  solfeggio_432: { label: '432Hz Warm Harmonic Pad', shortLabel: '432Hz Pad', desc: 'Pure gently breathing 432Hz harmonic drone for inner stillness' },
+  campfire: { label: 'Cozy Night Campfire', shortLabel: 'Campfire', desc: 'Warm hearth embers with soft natural wood crackles' },
+  rain: { label: 'Tower Window Rain', shortLabel: 'Soft Rain', desc: 'Steady gentle rainfall for peaceful study isolation' },
+  heavy_rain: { label: 'Heavy Rain on Window', shortLabel: 'Heavy Rain', desc: 'Dense rainstorm drumming on glass to block loud surroundings' },
+  thunder_rain: { label: 'Distant Thunderstorm', shortLabel: 'Storm Rain', desc: 'Steady rain with soft rolling distant thunder' },
+  rain_on_tent: { label: 'Rain on Canvas Tent', shortLabel: 'Tent Rain', desc: 'Hollow cozy rain patter drumming on a warm camping tent' },
+  rain_on_leaves: { label: 'Light Rain on Forest Leaves', shortLabel: 'Leaf Rain', desc: 'Fresh forest drizzle with soft organic droplet splashes' },
+  ocean_waves: { label: 'Rolling Ocean Waves', shortLabel: 'Ocean Waves', desc: 'Natural slow-swelling coastal surf for deep relaxation' },
+  mountain_stream: { label: 'Mountain Forest Stream', shortLabel: 'Stream', desc: 'Clear babbling brook flowing gently over mossy stones' },
+  waterfall_mist: { label: 'Deep Valley Waterfall', shortLabel: 'Waterfall', desc: 'Full-spectrum continuous cascade for ultimate noise masking' },
+  forest_night: { label: 'Night Forest & Crickets', shortLabel: 'Night Forest', desc: 'Sweeping pine breeze with soft distant evening crickets' },
+  winter_blizzard: { label: 'Winter Cabin Blizzard', shortLabel: 'Snow Wind', desc: 'Muffled whistling snow wind outside a warm cozy study' },
+  underwater_deep: { label: 'Deep Underwater Hush', shortLabel: 'Underwater', desc: 'Tranquil muffled ocean depths with rare gentle bubbles' },
+  library: { label: 'Ancient Study Library', shortLabel: 'Library', desc: 'Quiet warm reading hall with occasional soft page turns' },
+  cozy_cafe: { label: 'Scholar Study Café', shortLabel: 'Study Café', desc: 'Warm indoor coffee shop murmur with faint ceramic cup clinks' },
+  night_train: { label: 'Midnight Magic Train', shortLabel: 'Night Train', desc: 'Steady cozy cabin hum with soothing rhythmic rail pulses' },
+  airplane_cabin: { label: 'Airplane Cabin Cruise', shortLabel: 'Jet Cabin', desc: 'Iconic steady pressurized flight hum for deep uninterrupted work' },
+  fan_hum: { label: 'Steady Room Fan', shortLabel: 'Room Fan', desc: 'Familiar smooth fan airflow to mask household sounds' },
+  air_conditioner: { label: 'Office Air-Conditioner', shortLabel: 'Air-Con', desc: 'Clean, cool steady airflow softer and crisper than a fan' },
+  spaceship_bridge: { label: 'Starship Warp Bridge', shortLabel: 'Starship', desc: 'Deep sci-fi engine core hum ideal for late-night coding & study' },
+  wooden_clock: { label: 'Soft Wooden Pendulum', shortLabel: 'Wood Clock', desc: 'Quiet room warmth with gentle 1-second wooden tick-tock pacing' },
+  tibetan_bowl: { label: 'Tibetan Singing Bowl', shortLabel: 'Singing Bowl', desc: 'Peaceful sanctuary air with periodic resonant Zen chimes' },
+  astral: { label: 'Astral Celestial Drone', shortLabel: 'Astral Drone', desc: 'Warm low celestial harmonics for deep meditative focus' },
+  off: { label: 'Silent (Ambient Off)', shortLabel: 'Silent', desc: 'Complete silence during focus sessions' },
+};
+
+export function localizeAmbient(sound: AmbientSoundDef, lang: AppLanguage): AmbientSoundDef {
+  if (lang !== 'en') return sound;
+  const en = EN_AMBIENT[sound.id];
+  return en ? { ...sound, label: en.label, shortLabel: en.shortLabel, desc: en.desc } : sound;
+}
+
+export function localizeAmbientCategory(id: AmbientCategoryId | 'all', thLabel: string, lang: AppLanguage): string {
+  if (lang !== 'en') return thLabel;
+  if (id === 'all') return 'All (40)';
+  if (id === 'noise') return 'White & Color Noise';
+  if (id === 'brainwave') return 'Brainwaves & Calm';
+  if (id === 'nature') return 'Nature & Rain';
+  return 'Places & Vehicles';
+}
+
+// =========================================================================
+// 3. CHAPTERS, ENCOUNTERS, ARMORY, POTIONS, TALENTS, QUESTS
+// =========================================================================
+const EN_ENCOUNTER_LORE: Record<string, string> = {
+  c1_m1: 'A tiny fiend whispering for you to drop your book and check your phone. Vanquish it with your first focus session!',
+  c1_m2: 'Flutters across your pages scattering your focus. Stay calm and steady to drive it away.',
+  c1_m3: 'Scribbles restless thoughts across your mind. Organize your notes clearly to break its spell.',
+  c1_mb: 'A Mini-Boss binding time in heavy chains. Every focused minute shatters another link.',
+  c1_e1: 'An iron-clad phantom mimicking endless alerts. Breathe steadily and read straight through.',
+  c1_boss: 'Chapter I Boss guarding the Awakening Gate. Defeat it to advance into The Tempering.',
+  c2_m1: 'A drowsy mist weighing down your eyelids. Splash water, sit tall, and cast focus to clear it.',
+  c2_m2: 'Grows stronger with every open browser tab. Focus on one task at a time to sever its heads.',
+  c2_m3: 'A noisy imp feeding on ambient chaos. Put on headphones with campfire or rain to calm it.',
+  c2_mb: 'Chapter II Mini-Boss. Balanced work sessions and mindful breaks are its greatest weakness.',
+  c2_e1: 'Devours unreviewed lessons. Deep note-taking and active recall will break its armor.',
+  c2_boss: 'Chapter II Boss wielding shattered clock hands. Turn every focused minute into victory.',
+  c3_m1: 'A quiet shadow asking if you can really finish. Answer it with one solid focus session.',
+  c3_m2: 'Triggers panic until your mind freezes. Break the work into small chunks and conquer step by step.',
+  c3_m3: 'Makes your eyes skim without absorbing. Summarize in your own words to pierce its shield.',
+  c3_mb: 'Tricks you into endless polishing without finishing. Real progress beats perfection.',
+  c3_e1: 'Guardian of the innermost library vault. Only true, quiet concentration can pass.',
+  c3_boss: 'Ruler of the Mist Veil. Vanquish the Sovereign to unlock the Eclipse Spire.',
+  c4_m1: 'Lures you into endless scrolling feeds. Mute notifications and channel your spell to silence it.',
+  c4_m2: 'A stone construct splitting your attention a hundred ways. Gather your mind into one point.',
+  c4_m3: 'Steals precious evening hours without a trace. Plan your focus block to intercept it.',
+  c4_mb: 'A reflection of aimless reading. Link a concrete To-Do quest to your session to defeat it.',
+  c4_e1: 'Consumes unguarded hours without leaving a mark. Prove your unshakable daily discipline.',
+  c4_boss: 'Warden of the Eclipse Gate. Triumph to unseal the Eternal Dragon Citadel!',
+  c5_m1: 'Guardian wyvern of the Citadel gates. Its scales deflect half-hearted focus.',
+  c5_m2: 'An ancient colossus awakened from forbidden tomes. Sustained multi-round focus shatters its guard.',
+  c5_m3: 'Sleepless dark vanguard. Sharp exam prep and deep work cut cleanly through its plate.',
+  c5_mb: 'A legendary mage lost to distraction. Prove you will rise where they fell.',
+  c5_e1: 'The final trial before the Dragon Throne. Only structured mastery can prevail.',
+  c5_boss: 'The primordial Eclipse Wyrm. Slay Aurelion to carve your legend and unlock the Endless Tower!',
+};
+
+export function localizeChapterName(ch: Chapter, lang: AppLanguage): string {
+  return lang === 'en' ? ch.enName : ch.name;
+}
+
+export function localizeEncounter(enc: Encounter, lang: AppLanguage): { name: string; lore: string } {
+  if (lang !== 'en') return { name: enc.thName, lore: enc.lore };
+  if (enc.id.startsWith('endless_')) {
+    const floorMatch = enc.id.match(/endless_(\d+)/);
+    const floor = floorMatch ? floorMatch[1] : '1';
+    return {
+      name: enc.name,
+      lore: `Endless Arcane Tower Floor ${floor}. Each cleared floor grants bonus Veil Shards and strengthens future guardians.`,
+    };
+  }
+  return {
+    name: enc.name,
+    lore: EN_ENCOUNTER_LORE[enc.id] || enc.lore,
+  };
+}
+
+const EN_UNLOCK_LABELS: Record<string, string> = {
+  'ถึงเลเวล 2': 'Reach Level 2',
+  'ถึงเลเวล 5': 'Reach Level 5',
+  'ถึงเลเวล 8': 'Reach Level 8',
+  'ปลดล็อกเริ่มต้น': 'Starter Gear',
+  'ปราบมินิบอส บทที่ I': 'Defeat Chapter I Mini-Boss',
+  'ปราบบอสบทที่ III': 'Defeat Chapter III Boss',
+  'ปราบบอสบทที่ IV': 'Defeat Chapter IV Boss',
+  'ปราบมังกร บทที่ V': 'Slay Chapter V Dragon',
+};
+
+export function localizeBonusText(text: string, lang: AppLanguage): string {
+  if (lang !== 'en') return text;
+  return text
+    .replace(/และ/g, '&')
+    .replace(/ดาเมจต่อศัตรู/g, 'Damage')
+    .replace(/ดาเมจ/g, 'Damage')
+    .replace(/ทุกรอบโฟกัส/g, 'every session')
+    .replace(/คริติคอล/g, 'Crit')
+    .replace(/ลดค่า MP/g, 'Spell MP');
+}
+
+export function localizeArmoryItem(item: ArmoryItem, lang: AppLanguage): { name: string; bonusText: string; unlockLabel?: string } {
+  if (lang !== 'en') {
+    return { name: item.thName, bonusText: item.bonusText, unlockLabel: item.unlockLabel };
+  }
+  return {
+    name: item.name,
+    bonusText: localizeBonusText(item.bonusText, 'en'),
+    unlockLabel: item.unlockLabel ? EN_UNLOCK_LABELS[item.unlockLabel] || item.unlockLabel : undefined,
+  };
+}
+
+const EN_POTION_DESC: Record<PotionId, string> = {
+  elixir_xp: 'Grants +30% bonus XP on your next focus session',
+  draught_dmg: 'Deals +35% bonus Damage on your next focus session',
+  gilded_tincture: 'Earns +50% more Veil Shards on your next focus session',
+  critical_elixir: 'Guarantees a Critical Hit (x1.6 Damage) on your next session',
+  scroll_haste: 'Grants +22% XP, +22% Damage & +25% Shards all at once',
+  mana_wellspring: 'Drink immediately to restore +50 MP right away',
+};
+
+export function localizePotion(pot: PotionDef, lang: AppLanguage): { name: string; desc: string } {
+  if (lang !== 'en') return { name: pot.thName, desc: pot.desc };
+  return { name: pot.name, desc: EN_POTION_DESC[pot.id] || pot.desc };
+}
+
+const EN_TALENT_DESC: Record<TalentId, string> = {
+  arcane_power: 'Increases base Damage by +6% per rank (max +30%)',
+  scholar_mind: 'Increases earned XP by +6% per rank (max +30%)',
+  shard_magnet: 'Increases earned Veil Shards by +8% per rank (max +40%)',
+  mana_reservoir: 'Increases Max Mana +15 MP and post-session regen +5 MP per rank',
+  critical_eye: 'Increases Critical Chance by +6% per rank (max +30% · x1.5 DMG)',
+  boss_slayer: 'Deals +8% bonus Damage to Mini-Bosses & Bosses per rank (max +40%)',
+};
+
+export function localizeTalent(tal: TalentDef, lang: AppLanguage): { name: string; desc: string } {
+  if (lang !== 'en') return { name: tal.thName, desc: tal.desc };
+  return { name: tal.name, desc: EN_TALENT_DESC[tal.id] || tal.desc };
+}
+
+const EN_QUEST_DESC: Record<string, string> = {
+  first_strike: 'Complete at least 1 focus session today',
+  arcane_channeler: 'Cast any class spell at least once today',
+  scholars_path: 'Accumulate 45 total focus minutes today',
+  unbroken_resolve: 'Complete 2 focus sessions today',
+  task_slayer: 'Complete at least 1 To-Do task today',
+};
+
+export function localizeQuest(q: DailyQuestDef, lang: AppLanguage): { title: string; desc: string } {
+  if (lang !== 'en') return { title: q.thTitle, desc: q.desc };
+  return { title: q.title, desc: EN_QUEST_DESC[q.id] || q.desc };
+}
+
+export function localizeFocusCategory(catId: FocusCategoryId, thLabel: string, enLabel: string, lang: AppLanguage): string {
+  if (lang !== 'en') return thLabel;
+  if (catId === 'study') return 'Study';
+  if (catId === 'exam') return 'Exam Prep';
+  if (catId === 'reading') return 'Reading';
+  if (catId === 'work') return 'Deep Work';
+  if (catId === 'notes') return 'Notes';
+  return enLabel || 'Open Focus';
+}
+
+export function localizeTierLabel(tier: EnemyTier, lang: AppLanguage): string {
+  if (lang === 'en') {
+    if (tier === 'boss') return 'Chapter Boss';
+    if (tier === 'miniboss') return 'Mini-Boss';
+    if (tier === 'elite') return 'Elite';
+    return 'Monster';
+  }
+  if (tier === 'boss') return 'บอสประจำบท';
+  if (tier === 'miniboss') return 'มินิบอส';
+  if (tier === 'elite') return 'อสูรระดับสูง';
+  return 'มอนสเตอร์';
+}
+
+/**
+ * Cleanly translates dynamic Thai combat reward notes into English when language === 'en'.
+ */
+export function localizeCombatNote(note: string, lang: AppLanguage): string {
+  if (lang !== 'en') return note;
+  return note
+    .replace(/⚡ แพ้ทางธาตุโฟกัส: \+20% ดาเมจ/g, '⚡ Focus Weakness Hit: +20% Damage')
+    .replace(/⚔️ แพ้ทางหมวด /g, '⚔️ Weakness Match ')
+    .replace(/✦ โบนัสชุดครบเซต \(อาวุธ\+เกราะ\+เรลิก\): \+10% ทุกค่า/g, '✦ Full Gear Set Bonus (Weapon+Armor+Relic): +10% All')
+    .replace(/✦ เซตครบ 3 ช่อง /g, '✦ Full 3-Slot Set ')
+    .replace(/👑 คลาสขั้น /g, '👑 Class Rank ')
+    .replace(/วัตถุเวทย์ \(/g, 'Equipped Gear (')
+    .replace(/\/3 ช่อง\)/g, '/3 slots)')
+    .replace(/ประหยัดค่าร่ายเวทย์/g, 'Spell MP Discount')
+    .replace(/ประหยัด MP/g, 'MP Discount')
+    .replace(/ลดค่าร่ายเวทย์/g, 'Spell MP')
+    .replace(/ลดค่า MP/g, 'Spell MP')
+    .replace(/จิตสังหารบอส:/g, 'Sovereign Bane:')
+    .replace(/ดาเมจบอส\/มินิบอส/g, 'Boss/Mini-Boss Damage')
+    .replace(/ท่าไม้ตาย/g, 'Ultimate')
+    .replace(/เวทย์/g, 'Spell')
+    .replace(/ดาเมจคงที่/g, 'flat Damage')
+    .replace(/ดาเมจวิญญาณ/g, 'Spirit Damage')
+    .replace(/ดาเมจ/g, 'Damage')
+    .replace(/การันตีคริติคอล/g, 'Guaranteed Crit')
+    .replace(/คริติคอล/g, 'Crit')
+    .replace(/ฟื้น Mana/g, 'Mana Regen')
+    .replace(/เวลาทอง/g, 'Golden Hour')
+    .replace(/อ่าน\/สอบ/g, 'Study/Exam')
+    .replace(/อ่าน\/สรุปโน้ต/g, 'Reading/Notes')
+    .replace(/ทำงาน\/อ่าน/g, 'Work/Study')
+    .replace(/โหมดสอบ\/งาน/g, 'Exam/Work')
+    .replace(/โฟกัสยาว/g, 'Long Focus')
+    .replace(/สปรินต์สั้น/g, 'Short Sprint')
+    .replace(/เผาไหม้/g, 'Burn')
+    .replace(/ตีบอสแรงขึ้น/g, 'Boss Damage')
+    .replace(/ตีบอส/g, 'Boss Damage')
+    .replace(/ภูตช่วยตี/g, 'Familiar')
+    .replace(/ศัตรูเลือดต่ำกว่า 50%/g, 'Enemy HP ≤50%')
+    .replace(/สตรีคพลัง/g, 'Streak Power')
+    .replace(/ผูกงาน To-Do/g, 'To-Do Linked')
+    .replace(/ดวงวิญญาณ/g, 'Souls')
+    .replace(/รอบที่/g, 'Session')
+    .replace(/คู่เสียงเพลง/g, 'Music Synergy')
+    .replace(/ชิ้น/g, 'Equipped')
+    .replace(/สายฟ้าฟาด/g, 'Lightning')
+    .replace(/ฝนดาวตก/g, 'Starfall')
+    .replace(/เศษศิลา/g, 'Stone Pillar')
+    .replace(/ป้อมปืน/g, 'Turret')
+    .replace(/เพลิงมังกร/g, 'Dragonbreath')
+    .replace(/อัสนี 3 ระลอก/g, 'Triple Bolt')
+    .replace(/อสูรพิทักษ์/g, 'Archon')
+    .replace(/ระเบิดโลหิต/g, 'Crimson Burst')
+    .replace(/ลำแสงสุริยัน/g, 'Solar Beam')
+    .replace(/คมเคียว/g, 'Scythe')
+    .replace(/ซูเปอร์โนวา/g, 'Supernova')
+    .replace(/พฤกษาโลก/g, 'World Tree')
+    .replace(/อุกกาบาต/g, 'Meteor')
+    .replace(/มหาคลื่น/g, 'Maelstrom')
+    .replace(/ฟันเสริม/g, 'Bonus Slash')
+    .replace(/มหาซิมโฟนี/g, 'Grand Finale')
+    .replace(/ปืนใหญ่อีเธอร์/g, 'Aether Cannon')
+    .replace(/พิโรธมังกร/g, 'Wyrm Wrath')
+    .replace(/และ/g, '&');
+}

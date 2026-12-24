@@ -6,7 +6,13 @@ import {
   getTierMeta,
   xpNeededForLevel,
 } from '../engine/gameLogic';
-import type { FocusCategoryId, GameState, TabId } from '../types/game';
+import {
+  localizeEncounter,
+  localizeFocusCategory,
+  localizeQuest,
+  tx,
+} from '../i18n/translations';
+import type { AppLanguage, FocusCategoryId, GameState, TabId } from '../types/game';
 import { Icon } from './Icon';
 
 interface HomeViewProps {
@@ -38,15 +44,23 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [newTaskPomos, setNewTaskPomos] = useState(2);
   const [showAddTask, setShowAddTask] = useState(false);
 
+  const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
   const classInfo = getClassDisplayInfo(state);
   const cls = classInfo.cls;
   const neededXp = xpNeededForLevel(state.level);
   const xpPct = Math.min(100, Math.round((state.xp / neededXp) * 100));
   const manaPct = Math.min(100, Math.round((state.mana / state.maxMana) * 100));
   const enc = getCurrentEncounter(state);
-  const tierMeta = getTierMeta(enc.tier);
+  const encLoc = localizeEncounter(enc, lang);
+  const tierMeta = getTierMeta(enc.tier, lang);
   const bossPct = Math.min(100, Math.round((state.currentBossDamage / enc.maxHp) * 100));
   const completedQuestsCount = DAILY_QUESTS_DEF.filter((q) => state.claimedQuests[q.id]).length;
+
+  const defaultThaiStatus = 'กำลังฝึกฝนสมาธิและพิชิตหอคอยแห่งปัญญา';
+  const displayStatus =
+    lang === 'en' && (!state.statusText || state.statusText === defaultThaiStatus)
+      ? 'Channeling focus and conquering the Arcane Tower'
+      : state.statusText || tx(lang, 'ทุกนาทีที่จดจ่อ คือพลังเวทย์ที่แข็งแกร่งขึ้น', 'Every focused minute empowers your arcane craft.');
 
   const handleCreateTask = (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,11 +80,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <p className="eyebrow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             GRIMOIRE VEIL · ARCANE ACADEMY
           </p>
-          <h1 className="font-display page-title">หอคอยจอมเวทย์</h1>
+          <h1 className="font-display page-title">{tx(lang, 'หอคอยจอมเวทย์', 'Arcane Sanctum')}</h1>
         </div>
         <button id="homeSwitchClassBtn" className="btn-outline-gold" onClick={onOpenClassModal} style={{ padding: '7px 12px', fontSize: 12, borderRadius: 12 }}>
           <Icon name="sparkles" size={14} />
-          <span>20 สายเวทย์</span>
+          <span>{tx(lang, '20 สายเวทย์', '20 Classes')}</span>
         </button>
       </header>
 
@@ -79,7 +93,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 108px', gap: 14, alignItems: 'center' }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <p className="eyebrow">จอมเวทย์ของคุณ</p>
+              <p className="eyebrow">{tx(lang, 'จอมเวทย์ของคุณ', 'YOUR ARCHMAGE')}</p>
               <span
                 style={{
                   fontSize: 9,
@@ -126,7 +140,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <span>{classInfo.name}</span>
             </div>
             <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '8px 0 0', lineHeight: 1.5 }}>
-              {state.statusText || 'ทุกนาทีที่จดจ่อ คือพลังเวทย์ที่แข็งแกร่งขึ้น'}
+              {displayStatus}
             </p>
           </div>
 
@@ -188,7 +202,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <Icon name="crown" size={16} style={{ flexShrink: 0 }} />
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 12, fontWeight: 800 }}>
-                  พร้อมเลื่อนขั้นสายอาชีพ! → {classInfo.nextEvo.name}
+                  {tx(lang, `พร้อมเลื่อนขั้นสายอาชีพ! → ${classInfo.nextEvo.name}`, `Promotion Ready! → ${classInfo.nextEvo.enName}`)}
                 </div>
                 <div style={{ fontSize: 10, opacity: 0.9 }}>
                   {classInfo.nextEvo.enName} · {classInfo.nextEvo.bonusText}
@@ -206,7 +220,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 flexShrink: 0,
               }}
             >
-              เลื่อนขั้น
+              {tx(lang, 'เลื่อนขั้น', 'Promote')}
             </span>
           </button>
         ) : classInfo.nextEvo ? (
@@ -228,7 +242,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
             }}
           >
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              ✦ ขั้นถัดไป: <strong style={{ color: 'var(--text-gold-accent)' }}>{classInfo.nextEvo.name}</strong>
+              ✦ {tx(lang, 'ขั้นถัดไป:', 'Next Rank:')}{' '}
+              <strong style={{ color: 'var(--text-gold-accent)' }}>{classInfo.nextEvo.name}</strong>
             </span>
             <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', flexShrink: 0 }}>
               Lv.{state.level}/{classInfo.nextEvo.unlockLevel}
@@ -306,20 +321,20 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div className="surface-card" style={{ padding: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
             <Icon name="clock" size={14} style={{ color: 'var(--gold)' }} />
-            <span>โฟกัสวันนี้</span>
+            <span>{tx(lang, 'โฟกัสวันนี้', 'Focus Today')}</span>
           </div>
           <div className="tabular-nums" style={{ fontSize: 24, fontWeight: 800, marginTop: 6, color: 'var(--text-main)' }}>
-            {state.todayMinutes} <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-muted)' }}>นาที</span>
+            {state.todayMinutes} <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-muted)' }}>{tx(lang, 'นาที', 'min')}</span>
           </div>
         </div>
 
         <div className="surface-card" style={{ padding: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
             <Icon name="flame" size={14} style={{ color: 'var(--text-ult-accent)' }} />
-            <span>สตรีคต่อเนื่อง</span>
+            <span>{tx(lang, 'สตรีคต่อเนื่อง', 'Daily Streak')}</span>
           </div>
           <div className="tabular-nums" style={{ fontSize: 24, fontWeight: 800, marginTop: 6, color: 'var(--text-main)' }}>
-            {state.streak} <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-muted)' }}>วัน</span>
+            {state.streak} <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-muted)' }}>{tx(lang, 'วัน', 'days')}</span>
           </div>
         </div>
       </div>
@@ -327,13 +342,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
       {/* Start Focus CTA */}
       <button id="homeStartFocusBtn" className="btn-gold" onClick={() => onNavigate('focus')}>
         <Icon name="play" size={16} />
-        <span>{timerRunning ? 'กลับไปยังการต่อสู้ที่กำลังเดินอยู่' : 'เข้าสู่ลานโฟกัส · เริ่มจับเวลา'}</span>
+        <span>
+          {timerRunning
+            ? tx(lang, 'กลับไปยังการต่อสู้ที่กำลังเดินอยู่', 'Return to Active Battle')
+            : tx(lang, 'เข้าสู่ลานโฟกัส · เริ่มจับเวลา', 'Enter Focus Arena · Start Timer')}
+        </span>
       </button>
 
       {/* Focus Tasks / To-Do Quests */}
       <section>
         <div className="section-header">
-          <h3 className="font-display section-title">ภารกิจงานวันนี้</h3>
+          <h3 className="font-display section-title">{tx(lang, 'ภารกิจงานวันนี้', "Today's Quest Tasks")}</h3>
           <button
             id="toggleAddTaskBtn"
             className="btn-subtle"
@@ -341,7 +360,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             onClick={() => setShowAddTask((v) => !v)}
           >
             <Icon name={showAddTask ? 'x' : 'plus'} size={13} />
-            <span>{showAddTask ? 'ปิด' : 'เพิ่มงาน'}</span>
+            <span>{showAddTask ? tx(lang, 'ปิด', 'Close') : tx(lang, 'เพิ่มงาน', 'Add Task')}</span>
           </button>
         </div>
 
@@ -357,13 +376,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
               maxLength={60}
               value={newTaskTitle}
               onChange={(e) => setNewTaskTitle(e.target.value)}
-              placeholder="เช่น สรุปชีววิทยา บทที่ 4, ทำโจทย์คณิต 10 ข้อ"
+              placeholder={tx(lang, 'เช่น สรุปชีววิทยา บทที่ 4, ทำโจทย์คณิต 10 ข้อ', 'e.g. Summarize Chapter 4, Solve 10 math problems')}
               className="text-input"
               autoFocus
             />
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text-secondary)' }}>
-                <span>เป้าหมาย:</span>
+                <span>{tx(lang, 'เป้าหมาย:', 'Target:')}</span>
                 {[1, 2, 3, 4].map((n) => (
                   <button
                     key={n}
@@ -379,7 +398,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       border: `1px solid ${newTaskPomos === n ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
                     }}
                   >
-                    {n} รอบ
+                    {tx(lang, `${n} รอบ`, `${n}x`)}
                   </button>
                 ))}
               </div>
@@ -394,7 +413,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   fontWeight: 700,
                 }}
               >
-                บันทึก
+                {tx(lang, 'บันทึก', 'Save')}
               </button>
             </div>
           </form>
@@ -403,12 +422,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div className="surface-card" style={{ overflow: 'hidden' }}>
           {state.tasks.length === 0 ? (
             <div style={{ padding: 16, textAlign: 'center', fontSize: 12, color: 'var(--text-muted)' }}>
-              ยังไม่มีรายการงาน กด &quot;เพิ่มงาน&quot; เพื่อผูกเป้าหมายจริงกับรอบโฟกัส (+โบนัสเมื่อทำเสร็จ)
+              {tx(
+                lang,
+                'ยังไม่มีรายการงาน กด "เพิ่มงาน" เพื่อผูกเป้าหมายจริงกับรอบโฟกัส (+โบนัสเมื่อทำเสร็จ)',
+                'No quest tasks yet. Tap "Add Task" to link a real goal to your sessions (+bonus upon completion).'
+              )}
             </div>
           ) : (
             state.tasks.map((task, idx) => {
               const isSelected = state.activeTaskId === task.id && !task.done;
-              const catLabel = FOCUS_CATEGORIES.find((c) => c.id === task.categoryId)?.label || 'โฟกัส';
+              const catObj = FOCUS_CATEGORIES.find((c) => c.id === task.categoryId);
+              const catLabel = catObj
+                ? localizeFocusCategory(catObj.id, catObj.label, catObj.en, lang)
+                : tx(lang, 'โฟกัส', 'Focus');
               return (
                 <div
                   key={task.id}
@@ -423,7 +449,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 >
                   <button
                     onClick={() => onToggleTaskDone(task.id)}
-                    aria-label="ทำเครื่องหมายว่าเสร็จ"
+                    aria-label={tx(lang, 'ทำเครื่องหมายว่าเสร็จ', 'Mark completed')}
                     style={{
                       width: 24,
                       height: 24,
@@ -460,15 +486,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2, display: 'flex', gap: 8 }}>
                       <span>{catLabel}</span>
                       <span className="tabular-nums" style={{ color: isSelected ? 'var(--text-gold-accent)' : 'var(--text-muted)', fontWeight: 600 }}>
-                        {task.completedPomodoros}/{task.targetPomodoros} รอบ
+                        {task.completedPomodoros}/{task.targetPomodoros} {tx(lang, 'รอบ', 'rounds')}
                       </span>
-                      {isSelected && <span style={{ color: 'var(--text-gold-accent)', fontWeight: 600 }}>· ผูกอยู่</span>}
+                      {isSelected && (
+                        <span style={{ color: 'var(--text-gold-accent)', fontWeight: 600 }}>
+                          · {tx(lang, 'ผูกอยู่', 'Linked')}
+                        </span>
+                      )}
                     </div>
                   </button>
 
                   <button
                     onClick={() => onDeleteTask(task.id)}
-                    aria-label="ลบงาน"
+                    aria-label={tx(lang, 'ลบงาน', 'Delete task')}
                     style={{ color: 'var(--text-muted)', padding: 4 }}
                   >
                     <Icon name="trash" size={14} />
@@ -483,9 +513,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
       {/* Daily Quests */}
       <section>
         <div className="section-header">
-          <h3 className="font-display section-title">กระดานภารกิจรายวัน</h3>
+          <h3 className="font-display section-title">{tx(lang, 'กระดานภารกิจรายวัน', 'Daily Quest Board')}</h3>
           <span className="section-meta">
-            {completedQuestsCount} / {DAILY_QUESTS_DEF.length} สำเร็จ
+            {completedQuestsCount} / {DAILY_QUESTS_DEF.length} {tx(lang, 'สำเร็จ', 'Done')}
           </span>
         </div>
         <div className="surface-card" style={{ overflow: 'hidden' }}>
@@ -493,6 +523,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             const prog = q.getProgress(state);
             const done = prog >= q.target;
             const claimed = !!state.claimedQuests[q.id];
+            const qLoc = localizeQuest(q, lang);
             return (
               <div
                 key={q.id}
@@ -521,8 +552,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   <Icon name={q.icon} size={16} />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700 }}>{q.thTitle}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{q.desc}</div>
+                  <div style={{ fontSize: 13, fontWeight: 700 }}>{qLoc.title}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{qLoc.desc}</div>
                   <div style={{ display: 'flex', gap: 10, fontSize: 11, marginTop: 4, fontWeight: 700 }}>
                     <span style={{ color: 'var(--text-gold-accent)' }}>+{q.xp} XP</span>
                     <span style={{ color: 'var(--text-sky-accent)' }}>+{q.shards} Shards</span>
@@ -532,7 +563,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   {claimed ? (
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--text-emerald-accent)', fontWeight: 700 }}>
                       <Icon name="check-circle-2" size={14} />
-                      รับแล้ว
+                      {tx(lang, 'รับแล้ว', 'Claimed')}
                     </span>
                   ) : done ? (
                     <button
@@ -546,7 +577,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         fontWeight: 700,
                       }}
                     >
-                      รับรางวัล
+                      {tx(lang, 'รับรางวัล', 'Claim')}
                     </button>
                   ) : (
                     <span className="tabular-nums" style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 700 }}>
@@ -563,11 +594,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
       {/* Current Encounter Preview */}
       <section>
         <div className="section-header">
-          <h3 className="font-display section-title">ศัตรูที่กำลังเผชิญหน้า</h3>
+          <h3 className="font-display section-title">{tx(lang, 'ศัตรูที่กำลังเผชิญหน้า', 'Current Encounter')}</h3>
           <span className="section-meta">
             {enc.isEndless
-              ? `ENDLESS · ชั้น ${enc.endlessFloor}`
-              : `บทที่ ${enc.chapterRoman} · ด่าน ${enc.indexInChapter}/${enc.totalInChapter}`}
+              ? tx(lang, `ENDLESS · ชั้น ${enc.endlessFloor}`, `ENDLESS · Floor ${enc.endlessFloor}`)
+              : tx(lang, `บทที่ ${enc.chapterRoman} · ด่าน ${enc.indexInChapter}/${enc.totalInChapter}`, `Ch. ${enc.chapterRoman} · Stage ${enc.indexInChapter}/${enc.totalInChapter}`)}
           </span>
         </div>
         <button
@@ -584,9 +615,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <Icon name="chevron-right" size={16} style={{ color: 'var(--text-muted)' }} />
           </div>
           <div className="font-display" style={{ fontSize: 21, fontWeight: 700, marginTop: 8, color: 'var(--text-main)' }}>
-            {enc.thName}
+            {encLoc.name}
           </div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{enc.name}</div>
+          {lang !== 'en' && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{enc.name}</div>}
           <div style={{ marginTop: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-secondary)', marginBottom: 5, fontWeight: 600 }}>
               <span className="tabular-nums">

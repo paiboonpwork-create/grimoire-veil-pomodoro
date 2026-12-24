@@ -1,3 +1,4 @@
+import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -154,5 +155,39 @@ export async function releaseWakeLock(): Promise<void> {
     wakeLockSentinel = null;
   } catch {
     wakeLockSentinel = null;
+  }
+}
+
+export function registerBackButtonHandler(onBack: () => void): () => void {
+  let removed = false;
+  let listenerHandle: { remove: () => Promise<void> } | null = null;
+
+  if (isNativePlatform()) {
+    void CapApp.addListener('backButton', () => {
+      if (!removed) onBack();
+    }).then((h) => {
+      if (removed) {
+        void h.remove();
+      } else {
+        listenerHandle = h;
+      }
+    });
+  }
+
+  return () => {
+    removed = true;
+    if (listenerHandle) {
+      void listenerHandle.remove();
+      listenerHandle = null;
+    }
+  };
+}
+
+export async function exitNativeApp(): Promise<void> {
+  if (!isNativePlatform()) return;
+  try {
+    await CapApp.exitApp();
+  } catch {
+    // ignore
   }
 }

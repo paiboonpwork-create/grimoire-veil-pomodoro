@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import type { ClassRank, EnemyArtKind, FlatEncounter, MageClass, SpellSlot, ThemeMode } from '../types/game';
+import { localizeEncounter } from '../i18n/translations';
+import type { AppLanguage, ClassRank, EnemyArtKind, FlatEncounter, MageClass, SpellSlot, ThemeMode } from '../types/game';
 import {
   CANVAS_H,
   CANVAS_W,
@@ -22,6 +23,7 @@ interface PixelBattleCanvasProps {
   timerPaused: boolean;
   armedSpellSlot: SpellSlot;
   themeMode: ThemeMode;
+  lang?: AppLanguage;
   lastHitEffect: { damage: number; isCrit: boolean; key: number } | null;
 }
 
@@ -73,6 +75,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   timerPaused,
   armedSpellSlot,
   themeMode,
+  lang = 'th',
   lastHitEffect,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -497,7 +500,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
 
         <div style={{ textAlign: 'right', minWidth: 0, flex: '1 1 auto', maxWidth: '38%' }}>
           <div style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-crimson-accent)' }}>
-            {encounter.thName}
+            {localizeEncounter(encounter, lang).name}
           </div>
         </div>
       </div>

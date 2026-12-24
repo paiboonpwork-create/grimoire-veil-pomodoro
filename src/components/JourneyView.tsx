@@ -9,7 +9,8 @@ import {
   getTierMeta,
   isStoryCompleted,
 } from '../engine/gameLogic';
-import type { GameState } from '../types/game';
+import { localizeChapterName, localizeEncounter, tx } from '../i18n/translations';
+import type { AppLanguage, GameState } from '../types/game';
 import { Icon } from './Icon';
 
 interface JourneyViewProps {
@@ -25,6 +26,7 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
 }) => {
   const [viewMode, setViewMode] = useState<'campaign' | 'bestiary'>('campaign');
 
+  const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
   const currentEnc = getCurrentEncounter(state);
   const allFlat = getAllEncountersFlat();
   const endlessUnlocked = isStoryCompleted(state);
@@ -51,7 +53,8 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
           flatIndex: firstInChapIdx,
         };
 
-  const tierMeta = getTierMeta(featuredEnc.tier);
+  const featuredLoc = localizeEncounter(featuredEnc, lang);
+  const tierMeta = getTierMeta(featuredEnc.tier, lang);
   const isFeaturedDefeated = !viewingEndless && state.defeatedBossIds.includes(featuredEnc.id);
   const isFeaturedLocked = viewingEndless ? !endlessUnlocked : featuredEnc.flatIndex > state.currentEncounterIndex;
   const currentDmg = isFeaturedDefeated
@@ -69,8 +72,8 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
   return (
     <div className="tab-enter" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <header>
-        <p className="eyebrow">5 บทผจญภัย · คัมภีร์อสูร & หอคอยอนันต์</p>
-        <h1 className="font-display page-title">แผนที่ผจญภัย</h1>
+        <p className="eyebrow">{tx(lang, '5 บทผจญภัย · คัมภีร์อสูร & หอคอยอนันต์', '5 CHAPTERS · BESTIARY & ENDLESS TOWER')}</p>
+        <h1 className="font-display page-title">{tx(lang, 'แผนที่ผจญภัย', 'Adventure Map')}</h1>
       </header>
 
       {/* Campaign vs Bestiary Switcher */}
@@ -80,14 +83,14 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
           onClick={() => setViewMode('campaign')}
           className={`segmented-btn ${viewMode === 'campaign' ? 'active' : ''}`}
         >
-          เส้นทางผจญภัย (30 ด่าน)
+          {tx(lang, 'เส้นทางผจญภัย (30 ด่าน)', 'Campaign (30 Stages)')}
         </button>
         <button
           id="journeyTabBestiary"
           onClick={() => setViewMode('bestiary')}
           className={`segmented-btn ${viewMode === 'bestiary' ? 'active' : ''}`}
         >
-          คัมภีร์อสูร ({discoveredCount}/{allFlat.length})
+          {tx(lang, `คัมภีร์อสูร (${discoveredCount}/${allFlat.length})`, `Bestiary (${discoveredCount}/${allFlat.length})`)}
         </button>
       </div>
 
@@ -95,9 +98,11 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div className="surface-card surface-card-gold" style={{ padding: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-gold-accent)' }}>GRIMOIRE BESTIARY · คัมภีร์อสูร</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-gold-accent)' }}>
+                {tx(lang, 'GRIMOIRE BESTIARY · คัมภีร์อสูร', 'GRIMOIRE BESTIARY')}
+              </div>
               <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
-                บันทึกข้อมูลจุดอ่อน ตำนาน และจำนวนครั้งที่ปราบมอนสเตอร์ทุกตน
+                {tx(lang, 'บันทึกข้อมูลจุดอ่อน ตำนาน และจำนวนครั้งที่ปราบมอนสเตอร์ทุกตน', 'Records weaknesses, lore, and defeat counts for every foe.')}
               </div>
             </div>
             <div className="tabular-nums" style={{ fontSize: 19, fontWeight: 800, color: 'var(--text-gold-accent)', paddingLeft: 8 }}>
@@ -109,7 +114,8 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
             const defeated = state.defeatedBossIds.includes(enc.id);
             const seen = enc.flatIndex <= state.currentEncounterIndex || defeated || endlessUnlocked;
             const kills = state.bestiaryKills[enc.id] || (defeated ? 1 : 0);
-            const tMeta = getTierMeta(enc.tier);
+            const tMeta = getTierMeta(enc.tier, lang);
+            const encLoc = localizeEncounter(enc, lang);
 
             return (
               <div
@@ -133,7 +139,7 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
                 >
                   <img
                     src={getEncounterImage(enc)}
-                    alt={seen ? enc.name : 'Unknown'}
+                    alt={seen ? encLoc.name : 'Unknown'}
                     className="boss-blend"
                     style={{
                       width: '92%',
@@ -146,27 +152,31 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <span className={`tier-badge ${tMeta.colorClass}`} style={{ padding: '1px 7px', fontSize: 9 }}>
-                      บท {enc.chapterRoman} · {tMeta.label}
+                      {tx(lang, `บท ${enc.chapterRoman}`, `Ch. ${enc.chapterRoman}`)} · {tMeta.label}
                     </span>
                     <span className="tabular-nums" style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>
                       {enc.maxHp} HP
                     </span>
                   </div>
                   <div className="font-display" style={{ fontSize: 17, fontWeight: 700, marginTop: 2, color: 'var(--text-main)' }}>
-                    {seen ? enc.thName : '??? (ยังไม่ค้นพบ)'}
+                    {seen ? encLoc.name : tx(lang, '??? (ยังไม่ค้นพบ)', '??? (Undiscovered)')}
                   </div>
                   {seen ? (
                     <>
                       <div style={{ fontSize: 10, color: 'var(--text-emerald-accent)', fontWeight: 700, marginTop: 2 }}>
-                        แพ้ทาง: โหมด &quot;{getCategoryLabel(enc.weaknessCategory)}&quot; (+20% ดาเมจ)
+                        {tx(
+                          lang,
+                          `แพ้ทาง: โหมด "${getCategoryLabel(enc.weaknessCategory, lang)}" (+20% ดาเมจ)`,
+                          `Weakness: "${getCategoryLabel(enc.weaknessCategory, lang)}" (+20% DMG)`
+                        )}
                       </div>
                       <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.4 }}>
-                        {enc.lore}
+                        {encLoc.lore}
                       </div>
                     </>
                   ) : (
                     <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
-                      พิชิตด่านก่อนหน้าเพื่อเปิดเผยข้อมูลอสูรตนนี้
+                      {tx(lang, 'พิชิตด่านก่อนหน้าเพื่อเปิดเผยข้อมูลอสูรตนนี้', 'Defeat earlier stages to reveal this creature.')}
                     </div>
                   )}
                 </div>
@@ -182,10 +192,12 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
                         color: 'var(--chip-emerald-text)',
                       }}
                     >
-                      ปราบ {kills}
+                      {tx(lang, `ปราบ ${kills}`, `Slain ${kills}`)}
                     </span>
                   ) : seen ? (
-                    <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-gold-accent)' }}>กำลังสู้</span>
+                    <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-gold-accent)' }}>
+                      {tx(lang, 'กำลังสู้', 'Active')}
+                    </span>
                   ) : (
                     <Icon name="lock" size={14} style={{ color: 'var(--text-muted)' }} />
                   )}
@@ -251,16 +263,35 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
           {!viewingEndless ? (
             <section className="surface-card" style={{ padding: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 10 }}>
-                <span>บทที่ {viewChapter.roman} · {viewChapter.name}</span>
-                <span>ด่าน {featuredEnc.indexInChapter} / {viewChapter.encounters.length}</span>
+                <span>
+                  {tx(lang, `บทที่ ${viewChapter.roman}`, `CHAPTER ${viewChapter.roman}`)} · {localizeChapterName(viewChapter, lang)}
+                </span>
+                <span>
+                  {tx(lang, `ด่าน ${featuredEnc.indexInChapter} / ${viewChapter.encounters.length}`, `STAGE ${featuredEnc.indexInChapter} / ${viewChapter.encounters.length}`)}
+                </span>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 5 }}>
                 {viewChapter.encounters.map((e, i) => {
                   const fIdx = firstInChapIdx + i;
                   const done = state.defeatedBossIds.includes(e.id);
                   const cur = fIdx === state.currentEncounterIndex && !done && !endlessUnlocked;
-                  const tMeta = getTierMeta(e.tier);
-                  const shortLbl = e.tier === 'monster' ? 'มอน' : e.tier === 'elite' ? 'ชั้นสูง' : e.tier === 'miniboss' ? 'มินิ' : 'บอส';
+                  const tMeta = getTierMeta(e.tier, lang);
+                  const shortLbl =
+                    lang === 'en'
+                      ? e.tier === 'monster'
+                        ? 'Foe'
+                        : e.tier === 'elite'
+                          ? 'Elite'
+                          : e.tier === 'miniboss'
+                            ? 'Mini'
+                            : 'Boss'
+                      : e.tier === 'monster'
+                        ? 'มอน'
+                        : e.tier === 'elite'
+                          ? 'ชั้นสูง'
+                          : e.tier === 'miniboss'
+                            ? 'มินิ'
+                            : 'บอส';
                   return (
                     <div
                       key={e.id}
@@ -287,13 +318,13 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
               <div>
                 <p className="eyebrow">ENDLESS ASCENSION TOWER</p>
                 <div className="font-display" style={{ fontSize: 20, fontWeight: 700, marginTop: 2 }}>
-                  หอคอยอนันต์ · ชั้นที่ {state.endlessFloor}
+                  {tx(lang, `หอคอยอนันต์ · ชั้นที่ ${state.endlessFloor}`, `Endless Tower · Floor ${state.endlessFloor}`)}
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>พิชิตแล้ว</div>
+                <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>{tx(lang, 'พิชิตแล้ว', 'Cleared')}</div>
                 <div className="tabular-nums" style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-gold-accent)' }}>
-                  {state.endlessClearedCount} ชั้น
+                  {tx(lang, `${state.endlessClearedCount} ชั้น`, `${state.endlessClearedCount}F`)}
                 </div>
               </div>
             </section>
@@ -309,7 +340,7 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
             <div className="enemy-stage-orb">
               <img
                 src={getEncounterImage(featuredEnc)}
-                alt={featuredEnc.name}
+                alt={featuredLoc.name}
                 className="boss-blend animate-float"
                 style={{
                   width: '100%',
@@ -321,9 +352,11 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
             </div>
 
             <h2 className="font-display" style={{ fontSize: 27, fontWeight: 700, margin: '10px 0 0', lineHeight: 1.15 }}>
-              {featuredEnc.thName}
+              {featuredLoc.name}
             </h2>
-            <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '3px 0 0', fontWeight: 600 }}>{featuredEnc.name}</p>
+            {lang !== 'en' && (
+              <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '3px 0 0', fontWeight: 600 }}>{featuredEnc.name}</p>
+            )}
             <div
               style={{
                 display: 'inline-flex',
@@ -340,17 +373,23 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
               }}
             >
               <Icon name="swords" size={12} />
-              <span>แพ้ทางโหมด: {getCategoryLabel(featuredEnc.weaknessCategory)} (+20% ดาเมจ)</span>
+              <span>
+                {tx(
+                  lang,
+                  `แพ้ทางโหมด: ${getCategoryLabel(featuredEnc.weaknessCategory, lang)} (+20% ดาเมจ)`,
+                  `Weakness: ${getCategoryLabel(featuredEnc.weaknessCategory, lang)} (+20% Damage)`
+                )}
+              </span>
             </div>
             <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '10px 0 0', maxWidth: 360, lineHeight: 1.6 }}>
-              {featuredEnc.lore}
+              {featuredLoc.lore}
             </p>
           </section>
 
           {/* HP Progress Card */}
           <section className="surface-card" style={{ padding: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-muted)', fontWeight: 700 }}>
-              <span>ความคืบหน้าการต่อสู้</span>
+              <span>{tx(lang, 'ความคืบหน้าการต่อสู้', 'Battle Progress')}</span>
               <span style={{ color: 'var(--text-gold-accent)' }}>
                 +{featuredEnc.rewardXp} XP · +{featuredEnc.rewardShards} Shards
               </span>
@@ -366,32 +405,33 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
             </div>
             <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '8px 0 0', fontWeight: 500 }}>
               {isFeaturedDefeated
-                ? 'พิชิตด่านนี้สำเร็จแล้ว!'
+                ? tx(lang, 'พิชิตด่านนี้สำเร็จแล้ว!', 'Stage cleared!')
                 : isFeaturedLocked
                   ? viewingEndless
-                    ? 'ปลดล็อกหอคอยอนันต์เมื่อพิชิตบทที่ V (มังกรดารา) สำเร็จ'
-                    : 'ปลดล็อกเมื่อปราบด่านก่อนหน้าสำเร็จ'
-                  : `เหลือพลังชีวิต ${hpRemaining} HP · สะสมดาเมจจากการโฟกัส`}
+                    ? tx(lang, 'ปลดล็อกหอคอยอนันต์เมื่อพิชิตบทที่ V (มังกรดารา) สำเร็จ', 'Unlock Endless Tower by defeating Chapter V (Astral Wyrm).')
+                    : tx(lang, 'ปลดล็อกเมื่อปราบด่านก่อนหน้าสำเร็จ', 'Unlocks after defeating the previous stage.')
+                  : tx(lang, `เหลือพลังชีวิต ${hpRemaining} HP · สะสมดาเมจจากการโฟกัส`, `${hpRemaining} HP remaining · Deal damage by completing focus sessions.`)}
             </p>
           </section>
 
           <button id="journeyFocusBtn" className="btn-gold" onClick={onGoFocus}>
             <Icon name="swords" size={16} />
-            <span>ไปที่ลานโฟกัสเพื่อต่อสู้</span>
+            <span>{tx(lang, 'ไปที่ลานโฟกัสเพื่อต่อสู้', 'Enter Focus Arena to Battle')}</span>
           </button>
 
           {/* Full Chapter Stage List */}
           {!viewingEndless && (
             <section className="surface-card" style={{ padding: 16 }}>
               <p className="eyebrow" style={{ color: 'var(--text-muted)', marginBottom: 10 }}>
-                เส้นทางประจำบทที่ {viewChapter.roman} ({viewChapter.encounters.length} ด่าน)
+                {tx(lang, `เส้นทางประจำบทที่ ${viewChapter.roman} (${viewChapter.encounters.length} ด่าน)`, `CHAPTER ${viewChapter.roman} PATH (${viewChapter.encounters.length} STAGES)`)}
               </p>
               {viewChapter.encounters.map((e, i) => {
                 const fIdx = firstInChapIdx + i;
                 const defeated = state.defeatedBossIds.includes(e.id);
                 const isCur = fIdx === state.currentEncounterIndex && !defeated && !endlessUnlocked;
                 const locked = fIdx > state.currentEncounterIndex && !endlessUnlocked;
-                const tMeta = getTierMeta(e.tier);
+                const tMeta = getTierMeta(e.tier, lang);
+                const eLoc = localizeEncounter(e, lang);
 
                 return (
                   <div
@@ -414,7 +454,7 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
                           {e.maxHp} HP
                         </span>
                         <span style={{ fontSize: 10, color: 'var(--text-emerald-accent)', fontWeight: 700 }}>
-                          · แพ้ {getCategoryLabel(e.weaknessCategory)}
+                          · {tx(lang, 'แพ้', 'Weak:')} {getCategoryLabel(e.weaknessCategory, lang)}
                         </span>
                       </div>
                       <div
@@ -429,7 +469,7 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        {i + 1}. {e.thName}
+                        {i + 1}. {eLoc.name}
                       </div>
                     </div>
 
@@ -444,7 +484,7 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
                         color: defeated ? 'var(--chip-emerald-text)' : isCur ? 'var(--chip-gold-text)' : 'var(--text-muted)',
                       }}
                     >
-                      {defeated ? 'พิชิตแล้ว' : isCur ? 'กำลังสู้' : 'ล็อก'}
+                      {defeated ? tx(lang, 'พิชิตแล้ว', 'Cleared') : isCur ? tx(lang, 'กำลังสู้', 'Active') : tx(lang, 'ล็อก', 'Locked')}
                     </span>
                   </div>
                 );
