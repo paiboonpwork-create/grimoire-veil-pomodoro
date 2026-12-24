@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
   formatHoursMinutes,
   getAllEncountersFlat,
+  getClassDisplayInfo,
   getDayKeyOffset,
   getMageClass,
   getSpellCost,
@@ -14,6 +15,7 @@ interface ProfileViewProps {
   state: GameState;
   onUpdateProfile: (patch: Partial<GameState>) => void;
   onOpenClassModal: () => void;
+  onPromoteClass: () => void;
   onRequestNotifications: () => void;
   onExportSave: () => void;
   onImportSave: (jsonText: string) => void;
@@ -26,6 +28,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   state,
   onUpdateProfile,
   onOpenClassModal,
+  onPromoteClass,
   onRequestNotifications,
   onExportSave,
   onImportSave,
@@ -34,7 +37,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [openMilestone, setOpenMilestone] = useState<string | null>('foundations');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const cls = getMageClass(state.classId);
+  const classInfo = getClassDisplayInfo(state);
+  const cls = classInfo.cls;
   const neededXp = xpNeededForLevel(state.level);
   const xpPct = Math.min(100, Math.round((state.xp / neededXp) * 100));
   const focusDayProg = Math.min(10, state.todayMinutes);
@@ -84,7 +88,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         { name: 'ก้าวแรกแห่งสมาธิ', desc: 'โฟกัสสำเร็จครั้งแรก', done: state.totalSessions >= 1 },
         { name: 'ผู้สะสมปัญญา', desc: 'สะสมเวลาโฟกัสรวมครบ 60 นาที', done: state.totalMinutes >= 60 },
         { name: 'ปลดล็อกสกิลขั้นสูง', desc: 'ขึ้นสู่เลเวล 3', done: state.level >= 3 },
-        { name: 'ปลดล็อกเวทย์ท่าไม้ตาย', desc: 'ขึ้นสู่เลเวล 5', done: state.level >= 5 },
+        { name: 'ปลดล็อกเวทย์ท่าไม้ตาย & คลาสขั้น II', desc: 'ขึ้นสู่เลเวล 5', done: state.level >= 5 },
       ],
     },
     {
@@ -153,8 +157,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <img
             src={cls.image}
-            alt={cls.name}
-            style={{ width: 62, height: 62, borderRadius: 15, objectFit: 'cover', border: '2px solid var(--border-gold)' }}
+            alt={classInfo.name}
+            style={{ width: 62, height: 62, borderRadius: 15, objectFit: 'cover', border: `2px solid ${classInfo.rank > 1 ? classInfo.auraColor : 'var(--border-gold)'}` }}
           />
           <div style={{ flex: 1, minWidth: 0 }}>
             <input
@@ -179,29 +183,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 color: 'var(--text-main)',
               }}
             />
-            <div style={{ fontSize: 12, marginTop: 3, fontWeight: 700, color: cls.accent }}>
-              {cls.name} · Level {state.level}
+            <div style={{ fontSize: 12, marginTop: 3, fontWeight: 700, color: classInfo.auraColor }}>
+              {classInfo.name} · {classInfo.rankLabel} · Level {state.level}
             </div>
           </div>
         </div>
 
         <div style={{ display: 'grid', gap: 10 }}>
-          <div>
-            <label htmlFor="profileAppNameInput" className="eyebrow" style={{ display: 'block', marginBottom: 5 }}>
-              ชื่อแอปพลิเคชัน (แก้ไขได้เอง)
-            </label>
-            <input
-              id="profileAppNameInput"
-              type="text"
-              maxLength={30}
-              defaultValue={state.appName}
-              onBlur={(e) => {
-                const v = e.target.value.trim();
-                if (v && v !== state.appName) onUpdateProfile({ appName: v });
-              }}
-              className="text-input"
-            />
-          </div>
           <div>
             <label htmlFor="profileStatusInput" className="eyebrow" style={{ display: 'block', marginBottom: 5, color: 'var(--text-muted)' }}>
               ปณิธาน / สถานะปัจจุบัน
@@ -228,25 +216,130 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </section>
 
-      {/* Class Skills Card (4 Tiers) */}
-      <section className="surface-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {/* Class Evolution Tree (3 Tiers) + Class Skills */}
+      <section className="surface-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <div>
-            <p className="eyebrow">สกิลประจำสายอาชีพ (4 ระดับ)</p>
+            <p className="eyebrow">เส้นทางพัฒนาสายอาชีพ (3 ขั้น)</p>
             <h2 className="font-display" style={{ fontSize: 20, fontWeight: 700, margin: '2px 0 0' }}>
-              {cls.name} ({cls.enName})
+              {classInfo.name} ({classInfo.enName})
             </h2>
           </div>
           <button
             id="profileSwitchClassBtn"
             onClick={onOpenClassModal}
             className="btn-outline-gold"
-            style={{ padding: '7px 12px', fontSize: 11, borderRadius: 10 }}
+            style={{ padding: '7px 12px', fontSize: 11, borderRadius: 10, flexShrink: 0 }}
           >
             เปลี่ยนสาย (12)
           </button>
         </div>
 
+        {/* 3-Tier Evolution Ladder */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {/* Tier 1 (Base) */}
+          <div
+            className="surface-inset"
+            style={{
+              padding: '9px 11px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              borderColor: classInfo.rank === 1 ? 'var(--chip-gold-border)' : 'var(--border-subtle)',
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ fontSize: 9, fontWeight: 800, padding: '1px 6px', borderRadius: 99, background: 'var(--chip-emerald-bg)', color: 'var(--chip-emerald-text)' }}>
+                  ขั้น I · Lv.1
+                </span>
+                <span style={{ fontSize: 12, fontWeight: 700 }}>{cls.name}</span>
+              </div>
+              <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>{cls.enName} · {cls.roleTag}</div>
+            </div>
+            <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-emerald-accent)', flexShrink: 0 }}>
+              {classInfo.rank === 1 ? 'ปัจจุบัน' : 'ผ่านแล้ว'}
+            </span>
+          </div>
+
+          {/* Tier 2 (Lv.5) & Tier 3 (Lv.10) */}
+          {cls.evolutions.map((evo) => {
+            const achieved = classInfo.rank >= evo.rank;
+            const isNext = classInfo.nextEvo?.rank === evo.rank;
+            const canPromoteNow = isNext && state.level >= evo.unlockLevel;
+            return (
+              <div
+                key={evo.rank}
+                className="surface-inset"
+                style={{
+                  padding: '10px 11px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  background: achieved ? 'var(--selected-row-bg)' : canPromoteNow ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
+                  borderColor: achieved || canPromoteNow ? 'var(--chip-gold-border)' : 'var(--border-subtle)',
+                }}
+              >
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span
+                      style={{
+                        fontSize: 9,
+                        fontWeight: 800,
+                        padding: '1px 6px',
+                        borderRadius: 99,
+                        background: achieved ? 'var(--chip-emerald-bg)' : canPromoteNow ? 'var(--chip-gold-active-bg)' : 'var(--chip-muted-bg)',
+                        color: achieved ? 'var(--chip-emerald-text)' : canPromoteNow ? 'var(--chip-gold-active-text)' : 'var(--text-muted)',
+                      }}
+                    >
+                      ขั้น {evo.rank === 3 ? 'III' : 'II'} · Lv.{evo.unlockLevel}
+                    </span>
+                    <span style={{ fontSize: 12, fontWeight: 800, color: achieved || canPromoteNow ? 'var(--text-main)' : 'var(--text-secondary)' }}>
+                      {evo.name}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>{evo.enName}</div>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: achieved || canPromoteNow ? 'var(--text-gold-accent)' : 'var(--text-muted)', marginTop: 2 }}>
+                    ✦ {evo.bonusText} {evo.rank === 3 ? '· ชุดราชันย์ 64px + ปีก/วงเวทย์' : '· เปลี่ยนชุด+ผ้าคลุม 64px'}
+                  </div>
+                </div>
+
+                <div style={{ flexShrink: 0 }}>
+                  {achieved ? (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 800, color: 'var(--text-emerald-accent)' }}>
+                      <Icon name="check-circle-2" size={13} />
+                      {classInfo.rank === evo.rank ? 'ปัจจุบัน' : 'ผ่านแล้ว'}
+                    </span>
+                  ) : canPromoteNow ? (
+                    <button
+                      id="profilePromoteClassBtn"
+                      onClick={onPromoteClass}
+                      style={{
+                        padding: '6px 11px',
+                        borderRadius: 9,
+                        background: 'var(--chip-gold-active-bg)',
+                        color: 'var(--chip-gold-active-text)',
+                        fontSize: 11,
+                        fontWeight: 800,
+                      }}
+                    >
+                      เลื่อนขั้น!
+                    </button>
+                  ) : (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, color: 'var(--text-muted)' }}>
+                      <Icon name="lock" size={11} />
+                      Lv.{evo.unlockLevel}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* 4 Class Skills */}
         <div className="surface-inset" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 9, fontSize: 12 }}>
           <div>
             <strong style={{ color: 'var(--text-gold-accent)' }}>1. Passive — {cls.passiveName}:</strong>
@@ -254,7 +347,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
           <div className="divider-line" style={{ paddingTop: 8 }}>
             <strong style={{ color: 'var(--text-sky-accent)' }}>
-              2. Active Spell — {cls.activeSpell.name} ({getSpellCost(cls, 'basic', state.level)} MP):
+              2. Active Spell — {cls.activeSpell.name} ({getSpellCost(cls, 'basic', state.level, classInfo.rank)} MP):
             </strong>
             <p style={{ margin: '2px 0 0', color: 'var(--text-secondary)', fontSize: 11 }}>{cls.activeSpell.desc}</p>
           </div>
@@ -268,7 +361,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
           <div className="divider-line" style={{ paddingTop: 8 }}>
             <strong style={{ color: ultUnlocked ? 'var(--text-ult-accent)' : 'var(--text-muted)' }}>
-              4. Ultimate — {cls.ultimateSpell.name} ({getSpellCost(cls, 'ultimate', state.level)} MP) {ultUnlocked ? '(พร้อมใช้!)' : `(ล็อก: Lv.${cls.ultimateSpell.unlockLevel})`}:
+              4. Ultimate — {cls.ultimateSpell.name} ({getSpellCost(cls, 'ultimate', state.level, classInfo.rank)} MP) {ultUnlocked ? '(พร้อมใช้!)' : `(ล็อก: Lv.${cls.ultimateSpell.unlockLevel})`}:
             </strong>
             <p style={{ margin: '2px 0 0', color: ultUnlocked ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 11 }}>
               {cls.ultimateSpell.desc}

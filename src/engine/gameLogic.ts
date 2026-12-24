@@ -9,6 +9,8 @@ import {
 import type {
   ArmoryItem,
   ChestDropReward,
+  ClassEvolutionStage,
+  ClassRank,
   EnemyArtKind,
   EnemyTier,
   FlatEncounter,
@@ -41,20 +43,62 @@ export function xpNeededForLevel(lvl: number): number {
   return Math.round(150 * Math.pow(1.24, Math.max(0, lvl - 1)));
 }
 
+export function getClassRank(state: GameState, classId: MageClassId = state.classId): ClassRank {
+  const rank = state.classRanks?.[classId];
+  if (rank === 3) return 3;
+  if (rank === 2) return 2;
+  return 1;
+}
+
+export function getActiveEvolution(cls: MageClass, rank: ClassRank): ClassEvolutionStage | null {
+  if (rank === 2) return cls.evolutions[0];
+  if (rank === 3) return cls.evolutions[1];
+  return null;
+}
+
+export function getNextEvolution(cls: MageClass, rank: ClassRank): ClassEvolutionStage | null {
+  if (rank === 1) return cls.evolutions[0];
+  if (rank === 2) return cls.evolutions[1];
+  return null;
+}
+
+export function getClassDisplayInfo(state: GameState, classId: MageClassId = state.classId) {
+  const cls = getMageClass(classId);
+  const rank = getClassRank(state, classId);
+  const activeEvo = getActiveEvolution(cls, rank);
+  const nextEvo = getNextEvolution(cls, rank);
+  const canEvolve = !!nextEvo && state.level >= nextEvo.unlockLevel;
+  return {
+    cls,
+    rank,
+    rankLabel: rank === 3 ? 'RANK III' : rank === 2 ? 'RANK II' : 'RANK I',
+    name: activeEvo ? activeEvo.name : cls.name,
+    enName: activeEvo ? activeEvo.enName : cls.enName,
+    auraColor: activeEvo ? activeEvo.auraColor : cls.accent,
+    activeEvo,
+    nextEvo,
+    canEvolve,
+  };
+}
+
 export function getEffectiveMaxMana(state: GameState): number {
   const necroBonus = state.classId === 'necromancer' && state.level >= 3 ? 20 : 0;
-  return 100 + (state.talents.mana_reservoir || 0) * 15 + necroBonus;
+  const cls = getMageClass(state.classId);
+  const evo = getActiveEvolution(cls, getClassRank(state));
+  const evoMana = evo ? evo.manaBonus : 0;
+  return 100 + (state.talents.mana_reservoir || 0) * 15 + necroBonus + evoMana;
 }
 
 export function createInitialState(): GameState {
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     appName: 'GRIMOIRE VEIL',
     onboarded: false,
     heroName: 'Dexter',
     statusText: 'กำลังฝึกฝนสมาธิและพิชิตหอคอยแห่งปัญญา',
     primaryGoal: 'อ่านหนังสือ',
     classId: 'pyromancer',
+    classRanks: {},
     classesTried: ['pyromancer'],
     level: 1,
     xp: 0,
@@ -145,6 +189,10 @@ function normalizeAndMigrate(rawObj: Record<string, unknown>): GameState {
   const merged: GameState = {
     ...base,
     ...(rawObj as Partial<GameState>),
+    appName: 'GRIMOIRE VEIL',
+    classRanks: {
+      ...((rawObj.classRanks as Partial<Record<MageClassId, ClassRank>>) || {}),
+    },
     talents: {
       ...base.talents,
       ...((rawObj.talents as Partial<GameState['talents']>) || {}),
@@ -212,7 +260,7 @@ function normalizeAndMigrate(rawObj: Record<string, unknown>): GameState {
 
   merged.maxMana = getEffectiveMaxMana(merged);
   merged.mana = Math.min(merged.mana, merged.maxMana);
-  merged.schemaVersion = 4;
+  merged.schemaVersion = 5;
   return merged;
 }
 
@@ -256,15 +304,19 @@ export function getMageClass(id: MageClassId): MageClass {
   return MAGE_CLASSES.find((c) => c.id === id) || MAGE_CLASSES[0];
 }
 
-export function getSpellCost(cls: MageClass, slot: SpellSlot, level: number): number {
+export function getSpellCost(cls: MageClass, slot: SpellSlot, level: number, rank: ClassRank = 1): number {
   if (slot === 'none') return 0;
   let cost = slot === 'ultimate' ? cls.ultimateSpell.manaCost : cls.activeSpell.manaCost;
   if (cls.id === 'stormcaller' && level >= 3) cost = Math.max(15, cost - 10);
+  const evo = getActiveEvolution(cls, rank);
+  if (evo && evo.manaCostDiscount > 0) {
+    cost = Math.max(15, Math.round(cost * (1 - evo.manaCostDiscount)));
+  }
   return cost;
 }
 
-export function getActiveSpellCost(cls: MageClass, level: number): number {
-  return getSpellCost(cls, 'basic', level);
+export function getActiveSpellCost(cls: MageClass, level: number, rank: ClassRank = 1): number {
+  return getSpellCost(cls, 'basic', level, rank);
 }
 
 export function getAllEncountersFlat(): FlatEncounter[] {
@@ -398,6 +450,8 @@ export function calculateSessionRewards(
   rollRandomCrit = false
 ): SessionRewardPreview {
   const cls = getMageClass(state.classId);
+  const classRank = getClassRank(state);
+  const activeEvo = getActiveEvolution(cls, classRank);
   const equipped = getEquippedItems(state);
   const enc = getCurrentEncounter(state);
   const isMastery = state.level >= 3;
@@ -419,17 +473,21 @@ export function calculateSessionRewards(
   const talentCritChance = (state.talents.critical_eye || 0) * 0.06;
   const talentBossDmg = isBossOrMini ? (state.talents.boss_slayer || 0) * 0.08 : 0;
 
-  let xpMult = 1 + equipXp + talentXp + (hasFullSetBonus ? 0.1 : 0);
-  let dmgMult = 1 + equipDmg + talentDmg + talentBossDmg + (hasFullSetBonus ? 0.1 : 0);
-  let shardMult = 1 + equipShard + talentShard + (hasFullSetBonus ? 0.1 : 0);
+  let xpMult = 1 + equipXp + talentXp + (hasFullSetBonus ? 0.1 : 0) + (activeEvo?.xpBonus || 0);
+  let dmgMult = 1 + equipDmg + talentDmg + talentBossDmg + (hasFullSetBonus ? 0.1 : 0) + (activeEvo?.dmgBonus || 0);
+  let shardMult = 1 + equipShard + talentShard + (hasFullSetBonus ? 0.1 : 0) + (activeEvo?.shardBonus || 0);
   let flatDmg = 0;
   let flatXp = 0;
   let flatShards = 0;
   let bonusManaRestore = talentManaRegen;
   let isCrit = false;
-  let critChance = talentCritChance;
+  let critChance = talentCritChance + (activeEvo?.critBonus || 0);
   let critMultiplier = 1.5;
   const notes: string[] = [];
+
+  if (activeEvo) {
+    notes.push(`👑 คลาสขั้น ${activeEvo.rank === 3 ? 'III' : 'II'} (${activeEvo.name}): ${activeEvo.bonusText}`);
+  }
 
   if (hasFullSetBonus) {
     notes.push('✦ เซตครบ 3 ช่อง (Arcane Resonance): +10% XP, ดาเมจ และ Shards');

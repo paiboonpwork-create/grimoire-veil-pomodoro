@@ -1,3 +1,7 @@
+import { LofiBgmEngine, type BgmTrackId } from './lofiBgmEngine';
+
+export type { BgmTrackId };
+
 export type AmbientSoundId =
   // Color Noises & Brainwaves (8)
   | 'white_noise'
@@ -24,222 +28,9 @@ export type AmbientSoundId =
   | 'astral'
   | 'off';
 
-export type BgmTrackId =
-  | 'sanctum'
-  | 'tavern_hearth'
-  | 'starlight_study'
-  | 'emerald_meadow'
-  | 'elven_glade'
-  | 'sakura_shrine'
-  | 'crystal_cavern'
-  | 'clockwork_observatory'
-  | 'academy_lofi'
-  | 'boss_sanctum'
-  | 'dragon_horizon'
-  | 'midnight_cathedral'
-  | 'off';
-
-type BgmTimbre =
-  | 'harp'
-  | 'lute'
-  | 'celesta'
-  | 'flute'
-  | 'koto'
-  | 'crystal'
-  | 'musicbox'
-  | 'rhodes'
-  | 'battle'
-  | 'epic'
-  | 'cathedral';
-
-interface ChordStep {
-  pad: number[];
-  arp: number[];
-  bass: number;
-}
-
-interface BgmTrackConfig {
-  tempoMs: number;
-  timbre: BgmTimbre;
-  delayTime: number;
-  feedback: number;
-  padLevel: number;
-  steps: ChordStep[];
-}
-
-const BGM_PROGRESSIONS: Record<Exclude<BgmTrackId, 'off'>, BgmTrackConfig> = {
-  // 1. D Dorian warm fantasy harp & velvet pad (Dm9 -> Cmaj7 -> Bbmaj7 -> A7sus4)
-  sanctum: {
-    tempoMs: 560,
-    timbre: 'harp',
-    delayTime: 0.28,
-    feedback: 0.28,
-    padLevel: 0.06,
-    steps: [
-      { bass: 146.83, pad: [293.66, 349.23, 440.0, 523.25], arp: [293.66, 440.0, 523.25, 659.25, 587.33, 523.25, 440.0, 349.23] },
-      { bass: 130.81, pad: [261.63, 329.63, 392.0, 493.88], arp: [261.63, 392.0, 493.88, 659.25, 587.33, 493.88, 392.0, 329.63] },
-      { bass: 116.54, pad: [233.08, 293.66, 349.23, 440.0], arp: [233.08, 349.23, 440.0, 587.33, 523.25, 440.0, 349.23, 293.66] },
-      { bass: 110.0, pad: [220.0, 293.66, 329.63, 392.0], arp: [220.0, 329.63, 392.0, 587.33, 523.25, 440.0, 392.0, 329.63] },
-    ],
-  },
-  // 2. Cozy RPG Evening Tavern lute (Gm -> F -> Eb -> Dsus4)
-  tavern_hearth: {
-    tempoMs: 500,
-    timbre: 'lute',
-    delayTime: 0.24,
-    feedback: 0.22,
-    padLevel: 0.055,
-    steps: [
-      { bass: 98.0, pad: [196.0, 233.08, 293.66, 349.23], arp: [392.0, 466.16, 587.33, 523.25, 466.16, 392.0, 349.23, 293.66] },
-      { bass: 87.31, pad: [174.61, 220.0, 261.63, 349.23], arp: [349.23, 440.0, 523.25, 587.33, 523.25, 440.0, 349.23, 261.63] },
-      { bass: 77.78, pad: [155.56, 196.0, 233.08, 293.66], arp: [311.13, 392.0, 466.16, 587.33, 466.16, 392.0, 311.13, 233.08] },
-      { bass: 73.42, pad: [146.83, 220.0, 293.66, 329.63], arp: [293.66, 392.0, 440.0, 587.33, 523.25, 440.0, 349.23, 293.66] },
-    ],
-  },
-  // 3. Ultra-calm Starlight Library celesta & soft Rhodes chords (Am9 -> Fmaj9 -> Cmaj9 -> G6)
-  starlight_study: {
-    tempoMs: 720,
-    timbre: 'celesta',
-    delayTime: 0.38,
-    feedback: 0.34,
-    padLevel: 0.06,
-    steps: [
-      { bass: 110.0, pad: [220.0, 261.63, 329.63, 493.88], arp: [440.0, 523.25, 659.25, 493.88, 659.25, 783.99, 659.25, 523.25] },
-      { bass: 87.31, pad: [174.61, 220.0, 261.63, 392.0], arp: [349.23, 440.0, 523.25, 659.25, 523.25, 659.25, 523.25, 440.0] },
-      { bass: 130.81, pad: [261.63, 329.63, 392.0, 587.33], arp: [523.25, 659.25, 783.99, 587.33, 659.25, 523.25, 392.0, 329.63] },
-      { bass: 98.0, pad: [196.0, 246.94, 329.63, 392.0], arp: [392.0, 493.88, 659.25, 587.33, 493.88, 392.0, 329.63, 293.66] },
-    ],
-  },
-  // 4. Sunlit Emerald Meadow — pastoral RPG village flute & bright F Lydian chords
-  emerald_meadow: {
-    tempoMs: 540,
-    timbre: 'flute',
-    delayTime: 0.27,
-    feedback: 0.24,
-    padLevel: 0.055,
-    steps: [
-      { bass: 87.31, pad: [174.61, 220.0, 261.63, 329.63], arp: [349.23, 440.0, 523.25, 659.25, 587.33, 523.25, 440.0, 392.0] },
-      { bass: 98.0, pad: [196.0, 246.94, 293.66, 392.0], arp: [392.0, 493.88, 587.33, 659.25, 587.33, 493.88, 440.0, 392.0] },
-      { bass: 110.0, pad: [220.0, 261.63, 329.63, 392.0], arp: [440.0, 523.25, 659.25, 783.99, 659.25, 587.33, 523.25, 440.0] },
-      { bass: 130.81, pad: [261.63, 329.63, 392.0, 493.88], arp: [523.25, 659.25, 587.33, 523.25, 440.0, 392.0, 440.0, 523.25] },
-    ],
-  },
-  // 5. Elven Glade — mystical shimmering harp in E minor / G major
-  elven_glade: {
-    tempoMs: 600,
-    timbre: 'harp',
-    delayTime: 0.34,
-    feedback: 0.35,
-    padLevel: 0.06,
-    steps: [
-      { bass: 82.41, pad: [164.81, 246.94, 293.66, 392.0], arp: [329.63, 392.0, 493.88, 587.33, 659.25, 587.33, 493.88, 392.0] },
-      { bass: 98.0, pad: [196.0, 246.94, 293.66, 369.99], arp: [392.0, 493.88, 587.33, 739.99, 659.25, 587.33, 493.88, 392.0] },
-      { bass: 130.81, pad: [261.63, 329.63, 392.0, 493.88], arp: [523.25, 493.88, 392.0, 329.63, 392.0, 493.88, 587.33, 493.88] },
-      { bass: 123.47, pad: [246.94, 293.66, 369.99, 493.88], arp: [493.88, 587.33, 739.99, 659.25, 587.33, 493.88, 369.99, 329.63] },
-    ],
-  },
-  // 6. Sakura Shrine — serene Japanese Hirajoshi pentatonic koto (A, B, C, E, F)
-  sakura_shrine: {
-    tempoMs: 640,
-    timbre: 'koto',
-    delayTime: 0.32,
-    feedback: 0.3,
-    padLevel: 0.05,
-    steps: [
-      { bass: 110.0, pad: [220.0, 261.63, 329.63, 440.0], arp: [440.0, 493.88, 523.25, 659.25, 698.46, 659.25, 523.25, 440.0] },
-      { bass: 87.31, pad: [174.61, 220.0, 261.63, 329.63], arp: [349.23, 440.0, 523.25, 659.25, 523.25, 493.88, 440.0, 349.23] },
-      { bass: 82.41, pad: [164.81, 246.94, 329.63, 349.23], arp: [329.63, 493.88, 523.25, 659.25, 880.0, 659.25, 523.25, 493.88] },
-      { bass: 110.0, pad: [220.0, 246.94, 329.63, 440.0], arp: [440.0, 523.25, 659.25, 523.25, 493.88, 440.0, 329.63, 261.63] },
-    ],
-  },
-  // 7. Crystal Cavern — echoing glacial crystal bells in C# minor / E major
-  crystal_cavern: {
-    tempoMs: 680,
-    timbre: 'crystal',
-    delayTime: 0.42,
-    feedback: 0.42,
-    padLevel: 0.055,
-    steps: [
-      { bass: 138.59, pad: [277.18, 329.63, 415.3, 493.88], arp: [554.37, 659.25, 830.61, 987.77, 830.61, 659.25, 554.37, 493.88] },
-      { bass: 110.0, pad: [220.0, 277.18, 329.63, 415.3], arp: [440.0, 554.37, 659.25, 830.61, 659.25, 554.37, 440.0, 329.63] },
-      { bass: 123.47, pad: [246.94, 311.13, 369.99, 493.88], arp: [493.88, 622.25, 739.99, 987.77, 739.99, 622.25, 493.88, 369.99] },
-      { bass: 103.83, pad: [207.65, 246.94, 311.13, 415.3], arp: [415.3, 493.88, 622.25, 830.61, 622.25, 493.88, 415.3, 329.63] },
-    ],
-  },
-  // 8. Clockwork Observatory — delicate 3/4 waltz musicbox in F minor / Ab major
-  clockwork_observatory: {
-    tempoMs: 470,
-    timbre: 'musicbox',
-    delayTime: 0.3,
-    feedback: 0.28,
-    padLevel: 0.05,
-    steps: [
-      { bass: 87.31, pad: [174.61, 207.65, 261.63, 349.23], arp: [523.25, 622.25, 698.46, 830.61, 698.46, 622.25] },
-      { bass: 103.83, pad: [207.65, 261.63, 311.13, 415.3], arp: [622.25, 783.99, 830.61, 932.33, 830.61, 783.99] },
-      { bass: 116.54, pad: [233.08, 277.18, 349.23, 466.16], arp: [587.33, 698.46, 830.61, 932.33, 830.61, 698.46] },
-      { bass: 130.81, pad: [261.63, 329.63, 392.0, 466.16], arp: [523.25, 659.25, 783.99, 698.46, 659.25, 523.25] },
-    ],
-  },
-  // 9. Arcane Academy Lo-Fi — cozy Rhodes electric piano jazz 9th chords (Dm9 -> G13 -> Cmaj9 -> A7b9)
-  academy_lofi: {
-    tempoMs: 580,
-    timbre: 'rhodes',
-    delayTime: 0.29,
-    feedback: 0.22,
-    padLevel: 0.07,
-    steps: [
-      { bass: 73.42, pad: [261.63, 329.63, 349.23, 440.0], arp: [293.66, 349.23, 440.0, 523.25, 659.25, 523.25, 440.0, 349.23] },
-      { bass: 98.0, pad: [246.94, 329.63, 349.23, 440.0], arp: [392.0, 493.88, 587.33, 659.25, 587.33, 493.88, 440.0, 392.0] },
-      { bass: 130.81, pad: [246.94, 293.66, 329.63, 392.0], arp: [329.63, 392.0, 493.88, 587.33, 659.25, 587.33, 493.88, 392.0] },
-      { bass: 110.0, pad: [220.0, 277.18, 329.63, 392.0], arp: [440.0, 554.37, 659.25, 587.33, 554.37, 440.0, 392.0, 329.63] },
-    ],
-  },
-  // 10. Arcane Duel — heroic motivating RPG focus battle theme (Dm -> Bb -> C -> A)
-  boss_sanctum: {
-    tempoMs: 360,
-    timbre: 'battle',
-    delayTime: 0.18,
-    feedback: 0.2,
-    padLevel: 0.055,
-    steps: [
-      { bass: 146.83, pad: [293.66, 349.23, 440.0], arp: [293.66, 440.0, 587.33, 523.25, 440.0, 523.25, 587.33, 659.25] },
-      { bass: 116.54, pad: [233.08, 293.66, 349.23], arp: [233.08, 349.23, 466.16, 587.33, 523.25, 466.16, 349.23, 440.0] },
-      { bass: 130.81, pad: [261.63, 329.63, 392.0], arp: [261.63, 392.0, 523.25, 659.25, 587.33, 523.25, 392.0, 440.0] },
-      { bass: 110.0, pad: [220.0, 277.18, 329.63], arp: [220.0, 329.63, 440.0, 554.37, 659.25, 554.37, 440.0, 329.63] },
-    ],
-  },
-  // 11. Dragon Horizon — sweeping noble RPG adventure overture (Cm -> Ab -> Eb -> Bb)
-  dragon_horizon: {
-    tempoMs: 440,
-    timbre: 'epic',
-    delayTime: 0.26,
-    feedback: 0.3,
-    padLevel: 0.065,
-    steps: [
-      { bass: 130.81, pad: [261.63, 311.13, 392.0, 523.25], arp: [261.63, 392.0, 523.25, 622.25, 587.33, 523.25, 392.0, 311.13] },
-      { bass: 103.83, pad: [207.65, 261.63, 311.13, 415.3], arp: [207.65, 311.13, 415.3, 523.25, 622.25, 523.25, 415.3, 311.13] },
-      { bass: 155.56, pad: [311.13, 392.0, 466.16, 622.25], arp: [311.13, 466.16, 622.25, 783.99, 698.46, 622.25, 466.16, 392.0] },
-      { bass: 116.54, pad: [233.08, 293.66, 349.23, 466.16], arp: [233.08, 349.23, 466.16, 587.33, 523.25, 466.16, 349.23, 293.66] },
-    ],
-  },
-  // 12. Midnight Cathedral — slow deep organ & choir pad for late-night deep work
-  midnight_cathedral: {
-    tempoMs: 820,
-    timbre: 'cathedral',
-    delayTime: 0.45,
-    feedback: 0.38,
-    padLevel: 0.075,
-    steps: [
-      { bass: 73.42, pad: [146.83, 220.0, 261.63, 349.23], arp: [293.66, 349.23, 440.0, 523.25, 440.0, 349.23] },
-      { bass: 65.41, pad: [130.81, 196.0, 261.63, 329.63], arp: [261.63, 329.63, 392.0, 523.25, 392.0, 329.63] },
-      { bass: 87.31, pad: [174.61, 220.0, 261.63, 349.23], arp: [349.23, 440.0, 523.25, 440.0, 349.23, 261.63] },
-      { bass: 82.41, pad: [164.81, 220.0, 246.94, 329.63], arp: [329.63, 392.0, 440.0, 392.0, 329.63, 246.94] },
-    ],
-  },
-};
-
 class AudioEngineService {
   private ctx: AudioContext | null = null;
+  private lofiBgm = new LofiBgmEngine();
 
   // Ambient soundscape state
   private ambientNodes: AudioNode[] = [];
@@ -247,18 +38,6 @@ class AudioEngineService {
   private ambientMasterGain: GainNode | null = null;
   private currentAmbient: AmbientSoundId = 'off';
   private ambientVolume = 0.55;
-
-  // RPG BGM state
-  private bgmMasterGain: GainNode | null = null;
-  private bgmDelayNode: DelayNode | null = null;
-  private bgmFeedbackGain: GainNode | null = null;
-  private bgmPadNodes: AudioNode[] = [];
-  private bgmTimerId: number | null = null;
-  private currentBgm: BgmTrackId = 'off';
-  private bgmVolume = 0.35;
-  private bgmChordIdx = 0;
-  private bgmNoteIdx = 0;
-  private bgmRunning = false;
 
   // SFX state
   private sfxEnabled = true;
@@ -293,10 +72,7 @@ class AudioEngineService {
   }
 
   public setBgmVolume(vol: number) {
-    this.bgmVolume = Math.max(0, Math.min(1, vol));
-    if (this.bgmMasterGain && this.ctx) {
-      this.bgmMasterGain.gain.setTargetAtTime(this.bgmVolume * 0.2, this.ctx.currentTime, 0.12);
-    }
+    this.lofiBgm.setVolume(vol);
   }
 
   public setSfxEnabled(enabled: boolean) {
@@ -308,7 +84,7 @@ class AudioEngineService {
   }
 
   public isBgmPlaying(): boolean {
-    return this.bgmRunning && this.currentBgm !== 'off';
+    return this.lofiBgm.isPlaying();
   }
 
   public getCurrentAmbient(): AmbientSoundId {
@@ -316,312 +92,24 @@ class AudioEngineService {
   }
 
   public getCurrentBgm(): BgmTrackId {
-    return this.currentBgm;
+    return this.lofiBgm.getCurrentTrack();
   }
 
   // =========================================================================
-  // GENTLE RPG BACKGROUND MUSIC ENGINE (12 INSTRUMENTAL TRACKS)
+  // SMOOTH CAFE JAZZ / BOSSA NOVA / LO-FI RPG BACKGROUND MUSIC ENGINE
   // =========================================================================
   public stopBgm() {
-    if (this.bgmTimerId !== null) {
-      window.clearInterval(this.bgmTimerId);
-      this.bgmTimerId = null;
-    }
-    this.bgmRunning = false;
-    this.currentBgm = 'off';
-
-    for (const n of this.bgmPadNodes) {
-      try {
-        if ('stop' in n && typeof (n as AudioScheduledSourceNode).stop === 'function') {
-          (n as AudioScheduledSourceNode).stop();
-        }
-      } catch {
-        // ignore
-      }
-      try {
-        n.disconnect();
-      } catch {
-        // ignore
-      }
-    }
-    this.bgmPadNodes = [];
-
-    [this.bgmFeedbackGain, this.bgmDelayNode, this.bgmMasterGain].forEach((n) => {
-      try {
-        n?.disconnect();
-      } catch {
-        // ignore
-      }
-    });
-    this.bgmFeedbackGain = null;
-    this.bgmDelayNode = null;
-    this.bgmMasterGain = null;
+    this.lofiBgm.stop();
   }
 
   public startBgm(track: BgmTrackId) {
     if (track === 'off') {
-      this.stopBgm();
+      this.lofiBgm.stop();
       return;
     }
-    if (this.bgmRunning && this.currentBgm === track) {
-      this.ensureContext();
-      return;
-    }
-
-    this.stopBgm();
     const ctx = this.ensureContext();
     if (!ctx) return;
-
-    const prog = BGM_PROGRESSIONS[track];
-    if (!prog) return;
-
-    try {
-      const master = ctx.createGain();
-      master.gain.setValueAtTime(0.0001, ctx.currentTime);
-      master.gain.linearRampToValueAtTime(Math.max(0.0001, this.bgmVolume * 0.2), ctx.currentTime + 0.9);
-      master.connect(ctx.destination);
-
-      // Gentle warm echo/reverb network for lush RPG atmosphere
-      const delay = ctx.createDelay(1.0);
-      delay.delayTime.value = prog.delayTime;
-      const delayFilter = ctx.createBiquadFilter();
-      delayFilter.type = 'lowpass';
-      delayFilter.frequency.value = prog.timbre === 'crystal' || prog.timbre === 'celesta' ? 2400 : 1750;
-      const feedback = ctx.createGain();
-      feedback.gain.value = prog.feedback;
-
-      delay.connect(delayFilter);
-      delayFilter.connect(feedback);
-      feedback.connect(delay);
-      delayFilter.connect(master);
-
-      this.bgmMasterGain = master;
-      this.bgmDelayNode = delay;
-      this.bgmFeedbackGain = feedback;
-      this.bgmPadNodes.push(delayFilter);
-      this.currentBgm = track;
-      this.bgmRunning = true;
-      this.bgmChordIdx = 0;
-      this.bgmNoteIdx = 0;
-
-      const triggerPadChord = (chord: ChordStep, durationSec: number) => {
-        if (!this.ctx || !this.bgmMasterGain) return;
-        const now = this.ctx.currentTime;
-
-        // Warm bass drone note
-        const bassOsc = this.ctx.createOscillator();
-        const bassGain = this.ctx.createGain();
-        const bassFilter = this.ctx.createBiquadFilter();
-        bassOsc.type = prog.timbre === 'battle' || prog.timbre === 'epic' ? 'sawtooth' : 'triangle';
-        bassOsc.frequency.value = chord.bass;
-        bassFilter.type = 'lowpass';
-        bassFilter.frequency.value = prog.timbre === 'battle' ? 260 : 320;
-
-        bassGain.gain.setValueAtTime(0.0001, now);
-        bassGain.gain.linearRampToValueAtTime(prog.timbre === 'cathedral' ? 0.22 : 0.17, now + 0.7);
-        bassGain.gain.setValueAtTime(0.14, now + Math.max(0.9, durationSec - 0.8));
-        bassGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec + 0.4);
-
-        bassOsc.connect(bassFilter);
-        bassFilter.connect(bassGain);
-        bassGain.connect(this.bgmMasterGain);
-        bassOsc.start(now);
-        bassOsc.stop(now + durationSec + 0.45);
-
-        // Soft velvet pad notes
-        chord.pad.forEach((freq) => {
-          if (!this.ctx || !this.bgmMasterGain) return;
-          const osc = this.ctx.createOscillator();
-          const g = this.ctx.createGain();
-          osc.type = prog.timbre === 'cathedral' ? 'triangle' : 'sine';
-          osc.frequency.value = freq;
-
-          const padFilter = this.ctx.createBiquadFilter();
-          padFilter.type = 'lowpass';
-          padFilter.frequency.value = prog.timbre === 'rhodes' ? 1100 : 1500;
-
-          g.gain.setValueAtTime(0.0001, now);
-          g.gain.linearRampToValueAtTime(prog.padLevel, now + 0.95);
-          g.gain.setValueAtTime(prog.padLevel * 0.82, now + Math.max(1.1, durationSec - 0.75));
-          g.gain.exponentialRampToValueAtTime(0.0001, now + durationSec + 0.5);
-
-          osc.connect(padFilter);
-          padFilter.connect(g);
-          g.connect(this.bgmMasterGain);
-          osc.start(now);
-          osc.stop(now + durationSec + 0.55);
-        });
-      };
-
-      const triggerPluckNote = (freq: number) => {
-        if (!this.ctx || !this.bgmMasterGain) return;
-        const now = this.ctx.currentTime;
-        const osc = this.ctx.createOscillator();
-        const overtone = this.ctx.createOscillator();
-        const filter = this.ctx.createBiquadFilter();
-        const gain = this.ctx.createGain();
-        const overGain = this.ctx.createGain();
-
-        let attack = 0.025;
-        let decay = 1.55;
-        let peak = 0.14;
-
-        switch (prog.timbre) {
-          case 'harp':
-            osc.type = 'triangle';
-            overtone.type = 'sine';
-            overtone.frequency.value = freq * 2;
-            filter.frequency.value = 2100;
-            overGain.gain.value = 0.18;
-            break;
-          case 'lute':
-            osc.type = 'triangle';
-            overtone.type = 'triangle';
-            overtone.frequency.value = freq * 2;
-            filter.frequency.value = 1550;
-            overGain.gain.value = 0.16;
-            decay = 1.3;
-            break;
-          case 'celesta':
-            osc.type = 'sine';
-            overtone.type = 'sine';
-            overtone.frequency.value = freq * 3;
-            filter.frequency.value = 2600;
-            overGain.gain.value = 0.12;
-            decay = 2.2;
-            break;
-          case 'flute':
-            osc.type = 'sine';
-            overtone.type = 'triangle';
-            overtone.frequency.value = freq * 2;
-            filter.frequency.value = 1800;
-            overGain.gain.value = 0.09;
-            attack = 0.12;
-            decay = 1.35;
-            peak = 0.13;
-            break;
-          case 'koto':
-            osc.type = 'sawtooth';
-            overtone.type = 'triangle';
-            overtone.frequency.value = freq * 2;
-            filter.frequency.setValueAtTime(2600, now);
-            filter.frequency.exponentialRampToValueAtTime(750, now + 0.55);
-            overGain.gain.value = 0.15;
-            attack = 0.012;
-            decay = 1.25;
-            peak = 0.11;
-            break;
-          case 'crystal':
-            osc.type = 'sine';
-            overtone.type = 'sine';
-            overtone.frequency.value = freq * 4;
-            filter.frequency.value = 3400;
-            overGain.gain.value = 0.14;
-            attack = 0.015;
-            decay = 2.5;
-            peak = 0.11;
-            break;
-          case 'musicbox':
-            osc.type = 'sine';
-            overtone.type = 'triangle';
-            overtone.frequency.value = freq * 3;
-            filter.frequency.value = 3000;
-            overGain.gain.value = 0.11;
-            attack = 0.01;
-            decay = 1.65;
-            peak = 0.1;
-            break;
-          case 'rhodes':
-            osc.type = 'sine';
-            overtone.type = 'triangle';
-            overtone.frequency.value = freq * 2;
-            filter.frequency.value = 1400;
-            overGain.gain.value = 0.12;
-            attack = 0.03;
-            decay = 1.9;
-            peak = 0.14;
-            break;
-          case 'battle':
-            osc.type = 'triangle';
-            overtone.type = 'sawtooth';
-            overtone.frequency.value = freq * 2;
-            filter.frequency.value = 1700;
-            overGain.gain.value = 0.12;
-            attack = 0.015;
-            decay = 0.85;
-            peak = 0.12;
-            break;
-          case 'epic':
-            osc.type = 'triangle';
-            overtone.type = 'sine';
-            overtone.frequency.value = freq * 2;
-            filter.frequency.value = 2000;
-            overGain.gain.value = 0.2;
-            attack = 0.03;
-            decay = 1.5;
-            peak = 0.14;
-            break;
-          case 'cathedral':
-            osc.type = 'sine';
-            overtone.type = 'triangle';
-            overtone.frequency.value = freq * 2;
-            filter.frequency.value = 1350;
-            overGain.gain.value = 0.14;
-            attack = 0.22;
-            decay = 2.6;
-            peak = 0.12;
-            break;
-        }
-
-        osc.frequency.value = freq;
-        filter.type = 'lowpass';
-
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(peak, now + attack);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + decay);
-
-        osc.connect(filter);
-        overtone.connect(overGain);
-        overGain.connect(filter);
-        filter.connect(gain);
-        gain.connect(this.bgmMasterGain);
-        if (this.bgmDelayNode) {
-          gain.connect(this.bgmDelayNode);
-        }
-
-        osc.start(now);
-        overtone.start(now);
-        osc.stop(now + decay + 0.06);
-        overtone.stop(now + decay + 0.06);
-      };
-
-      const stepTick = () => {
-        if (!this.bgmRunning || !this.ctx || this.ctx.state !== 'running') return;
-        const chord = prog.steps[this.bgmChordIdx];
-        const chordDurationSec = (chord.arp.length * prog.tempoMs) / 1000;
-
-        if (this.bgmNoteIdx === 0) {
-          triggerPadChord(chord, chordDurationSec);
-        }
-
-        const skipBreath = prog.timbre !== 'battle' && this.bgmNoteIdx === chord.arp.length - 2 && Math.random() < 0.3;
-        if (!skipBreath) {
-          const noteFreq = chord.arp[this.bgmNoteIdx % chord.arp.length];
-          triggerPluckNote(noteFreq);
-        }
-
-        this.bgmNoteIdx += 1;
-        if (this.bgmNoteIdx >= chord.arp.length) {
-          this.bgmNoteIdx = 0;
-          this.bgmChordIdx = (this.bgmChordIdx + 1) % prog.steps.length;
-        }
-      };
-
-      stepTick();
-      this.bgmTimerId = window.setInterval(stepTick, prog.tempoMs);
-    } catch {
-      // Audio blocked until user gesture
-    }
+    this.lofiBgm.start(ctx, track);
   }
 
   // =========================================================================

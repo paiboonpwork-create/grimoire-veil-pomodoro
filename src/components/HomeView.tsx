@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { DAILY_QUESTS_DEF, FOCUS_CATEGORIES } from '../data/gameData';
 import {
+  getClassDisplayInfo,
   getCurrentEncounter,
-  getMageClass,
   getTierMeta,
   xpNeededForLevel,
 } from '../engine/gameLogic';
@@ -14,6 +14,7 @@ interface HomeViewProps {
   timerRunning: boolean;
   onNavigate: (tab: TabId) => void;
   onOpenClassModal: () => void;
+  onPromoteClass: () => void;
   onClaimQuest: (questId: string) => void;
   onAddTask: (title: string, categoryId: FocusCategoryId, targetPomos: number) => void;
   onSelectTask: (taskId: string | null) => void;
@@ -26,6 +27,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   timerRunning,
   onNavigate,
   onOpenClassModal,
+  onPromoteClass,
   onClaimQuest,
   onAddTask,
   onSelectTask,
@@ -36,7 +38,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [newTaskPomos, setNewTaskPomos] = useState(2);
   const [showAddTask, setShowAddTask] = useState(false);
 
-  const cls = getMageClass(state.classId);
+  const classInfo = getClassDisplayInfo(state);
+  const cls = classInfo.cls;
   const neededXp = xpNeededForLevel(state.level);
   const xpPct = Math.min(100, Math.round((state.xp / neededXp) * 100));
   const manaPct = Math.min(100, Math.round((state.mana / state.maxMana) * 100));
@@ -61,7 +64,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
         <div style={{ minWidth: 0 }}>
           <p className="eyebrow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {state.appName} · ARCANE ACADEMY
+            GRIMOIRE VEIL · ARCANE ACADEMY
           </p>
           <h1 className="font-display page-title">หอคอยจอมเวทย์</h1>
         </div>
@@ -75,7 +78,22 @@ export const HomeView: React.FC<HomeViewProps> = ({
       <section className="surface-card surface-card-gold" style={{ padding: 16 }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 108px', gap: 14, alignItems: 'center' }}>
           <div style={{ minWidth: 0 }}>
-            <p className="eyebrow">จอมเวทย์ของคุณ</p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <p className="eyebrow">จอมเวทย์ของคุณ</p>
+              <span
+                style={{
+                  fontSize: 9,
+                  fontWeight: 800,
+                  padding: '2px 7px',
+                  borderRadius: 999,
+                  background: classInfo.rank > 1 ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
+                  border: `1px solid ${classInfo.rank > 1 ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
+                  color: classInfo.rank > 1 ? 'var(--chip-gold-text)' : 'var(--text-muted)',
+                }}
+              >
+                {classInfo.rankLabel}
+              </span>
+            </div>
             <h2
               className="font-display"
               style={{
@@ -101,11 +119,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 fontWeight: 700,
                 background: cls.badgeBg,
                 color: 'var(--text-main)',
-                border: `1px solid ${cls.accent}55`,
+                border: `1px solid ${classInfo.auraColor}66`,
               }}
             >
-              <Icon name={cls.icon} size={13} style={{ color: cls.accent }} />
-              <span>{cls.name}</span>
+              <Icon name={cls.icon} size={13} style={{ color: classInfo.auraColor }} />
+              <span>{classInfo.name}</span>
             </div>
             <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '8px 0 0', lineHeight: 1.5 }}>
               {state.statusText || 'ทุกนาทีที่จดจ่อ คือพลังเวทย์ที่แข็งแกร่งขึ้น'}
@@ -118,15 +136,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
               height: 108,
               borderRadius: 18,
               overflow: 'hidden',
-              border: '2px solid rgba(217, 119, 6, 0.35)',
-              boxShadow: '0 6px 16px rgba(99, 75, 42, 0.16)',
+              border: `2px solid ${classInfo.rank > 1 ? classInfo.auraColor : 'var(--border-gold)'}`,
+              boxShadow: classInfo.rank === 3 ? `0 0 18px ${classInfo.auraColor}55` : '0 6px 16px rgba(99, 75, 42, 0.16)',
               position: 'relative',
               flexShrink: 0,
             }}
           >
             <img
               src={cls.image}
-              alt={cls.name}
+              alt={classInfo.name}
               style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
             />
             <div
@@ -141,10 +159,82 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 color: '#fff6de',
               }}
             >
-              {cls.enName}
+              {classInfo.enName}
             </div>
           </div>
         </div>
+
+        {/* Class Evolution Promotion Ready Banner or Next Goal Hint */}
+        {classInfo.canEvolve && classInfo.nextEvo ? (
+          <button
+            id="homePromoteClassBtn"
+            onClick={onPromoteClass}
+            style={{
+              width: '100%',
+              marginTop: 12,
+              padding: '10px 12px',
+              borderRadius: 12,
+              background: 'var(--chip-gold-bg)',
+              border: '1.5px solid var(--chip-gold-border)',
+              color: 'var(--chip-gold-text)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              textAlign: 'left',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+              <Icon name="crown" size={16} style={{ flexShrink: 0 }} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 12, fontWeight: 800 }}>
+                  พร้อมเลื่อนขั้นสายอาชีพ! → {classInfo.nextEvo.name}
+                </div>
+                <div style={{ fontSize: 10, opacity: 0.9 }}>
+                  {classInfo.nextEvo.enName} · {classInfo.nextEvo.bonusText}
+                </div>
+              </div>
+            </div>
+            <span
+              style={{
+                padding: '4px 9px',
+                borderRadius: 999,
+                background: 'var(--chip-gold-active-bg)',
+                color: 'var(--chip-gold-active-text)',
+                fontSize: 10,
+                fontWeight: 800,
+                flexShrink: 0,
+              }}
+            >
+              เลื่อนขั้น
+            </span>
+          </button>
+        ) : classInfo.nextEvo ? (
+          <button
+            onClick={() => onNavigate('profile')}
+            style={{
+              width: '100%',
+              marginTop: 11,
+              padding: '7px 10px',
+              borderRadius: 10,
+              background: 'var(--bg-inset)',
+              border: '1px solid var(--border-subtle)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              fontSize: 11,
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              ✦ ขั้นถัดไป: <strong style={{ color: 'var(--text-gold-accent)' }}>{classInfo.nextEvo.name}</strong>
+            </span>
+            <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', flexShrink: 0 }}>
+              Lv.{state.level}/{classInfo.nextEvo.unlockLevel}
+            </span>
+          </button>
+        ) : null}
 
         {/* XP & Mana Bars */}
         <div

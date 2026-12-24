@@ -4,8 +4,8 @@ import {
   calculateSessionRewards,
   formatClock,
   getCategoryLabel,
+  getClassDisplayInfo,
   getCurrentEncounter,
-  getMageClass,
   getSpellCost,
   getTierMeta,
 } from '../engine/gameLogic';
@@ -77,11 +77,12 @@ export const FocusView: React.FC<FocusViewProps> = ({
     AMBIENT_SOUNDS.find((s) => s.id === state.ambientSound)?.category || 'noise';
   const [soundCat, setSoundCat] = useState<AmbientCategoryId>(initialSoundCat);
 
-  const cls = getMageClass(state.classId);
+  const classInfo = getClassDisplayInfo(state);
+  const cls = classInfo.cls;
   const enc = getCurrentEncounter(state);
   const tierMeta = getTierMeta(enc.tier);
-  const basicCost = getSpellCost(cls, 'basic', state.level);
-  const ultCost = getSpellCost(cls, 'ultimate', state.level);
+  const basicCost = getSpellCost(cls, 'basic', state.level, classInfo.rank);
+  const ultCost = getSpellCost(cls, 'ultimate', state.level, classInfo.rank);
   const ultUnlocked = state.level >= cls.ultimateSpell.unlockLevel;
   const canCastBasic = state.mana >= basicCost;
   const canCastUlt = ultUnlocked && state.mana >= ultCost;
@@ -176,11 +177,16 @@ export const FocusView: React.FC<FocusViewProps> = ({
               fontWeight: 700,
               background: cls.badgeBg,
               color: 'var(--text-main)',
-              border: `1px solid ${cls.accent}55`,
+              border: `1px solid ${classInfo.auraColor}66`,
             }}
           >
-            <Icon name={cls.icon} size={12} style={{ color: cls.accent }} />
-            {cls.name}
+            <Icon name={cls.icon} size={12} style={{ color: classInfo.auraColor }} />
+            <span>{classInfo.name}</span>
+            {classInfo.rank > 1 && (
+              <span style={{ fontSize: 9, fontWeight: 800, color: 'var(--text-gold-accent)' }}>
+                · {classInfo.rankLabel}
+              </span>
+            )}
           </span>
 
           <button
@@ -205,6 +211,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
         {!isBreak ? (
           <PixelBattleCanvas
             mageClass={cls}
+            classRank={classInfo.rank}
             encounter={enc}
             heroName={state.heroName}
             currentBossDamage={state.currentBossDamage}

@@ -95,8 +95,8 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Icon name="music" size={16} style={{ color: 'var(--gold)' }} />
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 700 }}>เพลงประกอบ RPG (12 บทเพลง)</div>
-                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>เล่นคลอทั้งแอปและมิกซ์คู่กับ White Noise ได้</div>
+                  <div style={{ fontSize: 13, fontWeight: 700 }}>เพลง Cafe Jazz & Lo-Fi (12 บทเพลง)</div>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Smooth Jazz / Bossa Nova / เปียโนนุ่มสไตล์คาเฟ่ มิกซ์คู่ White Noise ได้</div>
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>

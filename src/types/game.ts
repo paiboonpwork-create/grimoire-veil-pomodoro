@@ -48,6 +48,24 @@ export type ThemeMode = 'light' | 'dark';
 
 export type TabId = 'home' | 'focus' | 'journey' | 'armory' | 'profile';
 
+export type ClassRank = 1 | 2 | 3;
+
+export interface ClassEvolutionStage {
+  rank: 2 | 3;
+  unlockLevel: number;
+  name: string;
+  enName: string;
+  titleBadge: string;
+  auraColor: string;
+  bonusText: string;
+  xpBonus: number;
+  dmgBonus: number;
+  shardBonus: number;
+  critBonus: number;
+  manaBonus: number;
+  manaCostDiscount: number;
+}
+
 export interface MageClass {
   id: MageClassId;
   name: string;
@@ -72,6 +90,7 @@ export interface MageClass {
   };
   masteryName: string;
   masteryDesc: string;
+  evolutions: [ClassEvolutionStage, ClassEvolutionStage];
 }
 
 export interface Encounter {
@@ -201,6 +220,7 @@ export interface GameState {
   statusText: string;
   primaryGoal: string;
   classId: MageClassId;
+  classRanks: Partial<Record<MageClassId, ClassRank>>;
   classesTried: MageClassId[];
   level: number;
   xp: number;

@@ -6,7 +6,7 @@ import { FocusView } from './components/FocusView';
 import { HomeView } from './components/HomeView';
 import { Icon } from './components/Icon';
 import { JourneyView } from './components/JourneyView';
-import { ClassModal, ConfirmModal, CustomMinModal, ResultModal } from './components/Modals';
+import { ClassModal, ConfirmModal, CustomMinModal, EvolutionModal, ResultModal } from './components/Modals';
 import { ProfileView } from './components/ProfileView';
 import { AMBIENT_SOUNDS, BGM_TRACKS, DAILY_QUESTS_DEF, FOCUS_CATEGORIES, POTIONS, TALENTS } from './data/gameData';
 import {
@@ -14,6 +14,8 @@ import {
   calculateSessionRewards,
   createInitialState,
   getAllEncountersFlat,
+  getClassDisplayInfo,
+  getClassRank,
   getCurrentEncounter,
   getEffectiveMaxMana,
   getMageClass,
@@ -40,8 +42,10 @@ import {
 import type {
   ArmoryItem,
   ChestDropReward,
+  ClassEvolutionStage,
   FocusCategoryId,
   GameState,
+  MageClass,
   MageClassId,
   PotionId,
   SessionResultSummary,
@@ -85,6 +89,11 @@ export function App() {
   const [audioMixerOpen, setAudioMixerOpen] = useState(false);
   const [ambientPreviewing, setAmbientPreviewing] = useState(false);
   const [resultSummary, setResultSummary] = useState<SessionResultSummary | null>(null);
+  const [evolutionPopup, setEvolutionPopup] = useState<{
+    cls: MageClass;
+    fromName: string;
+    evolution: ClassEvolutionStage;
+  } | null>(null);
   const [lastHitEffect, setLastHitEffect] = useState<{ damage: number; isCrit: boolean; key: number } | null>(null);
   const [confirmState, setConfirmState] = useState<{
     open: boolean;
@@ -114,7 +123,7 @@ export function App() {
     document.documentElement.style.setProperty('--class-accent', cls.accent);
     document.documentElement.setAttribute('data-theme', state.themeMode || 'light');
     void applyNativeTheme(state.themeMode || 'light');
-    document.title = `${state.appName} — RPG Pomodoro จอมเวทย์`;
+    document.title = 'GRIMOIRE VEIL — RPG Pomodoro จอมเวทย์';
     audioEngine.setVolume(state.ambientVolume);
     audioEngine.setBgmVolume(state.bgmVolume);
     audioEngine.setSfxEnabled(state.sfxEnabled);
@@ -407,7 +416,7 @@ export function App() {
 
     if (mode === 'focus' && spellSlot !== 'none') {
       const cls = getMageClass(cur.classId);
-      const cost = getSpellCost(cls, spellSlot, cur.level);
+      const cost = getSpellCost(cls, spellSlot, cur.level, getClassRank(cur));
       if (nextMana >= cost) {
         nextMana -= cost;
         audioEngine.playSpellCast();
@@ -458,7 +467,7 @@ export function App() {
       if (cur.keepAwakeEnabled) void acquireWakeLock();
       if (cur.notificationsEnabled) {
         void scheduleTimerEndNotification(
-          `${cur.appName} — โฟกัสสำเร็จ!`,
+          'GRIMOIRE VEIL — โฟกัสสำเร็จ!',
           `ครบ ${cur.focusMinutes} นาทีแล้ว กลับมารับ XP และโจมตีศัตรู`,
           endAtMs
         );
@@ -468,7 +477,7 @@ export function App() {
       setAmbientPreviewing(false);
       if (cur.notificationsEnabled) {
         void scheduleTimerEndNotification(
-          `${cur.appName} — พักผ่อนครบเวลาแล้ว`,
+          'GRIMOIRE VEIL — พักผ่อนครบเวลาแล้ว',
           'ฟื้นฟู Mana เรียบร้อย พร้อมเริ่มรอบโฟกัสถัดไป',
           endAtMs
         );
@@ -501,7 +510,7 @@ export function App() {
       }
       if (state.notificationsEnabled) {
         void scheduleTimerEndNotification(
-          `${state.appName} — ครบเวลาแล้ว!`,
+          'GRIMOIRE VEIL — ครบเวลาแล้ว!',
           active.mode === 'focus' ? 'กลับมารับรางวัลและโจมตีศัตรู' : 'หมดเวลาพักแล้ว พร้อมลุยต่อ',
           newEndAt
         );
@@ -564,7 +573,7 @@ export function App() {
       return;
     }
     if (slot !== 'none') {
-      const cost = getSpellCost(cls, slot, state.level);
+      const cost = getSpellCost(cls, slot, state.level, getClassRank(state));
       if (state.mana < cost) {
         showToast('Mana ไม่พอสำหรับการร่ายเวทย์นี้', 'alert-circle');
         return;
@@ -837,9 +846,42 @@ export function App() {
     void triggerHaptic('light');
   };
 
+  const handlePromoteClass = () => {
+    const info = getClassDisplayInfo(state);
+    if (!info.canEvolve || !info.nextEvo) {
+      if (info.nextEvo) {
+        showToast(`ต้องการเลเวล ${info.nextEvo.unlockLevel} เพื่อเลื่อนขั้นเป็น ${info.nextEvo.name}`, 'lock');
+      } else {
+        showToast('สายอาชีพนี้พัฒนาถึงขั้นสูงสุดแล้ว!', 'crown');
+      }
+      return;
+    }
+    const nextEvo = info.nextEvo;
+    const fromName = info.name;
+    const cls = info.cls;
+
+    setState((prev) => {
+      const next: GameState = {
+        ...prev,
+        classRanks: {
+          ...(prev.classRanks || {}),
+          [prev.classId]: nextEvo.rank,
+        },
+      };
+      next.maxMana = getEffectiveMaxMana(next);
+      next.mana = Math.min(next.maxMana, next.mana + 30);
+      return next;
+    });
+
+    audioEngine.playLevelUp();
+    void triggerHaptic('success');
+    setEvolutionPopup({ cls, fromName, evolution: nextEvo });
+  };
+
   const nextBreakSuggestion: TimerMode = state.pomodoroCycleCount > 0 && state.pomodoroCycleCount % 4 === 0 ? 'longBreak' : 'shortBreak';
   const currentBgmInfo = BGM_TRACKS.find((t) => t.id === state.bgmTrack);
   const currentAmbientInfo = AMBIENT_SOUNDS.find((s) => s.id === state.ambientSound);
+  const canEvolveNow = getClassDisplayInfo(state).canEvolve;
 
   return (
     <div className="app-shell">
@@ -941,6 +983,7 @@ export function App() {
               setClassModalAllowClose(true);
               setClassModalOpen(true);
             }}
+            onPromoteClass={handlePromoteClass}
             onClaimQuest={handleClaimQuest}
             onAddTask={handleAddTask}
             onSelectTask={(taskId) => setState((prev) => ({ ...prev, activeTaskId: taskId }))}
@@ -1017,6 +1060,7 @@ export function App() {
               setClassModalAllowClose(true);
               setClassModalOpen(true);
             }}
+            onPromoteClass={handlePromoteClass}
             onRequestNotifications={async () => {
               const ok = await requestNotificationPermission();
               setState((prev) => ({ ...prev, notificationsEnabled: ok }));
@@ -1034,7 +1078,10 @@ export function App() {
         <div className="bottom-nav-inner">
           {NAV_TABS.map((t) => {
             const active = activeTab === t.id;
-            const showDot = (t.id === 'focus' && timerRunning) || (t.id === 'armory' && state.skillPoints > 0);
+            const showDot =
+              (t.id === 'focus' && timerRunning) ||
+              (t.id === 'armory' && state.skillPoints > 0) ||
+              (t.id === 'profile' && canEvolveNow);
             return (
               <button
                 key={t.id}
@@ -1095,10 +1142,12 @@ export function App() {
             return next;
           });
           setClassModalOpen(false);
-          const cls = getMageClass(classId);
-          showToast(`เลือกสาย ${cls.name} (${cls.enName}) แล้ว!`, 'sparkles');
+          const previewInfo = getClassDisplayInfo({ ...state, classId });
+          showToast(`เลือกสาย ${previewInfo.name} (${previewInfo.enName}) แล้ว!`, 'sparkles');
         }}
       />
+
+      <EvolutionModal info={evolutionPopup} onClose={() => setEvolutionPopup(null)} />
 
       <ResultModal
         summary={resultSummary}

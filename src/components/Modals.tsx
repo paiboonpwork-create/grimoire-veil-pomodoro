@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { MAGE_CLASSES } from '../data/gameData';
 import { getTierMeta } from '../engine/gameLogic';
-import type { MageClassId, SessionResultSummary, TimerMode } from '../types/game';
+import type { ClassEvolutionStage, MageClass, MageClassId, SessionResultSummary, TimerMode } from '../types/game';
 import { Icon } from './Icon';
 
 interface ClassModalProps {
@@ -32,7 +32,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
         <div style={{ padding: '16px 16px 12px', borderBottom: '1px solid var(--divider-color)' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
             <div>
-              <p className="eyebrow">ARCANE ACADEMY · 12 สายจอมเวทย์</p>
+              <p className="eyebrow">ARCANE ACADEMY · 12 สายจอมเวทย์ (พัฒนาได้ 3 ขั้น)</p>
               <h2 className="font-display" style={{ fontSize: 25, fontWeight: 700, margin: '3px 0 0' }}>
                 เลือกเส้นทางจอมเวทย์
               </h2>
@@ -44,7 +44,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
             )}
           </div>
           <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '6px 0 0', lineHeight: 1.5 }}>
-            ครบทุกสายทั้ง <strong style={{ color: 'var(--text-main)' }}>Passive</strong>,{' '}
+            ทุกสายมี <strong style={{ color: 'var(--text-gold-accent)' }}>3 ขั้นพัฒนาอาชีพ</strong> (Lv.1 → Lv.5 → Lv.10) พร้อม{' '}
             <strong style={{ color: 'var(--text-sky-accent)' }}>Active Spell</strong>,{' '}
             <strong style={{ color: 'var(--text-emerald-accent)' }}>Mastery Lv.3</strong> และ{' '}
             <strong style={{ color: 'var(--text-ult-accent)' }}>Ultimate Lv.5</strong>
@@ -71,6 +71,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
         <div style={{ padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, flex: 1 }}>
           {MAGE_CLASSES.map((c) => {
             const selected = c.id === selectedId;
+            const [evo2, evo3] = c.evolutions;
             return (
               <button
                 key={c.id}
@@ -113,7 +114,23 @@ export const ClassModal: React.FC<ClassModalProps> = ({
                     </span>
                   </div>
                   <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-gold-accent)' }}>{c.roleTag}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                  {/* 3-Tier Class Evolution Path Preview */}
+                  <div
+                    style={{
+                      marginTop: 2,
+                      padding: '5px 8px',
+                      borderRadius: 9,
+                      background: 'var(--bg-inset)',
+                      border: '1px solid var(--border-subtle)',
+                      fontSize: 10,
+                      lineHeight: 1.45,
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    <strong style={{ color: 'var(--text-gold-accent)' }}>สายพัฒนาอาชีพ:</strong>{' '}
+                    Lv.5 <strong>{evo2.name}</strong> ({evo2.enName}) → Lv.10 <strong>{evo3.name}</strong> ({evo3.enName})
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.4, marginTop: 2 }}>
                     <strong style={{ color: 'var(--text-main)' }}>Passive:</strong> {c.passiveDesc}
                   </div>
                   <div style={{ fontSize: 11, color: 'var(--text-sky-accent)', lineHeight: 1.4 }}>
@@ -141,6 +158,84 @@ export const ClassModal: React.FC<ClassModalProps> = ({
             <span>{allowClose ? 'เปลี่ยนสายจอมเวทย์นี้' : 'เริ่มต้นการเดินทาง'}</span>
           </button>
         </div>
+      </div>
+    </div>
+  );
+};
+
+interface EvolutionModalProps {
+  info: {
+    cls: MageClass;
+    fromName: string;
+    evolution: ClassEvolutionStage;
+  } | null;
+  onClose: () => void;
+}
+
+export const EvolutionModal: React.FC<EvolutionModalProps> = ({ info, onClose }) => {
+  if (!info) return null;
+  const { cls, fromName, evolution } = info;
+  return (
+    <div className="modal-backdrop">
+      <div className="surface-card surface-card-gold" style={{ width: '100%', maxWidth: 390, padding: 22, textAlign: 'center' }}>
+        <div
+          style={{
+            margin: '0 auto 12px',
+            width: 68,
+            height: 68,
+            borderRadius: 18,
+            overflow: 'hidden',
+            border: `2.5px solid ${evolution.auraColor}`,
+            boxShadow: `0 0 24px ${evolution.auraColor}66`,
+          }}
+        >
+          <img src={cls.image} alt={evolution.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        </div>
+
+        <p className="eyebrow" style={{ color: 'var(--text-gold-accent)' }}>
+          CLASS ADVANCEMENT · {evolution.titleBadge}
+        </p>
+
+        <h3 className="font-display" style={{ fontSize: 27, fontWeight: 700, margin: '6px 0 0' }}>
+          {evolution.name}
+        </h3>
+        <div style={{ fontSize: 12, fontWeight: 700, color: evolution.auraColor, marginTop: 2 }}>
+          {evolution.enName}
+        </div>
+
+        <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '10px 0 0', lineHeight: 1.5 }}>
+          เลื่อนขั้นจาก <strong>{fromName}</strong> สำเร็จแล้ว! พลังเวทย์ประจำสายอาชีพของคุณถูกปลุกตื่นขึ้นสู่ระดับใหม่
+        </p>
+
+        <div
+          className="surface-inset"
+          style={{
+            marginTop: 14,
+            padding: '11px 12px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 5,
+            textAlign: 'left',
+            borderColor: 'var(--chip-gold-border)',
+          }}
+        >
+          <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-gold-accent)' }}>
+            👑 โบนัสถาวรใหม่ที่ปลดล็อก:
+          </div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-main)' }}>
+            ✦ {evolution.bonusText}
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--text-emerald-accent)', fontWeight: 600 }}>
+            ✦ {evolution.rank === 3
+              ? 'เปลี่ยนชุดราชันย์ 64-Pixel + อาวุธขั้นเทพ + ปีก/วงเวทย์และรัศมีแสงใน Arena'
+              : 'เปลี่ยนชุดเกราะ 64-Pixel + ผ้าคลุม + เกราะไหล่และอาวุธขั้น 2 ใน Arena'} + ฟื้นฟู +30 MP
+          </div>
+        </div>
+
+        <button id="closeEvolutionModalBtn" className="btn-gold" style={{ marginTop: 16 }} onClick={onClose}>
+          <Icon name="crown" size={16} />
+          <span>รับพลังขั้นใหม่และลุยต่อ!</span>
+        </button>
       </div>
     </div>
   );
