@@ -620,13 +620,14 @@ export const FocusView: React.FC<FocusViewProps> = ({
           </div>
         </div>
 
-        {/* Category switcher for 20 Focus Sounds */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
+        {/* Category switcher for 40 Focus Sounds */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5 }}>
           {(
             [
-              { id: 'noise', label: 'White Noise (8)' },
-              { id: 'nature', label: 'ธรรมชาติ (7)' },
-              { id: 'places', label: 'สถานที่ (5)' },
+              { id: 'noise', label: 'Noise (12)' },
+              { id: 'brainwave', label: 'คลื่นสมอง (6)' },
+              { id: 'nature', label: 'ธรรมชาติ (12)' },
+              { id: 'places', label: 'สถานที่ (10)' },
             ] as { id: AmbientCategoryId; label: string }[]
           ).map((cat) => {
             const active = soundCat === cat.id;

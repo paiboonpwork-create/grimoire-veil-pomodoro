@@ -1571,7 +1571,7 @@ export const FOCUS_CATEGORIES: { id: FocusCategoryId; label: string; en: string 
   { id: 'open', label: 'โฟกัสอิสระ', en: 'Open Focus' },
 ];
 
-export type AmbientCategoryId = 'noise' | 'nature' | 'places';
+export type AmbientCategoryId = 'noise' | 'brainwave' | 'nature' | 'places';
 export type BgmCategoryId = 'cozy' | 'study' | 'adventure';
 
 export interface AmbientSoundDef {
@@ -1599,10 +1599,11 @@ export const BGM_CATEGORIES: { id: BgmCategoryId | 'all'; label: string }[] = [
 ];
 
 export const AMBIENT_CATEGORIES: { id: AmbientCategoryId | 'all'; label: string }[] = [
-  { id: 'all', label: 'ทั้งหมด (20)' },
-  { id: 'noise', label: 'White Noise & คลื่น' },
+  { id: 'all', label: 'ทั้งหมด (40)' },
+  { id: 'noise', label: 'White & Color Noise' },
+  { id: 'brainwave', label: 'คลื่นสมอง & สมาธิ' },
   { id: 'nature', label: 'ธรรมชาติ & ฝน' },
-  { id: 'places', label: 'สถานที่ & แฟนตาซี' },
+  { id: 'places', label: 'สถานที่ & ยานพาหนะ' },
 ];
 
 export const BGM_TRACKS: BgmTrackDef[] = [
@@ -1717,7 +1718,7 @@ export const BGM_TRACKS: BgmTrackDef[] = [
 ];
 
 export const AMBIENT_SOUNDS: AmbientSoundDef[] = [
-  // Category 1: White Noise, Color Noises & Brainwaves (8)
+  // Category 1: White Noise & Color Noises (12)
   {
     id: 'white_noise',
     label: 'White Noise บริสุทธิ์ (Pure White)',
@@ -1775,20 +1776,102 @@ export const AMBIENT_SOUNDS: AmbientSoundDef[] = [
     category: 'noise',
   },
   {
-    id: 'binaural_focus',
-    label: 'คลื่นสมาธิ Alpha 12Hz (Binaural Focus)',
-    shortLabel: 'Alpha 12Hz',
-    desc: 'คลื่นไบนอรัล 12Hz + แพดนุ่ม ช่วยกระตุ้นสมาธิ (เหมาะกับหูฟัง)',
-    icon: 'brain',
+    id: 'grey_noise',
+    label: 'Grey Noise สมดุลหู (Psychoacoustic Grey)',
+    shortLabel: 'Grey Noise',
+    desc: 'ปรับโค้งความถี่ให้สมดุลกับการได้ยินมนุษย์ ฟังอ่านหนังสือยาวๆ สบายหูที่สุด',
+    icon: 'sliders',
+    category: 'noise',
+  },
+  {
+    id: 'deep_sub_brown',
+    label: 'Sub-Brown ทุ้มลึกพิเศษ (Ultra Deep)',
+    shortLabel: 'Sub-Brown',
+    desc: 'คลื่นทุ้มต่ำกว่า 135Hz อบอุ่นหนักแน่น ช่วยลดความคิดฟุ้งซ่านและใจสั่น',
+    icon: 'moon',
+    category: 'noise',
+  },
+  {
+    id: 'warm_amber_noise',
+    label: 'Amber Noise อบอุ่นละมุน (Warm Amber)',
+    shortLabel: 'Amber Noise',
+    desc: 'ย่านกลางอุ่นคล้ายแสงยามเย็น นุ่มกว่า Pink และโปร่งกว่า Brown',
+    icon: 'sun',
+    category: 'noise',
+  },
+  {
+    id: 'celestial_shimmer',
+    label: 'Pearl Noise ละอองโปร่ง (Silky Pearl)',
+    shortLabel: 'Pearl Noise',
+    desc: 'ละอองคลื่นนุ่มพริ้วเบาๆ ย่านกลาง-สูง ให้สมองโล่งและสดชื่น',
+    icon: 'feather',
+    category: 'noise',
+  },
+  {
+    id: 'tv_static_soft',
+    label: 'Analog Static นุ่มๆ (Soft Radio Haze)',
+    shortLabel: 'Analog Haze',
+    desc: 'เสียงคลื่นวิทยุอนาล็อกอบอุ่นแบบกรองแหลมออก ฟังเพลินคลาสสิก',
+    icon: 'radio',
     category: 'noise',
   },
 
-  // Category 2: Nature & Weather (7)
+  // Category 2: Brainwaves & Harmonic Focus (6)
+  {
+    id: 'binaural_focus',
+    label: 'คลื่นสมาธิ Alpha 12Hz (Alpha Focus)',
+    shortLabel: 'Alpha 12Hz',
+    desc: 'คลื่นไบนอรัล 12Hz + แพดนุ่ม ช่วยให้เข้าโหมดโฟกัสสงบ (เหมาะกับหูฟัง)',
+    icon: 'brain',
+    category: 'brainwave',
+  },
+  {
+    id: 'gamma_40hz',
+    label: 'คลื่นความจำ Gamma 40Hz (Peak Memory)',
+    shortLabel: 'Gamma 40Hz',
+    desc: 'คลื่นแกมมา 40Hz ช่วยกระตุ้นความจำ การวิเคราะห์ และแก้โจทย์ยาก',
+    icon: 'zap',
+    category: 'brainwave',
+  },
+  {
+    id: 'beta_16hz',
+    label: 'คลื่นตื่นตัว Beta 16Hz (Active Alert)',
+    shortLabel: 'Beta 16Hz',
+    desc: 'คลื่นเบต้าระดับต่ำ 16Hz ช่วยแก้ง่วง เพิ่มความกระฉับกระเฉงตอนอ่าน',
+    icon: 'compass',
+    category: 'brainwave',
+  },
+  {
+    id: 'theta_6hz',
+    label: 'คลื่นสร้างสรรค์ Theta 6Hz (Creative Flow)',
+    shortLabel: 'Theta 6Hz',
+    desc: 'คลื่นเธต้า 6Hz นุ่มลึก เหมาะกับงานเขียน คิดไอเดีย และสรุปโน้ต',
+    icon: 'feather',
+    category: 'brainwave',
+  },
+  {
+    id: 'delta_2hz',
+    label: 'คลื่นผ่อนคลาย Delta 2.5Hz (Deep Calm)',
+    shortLabel: 'Delta 2.5Hz',
+    desc: 'คลื่นเดลต้าช้าพิเศษ ช่วยคลายเครียด ลดความตึงเครียดก่อนอ่าน/นอน',
+    icon: 'moon',
+    category: 'brainwave',
+  },
+  {
+    id: 'solfeggio_432',
+    label: 'คลื่นเสียง 432Hz อบอุ่น (432Hz Pad)',
+    shortLabel: 'คลื่น 432Hz',
+    desc: 'ฮาร์โมนิกบริสุทธิ์ 432Hz พริ้วเบาๆ ช่วยปรับจังหวะหายใจให้นิ่งสงบ',
+    icon: 'infinity',
+    category: 'brainwave',
+  },
+
+  // Category 3: Nature, Rain & Water (12)
   {
     id: 'campfire',
     label: 'แคมป์ไฟยามค่ำ (Cozy Campfire)',
     shortLabel: 'แคมป์ไฟ',
-    desc: 'เสียงไฟอุ่นๆ พร้อมไม้ปะทุเบาๆ',
+    desc: 'เสียงไฟอุ่นๆ พร้อมไม้ปะทุเบาๆ เป็นธรรมชาติ',
     icon: 'flame',
     category: 'nature',
   },
@@ -1817,10 +1900,26 @@ export const AMBIENT_SOUNDS: AmbientSoundDef[] = [
     category: 'nature',
   },
   {
+    id: 'rain_on_tent',
+    label: 'ฝนกระทบผ้าใบเต็นท์ (Rain on Tent)',
+    shortLabel: 'ฝนบนเต็นท์',
+    desc: 'เสียงฝนตีผ้าใบเต็นท์ก้องอุ่นๆ ฟีลอบอุ่นปลอดภัยกลางแคมป์',
+    icon: 'tent',
+    category: 'nature',
+  },
+  {
+    id: 'rain_on_leaves',
+    label: 'ฝนพรำบนใบไม้ป่า (Rain on Leaves)',
+    shortLabel: 'ฝนบนใบไม้',
+    desc: 'ฝนโปรยเบาๆ พร้อมเสียงหยดน้ำตกกระทบใบไม้ สดชื่นโปร่งสบาย',
+    icon: 'leaf',
+    category: 'nature',
+  },
+  {
     id: 'ocean_waves',
     label: 'คลื่นทะเลกระทบฝั่ง (Ocean Waves)',
     shortLabel: 'คลื่นทะเล',
-    desc: 'เสียงคลื่นซัดขึ้น-ลงเป็นจังหวะช้าๆ ผ่อนคลาย',
+    desc: 'เสียงคลื่นซัดขึ้น-ลงเป็นจังหวะธรรมชาติ ผ่อนคลายลึก',
     icon: 'waves',
     category: 'nature',
   },
@@ -1833,20 +1932,44 @@ export const AMBIENT_SOUNDS: AmbientSoundDef[] = [
     category: 'nature',
   },
   {
+    id: 'waterfall_mist',
+    label: 'น้ำตกใหญ่กลางหุบเขา (Deep Waterfall)',
+    shortLabel: 'น้ำตกใหญ่',
+    desc: 'ม่านเสียงน้ำตกเต็มย่านต่อเนื่อง กลบเสียงดังภายนอกได้เด็ดขาด',
+    icon: 'droplets',
+    category: 'nature',
+  },
+  {
     id: 'forest_night',
     label: 'ป่าราตรีและสายลม (Night Forest)',
     shortLabel: 'ป่าราตรี',
-    desc: 'สายลมพัดยอดไม้และบรรยากาศป่ากลางคืน',
+    desc: 'สายลมพัดยอดไม้พร้อมเสียงจิ้งหรีดแผ่วๆ ไกลๆ ยามค่ำ',
     icon: 'trees',
     category: 'nature',
   },
+  {
+    id: 'winter_blizzard',
+    label: 'พายุหิมะนอกกระท่อม (Winter Cabin)',
+    shortLabel: 'พายุหิมะ',
+    desc: 'เสียงลมหนาวพัดหวิวเบาๆ นอกหน้าต่าง ฟีลอ่านหนังสือในบ้านอุ่น',
+    icon: 'snowflake',
+    category: 'nature',
+  },
+  {
+    id: 'underwater_deep',
+    label: 'ใต้ท้องทะเลลึกสงบ (Deep Underwater)',
+    shortLabel: 'ใต้ทะเลลึก',
+    desc: 'เสียงใต้น้ำทุ้มสงบตัดเสียงแหลมหมดจด พร้อมฟองน้ำแผ่วๆ นานๆ ครั้ง',
+    icon: 'waves',
+    category: 'nature',
+  },
 
-  // Category 3: Cozy Places & Arcane (5)
+  // Category 4: Cozy Places, Vehicles & Rhythm (10)
   {
     id: 'library',
     label: 'ห้องสมุดโบราณ (Ancient Library)',
     shortLabel: 'ห้องสมุด',
-    desc: 'บรรยากาศห้องอ่านหนังสือเงียบสงบ',
+    desc: 'บรรยากาศห้องอ่านหนังสือเงียบสงบ พร้อมเสียงพลิกหน้ากระดาษแผ่วๆ',
     icon: 'book-open',
     category: 'places',
   },
@@ -1854,7 +1977,7 @@ export const AMBIENT_SOUNDS: AmbientSoundDef[] = [
     id: 'cozy_cafe',
     label: 'คาเฟ่นักปราชญ์ (Study Café)',
     shortLabel: 'คาเฟ่',
-    desc: 'บรรยากาศร้านกาแฟอุ่นๆ จอแจเบาๆ พร้อมเสียงแก้วกาแฟ',
+    desc: 'บรรยากาศร้านกาแฟอุ่นๆ จอแจเบาๆ พร้อมเสียงแก้วเซรามิกแผ่วๆ',
     icon: 'coffee',
     category: 'places',
   },
@@ -1867,18 +1990,58 @@ export const AMBIENT_SOUNDS: AmbientSoundDef[] = [
     category: 'places',
   },
   {
+    id: 'airplane_cabin',
+    label: 'ห้องโดยสารเครื่องบิน (Airplane Cabin)',
+    shortLabel: 'เครื่องบิน',
+    desc: 'เสียงเครื่องยนต์และแรงดันห้องโดยสารนิ่งๆ ยอดนิยมสำหรับโฟกัสลึก',
+    icon: 'plane',
+    category: 'places',
+  },
+  {
     id: 'fan_hum',
-    label: 'เสียงพัดลม/แอร์นิ่งๆ (Room Fan)',
+    label: 'เสียงพัดลมนิ่งๆ (Room Fan)',
     shortLabel: 'เสียงพัดลม',
     desc: 'เสียงพัดลมนิ่งสม่ำเสมอ ฟังคุ้นหูและกลบเสียงรอบห้อง',
     icon: 'fan',
     category: 'places',
   },
   {
+    id: 'air_conditioner',
+    label: 'เสียงแอร์ห้องทำงาน (Office Air-Con)',
+    shortLabel: 'เสียงแอร์',
+    desc: 'ลมแอร์เย็นสะอาดสม่ำเสมอ โปร่งและนุ่มกว่าเสียงพัดลม',
+    icon: 'wind',
+    category: 'places',
+  },
+  {
+    id: 'spaceship_bridge',
+    label: 'ห้องบังคับการยานอวกาศ (Starship Hum)',
+    shortLabel: 'ยานอวกาศ',
+    desc: 'เสียงเครื่องยนต์วาร์ปทุ้มลึกแนวไซไฟ เหมาะโค้ดดิ้งและอ่านหนังสือดึก',
+    icon: 'rocket',
+    category: 'places',
+  },
+  {
+    id: 'wooden_clock',
+    label: 'นาฬิกาไม้ติ๊กต็อกนุ่มๆ (Wooden Clock)',
+    shortLabel: 'นาฬิกาไม้',
+    desc: 'เสียงลูกตุ้มนาฬิกาไม้ทุ้มนุ่มจังหวะ 1 วินาที ช่วยคุมจังหวะ Pomodoro',
+    icon: 'clock',
+    category: 'places',
+  },
+  {
+    id: 'tibetan_bowl',
+    label: 'ขันธิเบตสะท้อนสมาธิ (Singing Bowl)',
+    shortLabel: 'ขันธิเบต',
+    desc: 'เสียงกังวานขันธิเบตแผ่วเบาเป็นระยะ ชวนจิตนิ่งแบบเซน',
+    icon: 'bell',
+    category: 'places',
+  },
+  {
     id: 'astral',
     label: 'เสียงกระซิบแห่งดวงดาว (Astral Drone)',
     shortLabel: 'คลื่นดวงดาว',
-    desc: 'คลื่นฮาร์โมนิกทุ้มเบาสำหรับทำสมาธิลึก',
+    desc: 'คลื่นฮาร์โมนิกทุ้มอบอุ่นสำหรับทำสมาธิและอ่านหนังสือลึก',
     icon: 'sparkles',
     category: 'places',
   },

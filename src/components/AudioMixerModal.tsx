@@ -78,7 +78,7 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
           }}
         >
           <div>
-            <p className="eyebrow">ARCANE SOUNDSTUDIO · 14 BGM & 20 NOISE</p>
+            <p className="eyebrow">ARCANE SOUNDSTUDIO · 14 BGM & 40 NOISE</p>
             <h2 className="font-display" style={{ fontSize: 23, fontWeight: 700, margin: '2px 0 0' }}>
               เพลงประกอบและคลื่นโฟกัส
             </h2>
@@ -202,14 +202,14 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
             </div>
           </section>
 
-          {/* 2. Pomodoro White Noise & Ambient Soundscapes (20 Sounds) */}
+          {/* 2. Pomodoro White Noise & Ambient Soundscapes (40 Sounds) */}
           <section className="surface-inset" style={{ padding: 13, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Icon name="headphones" size={16} style={{ color: 'var(--text-sky-accent)' }} />
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 700 }}>White Noise & บรรยากาศโฟกัส (20 เสียง)</div>
-                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>ครบทุกสี Noise + คลื่นสมอง + ธรรมชาติ + คาเฟ่/รถไฟ</div>
+                  <div style={{ fontSize: 13, fontWeight: 700 }}>White Noise & บรรยากาศโฟกัส (40 เสียง)</div>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>ลูปไร้รอยต่อ ครบทุกสี Noise + คลื่นสมอง + ธรรมชาติ + คาเฟ่/เครื่องบิน/ยาน</div>
                 </div>
               </div>
               <button
