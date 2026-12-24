@@ -230,8 +230,18 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
               </button>
             </div>
 
-            {/* Ambient Category Filter Pills */}
-            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+            {/* Distinct Gold Category Header Tabs */}
+            <div
+              style={{
+                display: 'flex',
+                gap: 4,
+                flexWrap: 'wrap',
+                padding: 4,
+                borderRadius: 12,
+                background: 'var(--card-item-bg)',
+                border: '1px solid var(--border-gold)',
+              }}
+            >
               {AMBIENT_CATEGORIES.map((c) => {
                 const active = ambientCat === c.id;
                 return (
@@ -240,12 +250,12 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                     onClick={() => setAmbientCat(c.id)}
                     style={{
                       padding: '4px 9px',
-                      borderRadius: 999,
+                      borderRadius: 8,
                       fontSize: 10,
-                      fontWeight: 700,
-                      background: active ? 'var(--chip-sky-bg)' : 'var(--card-item-bg)',
-                      border: `1px solid ${active ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
-                      color: active ? 'var(--chip-sky-text)' : 'var(--text-secondary)',
+                      fontWeight: 800,
+                      background: active ? 'var(--chip-gold-active-bg)' : 'transparent',
+                      border: `1px solid ${active ? 'var(--chip-gold-border)' : 'transparent'}`,
+                      color: active ? 'var(--chip-gold-active-text)' : 'var(--text-secondary)',
                     }}
                   >
                     {c.label}
@@ -254,7 +264,21 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
               })}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 7, maxHeight: 240, overflowY: 'auto', paddingRight: 2 }}>
+            {/* Framed Audio File List Container */}
+            <div
+              style={{
+                padding: 7,
+                borderRadius: 13,
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-subtle)',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                gap: 7,
+                maxHeight: 240,
+                overflowY: 'auto',
+                overflowX: 'hidden',
+              }}
+            >
               {playableAmbients.map((sound) => {
                 const selected = state.ambientSound === sound.id;
                 return (
@@ -262,14 +286,16 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                     key={sound.id}
                     onClick={() => onSelectAmbient(sound.id)}
                     style={{
+                      minWidth: 0,
+                      width: '100%',
                       display: 'flex',
                       alignItems: 'flex-start',
-                      gap: 8,
+                      gap: 7,
                       padding: '8px 9px',
                       borderRadius: 11,
                       textAlign: 'left',
-                      background: selected ? 'var(--chip-sky-bg)' : 'var(--card-item-bg)',
-                      border: `1px solid ${selected ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
+                      background: selected ? 'var(--chip-sky-bg)' : 'var(--bg-inset)',
+                      border: `1.5px solid ${selected ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
                     }}
                   >
                     <Icon
@@ -277,8 +303,8 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                       size={15}
                       style={{ color: selected ? 'var(--text-sky-accent)' : 'var(--text-muted)', marginTop: 1, flexShrink: 0 }}
                     />
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: selected ? 'var(--chip-sky-text)' : 'var(--text-main)' }}>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: selected ? 'var(--chip-sky-text)' : 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {sound.shortLabel}
                       </div>
                       <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.35 }}>

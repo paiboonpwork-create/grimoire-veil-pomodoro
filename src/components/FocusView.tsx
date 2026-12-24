@@ -586,13 +586,19 @@ export const FocusView: React.FC<FocusViewProps> = ({
       )}
 
       {/* Ambient Sound & RPG BGM Quick Studio */}
-      <section className="surface-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 11 }}>
+      <section
+        className="surface-card"
+        style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10, overflow: 'hidden' }}
+      >
+        {/* Top Row: Title + Single-line Controls */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 700 }}>
-            <Icon name="headphones" size={15} style={{ color: 'var(--text-sky-accent)' }} />
-            <span>เสียงบรรยากาศโหมดโฟกัส</span>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 700, minWidth: 0 }}>
+            <Icon name="headphones" size={15} style={{ color: 'var(--text-sky-accent)', flexShrink: 0 }} />
+            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              เสียงบรรยากาศโหมดโฟกัส
+            </span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
             <button
               id="focusToggleAmbientBtn"
               onClick={onToggleAmbientEnabled}
@@ -601,6 +607,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 borderRadius: 999,
                 fontSize: 11,
                 fontWeight: 700,
+                whiteSpace: 'nowrap',
                 background: state.ambientEnabled ? 'var(--chip-sky-bg)' : 'var(--bg-inset)',
                 border: `1px solid ${state.ambientEnabled ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
                 color: state.ambientEnabled ? 'var(--chip-sky-text)' : 'var(--text-muted)',
@@ -612,7 +619,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
               id="focusOpenMixerBtn"
               onClick={onOpenAudioMixer}
               className="btn-subtle"
-              style={{ padding: '4px 9px', fontSize: 11, color: 'var(--text-gold-accent)' }}
+              style={{ padding: '4px 9px', fontSize: 11, color: 'var(--text-gold-accent)', whiteSpace: 'nowrap' }}
             >
               <Icon name="sliders" size={12} />
               <span>มิกซ์เสียง</span>
@@ -620,64 +627,164 @@ export const FocusView: React.FC<FocusViewProps> = ({
           </div>
         </div>
 
-        {/* Category switcher for 40 Focus Sounds */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5 }}>
+        {/* Distinct Segmented Category Header Bar (Gold Tab Style vs Sky Audio Cards) */}
+        <div
+          role="tablist"
+          aria-label="หมวดหมู่เสียงบรรยากาศ"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+            gap: 4,
+            padding: 4,
+            borderRadius: 13,
+            background: 'var(--bg-inset)',
+            border: '1px solid var(--border-gold)',
+          }}
+        >
           {(
             [
-              { id: 'noise', label: 'Noise (12)' },
-              { id: 'brainwave', label: 'คลื่นสมอง (6)' },
-              { id: 'nature', label: 'ธรรมชาติ (12)' },
-              { id: 'places', label: 'สถานที่ (10)' },
-            ] as { id: AmbientCategoryId; label: string }[]
+              { id: 'noise', label: 'Noise', count: 12, icon: 'radio' },
+              { id: 'brainwave', label: 'คลื่นสมอง', count: 6, icon: 'brain' },
+              { id: 'nature', label: 'ธรรมชาติ', count: 12, icon: 'trees' },
+              { id: 'places', label: 'สถานที่', count: 10, icon: 'coffee' },
+            ] as { id: AmbientCategoryId; label: string; count: number; icon: string }[]
           ).map((cat) => {
             const active = soundCat === cat.id;
             return (
               <button
                 key={cat.id}
+                role="tab"
+                aria-selected={active}
                 onClick={() => setSoundCat(cat.id)}
                 style={{
-                  padding: '5px 4px',
+                  minWidth: 0,
+                  padding: '6px 3px',
                   borderRadius: 9,
-                  fontSize: 10,
-                  fontWeight: 700,
-                  background: active ? 'var(--chip-sky-bg)' : 'var(--bg-inset)',
-                  border: `1px solid ${active ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
-                  color: active ? 'var(--chip-sky-text)' : 'var(--text-secondary)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 2,
+                  background: active ? 'var(--chip-gold-active-bg)' : 'transparent',
+                  border: active ? '1px solid var(--chip-gold-border)' : '1px solid transparent',
+                  color: active ? 'var(--chip-gold-active-text)' : 'var(--text-secondary)',
+                  boxShadow: active ? '0 2px 8px rgba(217, 119, 6, 0.22)' : 'none',
+                  transition: 'all 0.16s ease',
                 }}
               >
-                {cat.label}
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 3, maxWidth: '100%' }}>
+                  <Icon name={cat.icon} size={11} style={{ flexShrink: 0 }} />
+                  <span style={{ fontSize: 10, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {cat.label}
+                  </span>
+                </div>
+                <span
+                  style={{
+                    fontSize: 9,
+                    fontWeight: 700,
+                    opacity: active ? 0.92 : 0.72,
+                    lineHeight: 1,
+                  }}
+                >
+                  {cat.count} เสียง
+                </span>
               </button>
             );
           })}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
-          {AMBIENT_SOUNDS.filter((s) => s.id !== 'off' && s.category === soundCat).map((sound) => {
-            const selected = state.ambientSound === sound.id;
+        {/* Framed Inner Audio Tray — Zero Overflow, Clean Card Elevation */}
+        <div
+          style={{
+            padding: 8,
+            borderRadius: 14,
+            background: 'var(--bg-inset)',
+            border: '1px solid var(--border-subtle)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+            overflow: 'hidden',
+          }}
+        >
+          {/* Active sound description bar inside the tray */}
+          {(() => {
+            const currentDef = AMBIENT_SOUNDS.find((s) => s.id === state.ambientSound && s.id !== 'off');
+            if (!currentDef) return null;
             return (
-              <button
-                key={sound.id}
-                onClick={() => onChangeAmbient(sound.id)}
+              <div
                 style={{
-                  padding: '8px 4px',
-                  borderRadius: 11,
                   display: 'flex',
-                  flexDirection: 'column',
                   alignItems: 'center',
-                  gap: 4,
-                  background: selected && state.ambientEnabled ? 'var(--chip-sky-bg)' : 'var(--bg-inset)',
-                  border: `1px solid ${selected && state.ambientEnabled ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
-                  color: selected && state.ambientEnabled ? 'var(--chip-sky-text)' : 'var(--text-secondary)',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  padding: '5px 8px',
+                  borderRadius: 9,
+                  background: 'var(--card-item-bg)',
+                  border: '1px solid var(--border-subtle)',
+                  fontSize: 10,
                 }}
-                title={sound.desc}
               >
-                <Icon name={sound.icon} size={15} />
-                <span style={{ fontSize: 10, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
-                  {sound.shortLabel}
-                </span>
-              </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0, flex: 1 }}>
+                  <Icon name={currentDef.icon} size={12} style={{ color: 'var(--text-sky-accent)', flexShrink: 0 }} />
+                  <span style={{ fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap' }}>
+                    {currentDef.shortLabel}:
+                  </span>
+                  <span style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {currentDef.desc}
+                  </span>
+                </div>
+              </div>
             );
-          })}
+          })()}
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+            {AMBIENT_SOUNDS.filter((s) => s.id !== 'off' && s.category === soundCat).map((sound) => {
+              const selected = state.ambientSound === sound.id;
+              const isActive = selected && state.ambientEnabled;
+              return (
+                <button
+                  key={sound.id}
+                  onClick={() => onChangeAmbient(sound.id)}
+                  style={{
+                    minWidth: 0,
+                    width: '100%',
+                    padding: '9px 6px',
+                    borderRadius: 11,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 4,
+                    overflow: 'hidden',
+                    background: isActive ? 'var(--chip-sky-bg)' : 'var(--card-item-bg)',
+                    border: `1.5px solid ${isActive ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
+                    color: isActive ? 'var(--chip-sky-text)' : 'var(--text-main)',
+                    boxShadow: isActive ? '0 2px 8px rgba(2, 132, 199, 0.16)' : '0 1px 2px rgba(0, 0, 0, 0.03)',
+                  }}
+                  title={sound.desc}
+                >
+                  <Icon
+                    name={sound.icon}
+                    size={15}
+                    style={{ color: isActive ? 'var(--text-sky-accent)' : 'var(--text-muted)', flexShrink: 0 }}
+                  />
+                  <span
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      maxWidth: '100%',
+                      display: 'block',
+                    }}
+                  >
+                    {sound.shortLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
