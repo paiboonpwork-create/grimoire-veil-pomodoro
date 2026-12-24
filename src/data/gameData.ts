@@ -1592,7 +1592,7 @@ export interface BgmTrackDef {
 }
 
 export const BGM_CATEGORIES: { id: BgmCategoryId | 'all'; label: string }[] = [
-  { id: 'all', label: 'ทั้งหมด (12)' },
+  { id: 'all', label: 'ทั้งหมด (14)' },
   { id: 'cozy', label: 'Cafe Jazz & Bossa' },
   { id: 'study', label: 'Lo-Fi & เปียโนนุ่ม' },
   { id: 'adventure', label: 'Groove & วอลทซ์' },
@@ -1606,67 +1606,81 @@ export const AMBIENT_CATEGORIES: { id: AmbientCategoryId | 'all'; label: string 
 ];
 
 export const BGM_TRACKS: BgmTrackDef[] = [
-  // Cafe Jazz & Bossa Nova (4)
+  // Cafe Jazz & Bossa Nova (6)
   {
     id: 'sanctum',
-    label: 'คาเฟ่หอคอยนักปราชญ์ (Sanctum Cafe Jazz)',
+    label: 'คาเฟ่หอคอยนักปราชญ์ (Tavern Glow)',
     desc: 'Smooth Jazz เปียโน Rhodes + ขลุ่ยไม้อบอุ่นและเบสเดินนุ่มๆ สไตล์ RPG Cafe',
     icon: 'coffee',
     category: 'cozy',
   },
   {
+    id: 'hearthside_brew',
+    label: 'ชงกาแฟริมเตาผิง (Hearthside Brew)',
+    desc: 'Smooth Cafe Jazz เวอร์ชันอบอุ่นละมุน คอร์ดแจ๊สนุ่มคลอเพลินยาวๆ',
+    icon: 'coffee',
+    category: 'cozy',
+  },
+  {
     id: 'tavern_hearth',
-    label: 'บอสซ่าโนวาโรงเตี๊ยม (Hearth Bossa Nova)',
+    label: 'บอสซ่าโนวาโรงเตี๊ยม (Seaside Espresso)',
     desc: 'กีตาร์ไนลอน Bossa Nova + ริมคลิกเบาๆ ฟีลร้านกาแฟริมทะเลสุดชิลล์',
     icon: 'flame',
     category: 'cozy',
   },
   {
     id: 'emerald_meadow',
-    label: 'ยามเช้าทุ่งหญ้ามรกต (Morning Town Bossa)',
+    label: 'ยามเช้าทุ่งหญ้ามรกต (Morning Stroll)',
     desc: 'บอสซ่าโนวาสดใส กีตาร์ไนลอน + ขลุ่ยนุ่ม สไตล์เมืองเริ่มต้น RPG ยุคคลาสสิก',
     icon: 'sun',
     category: 'cozy',
   },
   {
+    id: 'morning_stroll_v2',
+    label: 'ยามเช้าทุ่งหญ้ามรกต II (Morning Stroll v.2)',
+    desc: 'บอสซ่าโนวายามเช้าอีกเวอร์ชัน อบอุ่น สดใส นุ่มหูไม่รบกวนสมาธิ',
+    icon: 'sun',
+    category: 'cozy',
+  },
+  {
     id: 'elven_glade',
-    label: 'สายลมพงไพรเอลฟ์ (Elven Lounge Jazz)',
-    desc: 'ไวบราโฟนละมุน + คอร์ด Rhodes 9th + แปรงกลองแจ๊สเบาๆ',
+    label: 'สายลมพงไพรเอลฟ์ (Twilight Tea House)',
+    desc: 'ไวบราโฟนละมุน + คอร์ด Rhodes 9th + แปรงกลองแจ๊สเบาๆ ฟีลโรงน้ำชาเอลฟ์',
     icon: 'trees',
     category: 'cozy',
   },
   // Lo-Fi & Smooth Study Piano (5)
   {
     id: 'starlight_study',
-    label: 'เปียโนยามค่ำใต้แสงดาว (Midnight Felt Piano)',
+    label: 'เปียโนยามค่ำใต้แสงดาว (Midnight Study)',
     desc: 'เปียโน Felt นุ่มทุ้มละมุนสไตล์สตูดิโอ ช้าสงบ เหมาะอ่านหนังสือยาว',
     icon: 'moon',
     category: 'study',
   },
   {
     id: 'academy_lofi',
-    label: 'โลไฟบีทสถาบันเวทย์ (Academy Chillhop Lo-Fi)',
-    desc: 'บีท Lo-Fi Hip-Hop นุ่มๆ + คอร์ด Rhodes แจ๊สอุ่นสไตล์ช่อง YouTube Study',
+    label: 'โลไฟบีทสถาบันเวทย์ (Academy Chillhop)',
+    desc: 'บีท Lo-Fi Hip-Hop นุ่มๆ + คอร์ด Rhodes แจ๊สอุ่นสไตล์ช่อง Study Beats',
     icon: 'headphones',
     category: 'study',
   },
   {
     id: 'sakura_shrine',
-    label: 'แจ๊สเกียวโตซากุระ (Kyoto Sakura Jazz)',
+    label: 'แจ๊สเกียวโตซากุระ (Twilight Cafe)',
     desc: 'เปียโนแจ๊สญี่ปุ่นบาร์กาแฟยามเย็น ละมุน อบอุ่น ไม่รบกวนสมาธิ',
     icon: 'flower-2',
     category: 'study',
   },
   {
     id: 'crystal_cavern',
-    label: 'เลานจ์คริสตัลสายฝน (Crystal Rain Lounge)',
+    label: 'เลานจ์คริสตัลสายฝน (Velvet Window)',
     desc: 'ไวบราโฟนและ Rhodes ล่องลอยพร้อมเบสทุ้มนุ่ม ฟีลเลานจ์วันฝนพรำ',
     icon: 'gem',
     category: 'study',
   },
   {
     id: 'midnight_cathedral',
-    label: 'แจ๊สบาร์เที่ยงคืน (Midnight Jazz Bar)',
+    label: 'แจ๊สบาร์เที่ยงคืน (Midnight Velvet)',
     desc: 'ทรัมเป็ตมิวท์นุ่มทุ้ม + เปียโนแจ๊ส + แปรงสแนร์ สำหรับอ่านหนังสือดึก',
     icon: 'castle',
     category: 'study',
@@ -1674,21 +1688,21 @@ export const BGM_TRACKS: BgmTrackDef[] = [
   // Smooth Groove & Waltz (3)
   {
     id: 'clockwork_observatory',
-    label: 'วอลทซ์คาเฟ่นาฬิกา (Clockwork Jazz Waltz)',
+    label: 'วอลทซ์คาเฟ่นาฬิกา (Parisian Waltz)',
     desc: 'แจ๊สวอลทซ์ 3/4 สไตล์คาเฟ่ปารีส เปียโน + ไวบราโฟนละมุนหู',
     icon: 'clock',
     category: 'adventure',
   },
   {
     id: 'boss_sanctum',
-    label: 'จังหวะโฟกัสจอมเวทย์ (Arcane Groove Lo-Fi)',
+    label: 'จังหวะโฟกัสจอมเวทย์ (Study Flow)',
     desc: 'บีท Lo-Fi แจ๊สจังหวะกระชับแต่ยังนุ่มสมูท ช่วยปลุกไฟทำงาน',
     icon: 'swords',
     category: 'adventure',
   },
   {
     id: 'dragon_horizon',
-    label: 'ขอบฟ้าอุ่นยามเย็น (Sunset Horizon Jazz)',
+    label: 'ขอบฟ้าอุ่นยามเย็น (Golden Horizon)',
     desc: 'กีตาร์แจ๊สและคอร์ด Rhodes อบอุ่นสไตล์ทุ่งกว้าง RPG ยามพระอาทิตย์ตก',
     icon: 'crown',
     category: 'adventure',

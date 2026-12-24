@@ -78,7 +78,7 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
           }}
         >
           <div>
-            <p className="eyebrow">ARCANE SOUNDSTUDIO · 12 BGM & 20 NOISE</p>
+            <p className="eyebrow">ARCANE SOUNDSTUDIO · 14 BGM & 20 NOISE</p>
             <h2 className="font-display" style={{ fontSize: 23, fontWeight: 700, margin: '2px 0 0' }}>
               เพลงประกอบและคลื่นโฟกัส
             </h2>
@@ -89,14 +89,14 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
         </div>
 
         <div style={{ padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14, flex: 1 }}>
-          {/* 1. RPG BGM (12 Tracks) */}
+          {/* 1. RPG BGM (14 Studio Tracks) */}
           <section className="surface-inset" style={{ padding: 13, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Icon name="music" size={16} style={{ color: 'var(--gold)' }} />
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 700 }}>เพลง Cafe Jazz & Lo-Fi (12 บทเพลง)</div>
-                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Smooth Jazz / Bossa Nova / เปียโนนุ่มสไตล์คาเฟ่ มิกซ์คู่ White Noise ได้</div>
+                  <div style={{ fontSize: 13, fontWeight: 700 }}>เพลง Cafe Jazz & Lo-Fi (14 บทเพลง)</div>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Studio Audio MP3 สมูทใส ไร้เสียงซ่า มิกซ์คู่ White Noise ได้</div>
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>

@@ -112,9 +112,7 @@ class AudioEngineService {
       this.lofiBgm.stop();
       return;
     }
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-    this.lofiBgm.start(ctx, track);
+    this.lofiBgm.start(this.ctx, track);
   }
 
   // =========================================================================

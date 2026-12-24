@@ -38,6 +38,20 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
+        runtimeCaching: [
+          {
+            urlPattern: /\/audio\/bgm\/.*\.mp3$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'grimoire-bgm-audio',
+              expiration: {
+                maxEntries: 20,
+                maxAgeSeconds: 60 * 60 * 24 * 90,
+              },
+              rangeRequests: true,
+            },
+          },
+        ],
       },
     }),
   ],
