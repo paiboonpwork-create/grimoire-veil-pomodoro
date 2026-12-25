@@ -16,6 +16,7 @@ import {
   type CustomAudioTrack,
 } from '../services/customAudioStore';
 import type { AppLanguage, GameState } from '../types/game';
+import { HeroSprite32Avatar } from './HeroSprite32Avatar';
 import { Icon } from './Icon';
 
 interface ProfileViewProps {
@@ -172,6 +173,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         { name: tx(lang, 'ปรมาจารย์ 10 สายเวทย์', 'Master of 10 Paths'), desc: tx(lang, `ลองฝึกฝนสายอาชีพครบ 10 สาย (${triedCount}/20)`, `Try 10 different mage classes (${triedCount}/20)`), done: triedCount >= 10 },
         { name: tx(lang, 'มหาปราชญ์ครบ 20 สาย', 'Grandmaster of All 20 Paths'), desc: tx(lang, `เชี่ยวชาญครบทั้ง 20 สายจอมเวทย์ (${triedCount}/20)`, `Try all 20 mage classes (${triedCount}/20)`), done: triedCount >= 20 },
         { name: tx(lang, 'นักล่าหีบสมบัติ', 'Treasure Seeker'), desc: tx(lang, 'เปิดหีบสมบัติบอสอย่างน้อย 3 หีบ', 'Open at least 3 boss treasure chests'), done: (state.totalChestsOpened || 0) >= 3 },
+        { name: tx(lang, 'นักผจญภัยบนเส้นทางเวทย์', 'Trail Wayfarer'), desc: tx(lang, `ทำเควสระหว่างเดินทางครบ 5 เควส (${state.expeditionsCompleted || 0}/5)`, `Complete 5 mid-focus Journey Quests (${state.expeditionsCompleted || 0}/5)`), done: (state.expeditionsCompleted || 0) >= 5 },
+        { name: tx(lang, 'ยอดนักเดินทางแห่งม่านหมอก', 'Veteran Wayfarer'), desc: tx(lang, `ทำเควสระหว่างเดินทางครบ 15 เควส (${state.expeditionsCompleted || 0}/15)`, `Complete 15 mid-focus Journey Quests (${state.expeditionsCompleted || 0}/15)`), done: (state.expeditionsCompleted || 0) >= 15 },
+        { name: tx(lang, 'นักเดินทางพันเมตร', 'Thousand-Meter Mage'), desc: tx(lang, `เดินทางสะสมครบ 1,000 เมตร (${state.expeditionDistanceM || 0}m)`, `Travel 1,000 total meters (${state.expeditionDistanceM || 0}m)`), done: (state.expeditionDistanceM || 0) >= 1000 },
+        { name: tx(lang, 'คลังศาสตราอันมั่งคั่ง', 'Grand Armory Collector'), desc: tx(lang, `สะสมอุปกรณ์ครบ 15 ชิ้น (${state.ownedItems.length}/54)`, `Collect 15 Armory items (${state.ownedItems.length}/54)`), done: state.ownedItems.length >= 15 },
+        { name: tx(lang, 'เจ้าแห่งศาสตรา 30 ชิ้น', 'Master of 30 Relics'), desc: tx(lang, `สะสมอาวุธ เกราะ และเรลิกครบ 30 ชิ้น (${state.ownedItems.length}/54)`, `Collect 30 Weapons, Armor & Relics (${state.ownedItems.length}/54)`), done: state.ownedItems.length >= 30 },
         { name: tx(lang, 'คัมภีร์อสูรครึ่งเล่ม', 'Half-Filled Bestiary'), desc: tx(lang, 'ปราบมอนสเตอร์ครบ 15 ชนิด', 'Defeat 15 unique creatures'), done: state.defeatedBossIds.length >= 15 },
       ],
     },
@@ -340,6 +346,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   borderColor: achieved || canPromoteNow ? 'var(--chip-gold-border)' : 'var(--border-subtle)',
                 }}
               >
+                <HeroSprite32Avatar
+                  classId={state.classId}
+                  rank={evo.rank}
+                  size={44}
+                  action={achieved || canPromoteNow ? 'idle' : 'idle'}
+                  auraColor={achieved || canPromoteNow ? evo.auraColor : undefined}
+                />
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <span
@@ -362,8 +375,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <div style={{ fontSize: 10, fontWeight: 700, color: achieved || canPromoteNow ? 'var(--text-gold-accent)' : 'var(--text-muted)', marginTop: 2 }}>
                     ✦ {evo.bonusText}{' '}
                     {evo.rank === 3
-                      ? tx(lang, '· ชุดราชันย์ 64px + ปีก/วงเวทย์', '· 64px Sovereign Regalia + Wings/Aura')
-                      : tx(lang, '· เปลี่ยนชุด+ผ้าคลุม 64px', '· 64px Upgraded Robe + Cape')}
+                      ? tx(lang, '· ชุดราชันย์ 32-Bit + มงกุฎ/ปีกแสง', '· 32-Bit Sovereign Regalia + Crown/Wings')
+                      : tx(lang, '· เปลี่ยนชุด+ผ้าคลุม 32-Bit', '· 32-Bit Upgraded Robe + Cape')}
                   </div>
                 </div>
 

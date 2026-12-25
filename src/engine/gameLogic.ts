@@ -131,6 +131,10 @@ export function createInitialState(): GameState {
       mana_reservoir: 0,
       critical_eye: 0,
       boss_slayer: 0,
+      treasure_hunter: 0,
+      expedition_stride: 0,
+      alchemist_mastery: 0,
+      arcane_endurance: 0,
     },
     totalMinutes: 0,
     totalSessions: 0,
@@ -164,6 +168,12 @@ export function createInitialState(): GameState {
       mana_wellspring: 1,
       critical_elixir: 0,
       scroll_haste: 0,
+      lucky_wayfarer_brew: 1,
+      titan_slayer_tonic: 0,
+      astral_clarity_tea: 0,
+      berserk_dragon_elixir: 0,
+      scholar_grand_scroll: 0,
+      mana_crystal_surge: 0,
     },
     armedPotionId: null,
     focusMinutes: 25,
@@ -183,6 +193,9 @@ export function createInitialState(): GameState {
     notificationsEnabled: true,
     themeMode: 'light',
     language: 'th',
+    sceneMode: 'travel',
+    expeditionsCompleted: 0,
+    expeditionDistanceM: 0,
     demoFastMode: false,
     armedSpellSlot: 'none',
     tasks: [
@@ -210,6 +223,9 @@ function normalizeAndMigrate(rawObj: Record<string, unknown>): GameState {
     ...(rawObj as Partial<GameState>),
     appName: 'GRIMOIRE VEIL',
     language: rawObj.language === 'en' ? 'en' : 'th',
+    sceneMode: rawObj.sceneMode === 'battle' ? 'battle' : 'travel',
+    expeditionsCompleted: Number(rawObj.expeditionsCompleted || 0),
+    expeditionDistanceM: Number(rawObj.expeditionDistanceM || 0),
     classRanks: {
       ...((rawObj.classRanks as Partial<Record<MageClassId, ClassRank>>) || {}),
     },
@@ -490,9 +506,11 @@ export function calculateSessionRewards(
   const equipDmg = equipped.reduce((acc, it) => acc + it.dmgBonus, 0);
   const equipShard = equipped.reduce((acc, it) => acc + it.shardBonus, 0);
 
-  const talentDmg = (state.talents.arcane_power || 0) * 0.06;
-  const talentXp = (state.talents.scholar_mind || 0) * 0.06;
-  const talentShard = (state.talents.shard_magnet || 0) * 0.08;
+  const talentExpeditionBonus = (state.talents.expedition_stride || 0) * 0.04;
+  const talentEnduranceBonus = minutes >= 25 ? (state.talents.arcane_endurance || 0) * 0.05 : 0;
+  const talentDmg = (state.talents.arcane_power || 0) * 0.06 + talentExpeditionBonus + talentEnduranceBonus;
+  const talentXp = (state.talents.scholar_mind || 0) * 0.06 + talentExpeditionBonus + talentEnduranceBonus;
+  const talentShard = (state.talents.shard_magnet || 0) * 0.08 + talentEnduranceBonus;
   const talentManaRegen = (state.talents.mana_reservoir || 0) * 5;
   const talentCritChance = (state.talents.critical_eye || 0) * 0.06;
   const talentBossDmg = isBossOrMini ? (state.talents.boss_slayer || 0) * 0.08 : 0;
@@ -927,29 +945,63 @@ export function calculateSessionRewards(
     }
   }
 
-  // Potion Buffs
+  // Potion Buffs (scaled by Alchemical Potency talent)
   if (potionId) {
     const pot = POTIONS.find((p) => p.id === potionId);
     if (pot) {
       const potName = state.language === 'en' ? pot.name : pot.thName;
+      const potMult = 1 + (state.talents.alchemist_mastery || 0) * 0.15;
       if (potionId === 'elixir_xp') {
-        xpMult += 0.3;
-        notes.push(`⚗️ ${potName}: +30% XP`);
+        const gain = 0.3 * potMult;
+        xpMult += gain;
+        notes.push(`⚗️ ${potName}: +${Math.round(gain * 100)}% XP`);
       } else if (potionId === 'draught_dmg') {
-        dmgMult += 0.35;
-        notes.push(`⚗️ ${potName}: +35% ${tx(state.language || 'th', 'ดาเมจ', 'Damage')}`);
+        const gain = 0.35 * potMult;
+        dmgMult += gain;
+        notes.push(`⚗️ ${potName}: +${Math.round(gain * 100)}% ${tx(state.language || 'th', 'ดาเมจ', 'Damage')}`);
       } else if (potionId === 'gilded_tincture') {
-        shardMult += 0.5;
-        notes.push(`⚗️ ${potName}: +50% Shards`);
+        const gain = 0.5 * potMult;
+        shardMult += gain;
+        notes.push(`⚗️ ${potName}: +${Math.round(gain * 100)}% Shards`);
       } else if (potionId === 'critical_elixir') {
         isCrit = true;
-        critMultiplier = Math.max(critMultiplier, 1.6);
-        notes.push(`⚡ ${potName}: ${tx(state.language || 'th', 'การันตีคริติคอล x1.6', 'Guaranteed Crit x1.6')}`);
+        critMultiplier = Math.max(critMultiplier, Number((1.6 + (potMult - 1) * 0.4).toFixed(2)));
+        notes.push(`⚡ ${potName}: ${tx(state.language || 'th', `การันตีคริติคอล x${critMultiplier}`, `Guaranteed Crit x${critMultiplier}`)}`);
       } else if (potionId === 'scroll_haste') {
-        xpMult += 0.22;
-        dmgMult += 0.22;
-        shardMult += 0.25;
-        notes.push(`📜 ${potName}: +22% XP/${tx(state.language || 'th', 'ดาเมจ', 'DMG')}, +25% Shards`);
+        xpMult += 0.22 * potMult;
+        dmgMult += 0.22 * potMult;
+        shardMult += 0.25 * potMult;
+        notes.push(`📜 ${potName}: +${Math.round(22 * potMult)}% XP/${tx(state.language || 'th', 'ดาเมจ', 'DMG')}, +${Math.round(25 * potMult)}% Shards`);
+      } else if (potionId === 'lucky_wayfarer_brew') {
+        shardMult += 0.25 * potMult;
+        notes.push(`🧭 ${potName}: ${tx(state.language || 'th', `โอกาสดรอปเดินทาง x1.85, +${Math.round(25 * potMult)}% Shards`, `Journey Drop x1.85, +${Math.round(25 * potMult)}% Shards`)}`);
+      } else if (potionId === 'titan_slayer_tonic') {
+        const gain = 0.45 * potMult;
+        dmgMult += gain;
+        if (isBossOrMini) {
+          isCrit = true;
+          critMultiplier = Math.max(critMultiplier, 1.65);
+          notes.push(`⚔️ ${potName}: +${Math.round(gain * 100)}% ${tx(state.language || 'th', 'ดาเมจ + การันตีคริบอส x1.65', 'DMG + Guaranteed Boss Crit x1.65')}`);
+        } else {
+          notes.push(`⚔️ ${potName}: +${Math.round(gain * 100)}% ${tx(state.language || 'th', 'ดาเมจ', 'Damage')}`);
+        }
+      } else if (potionId === 'astral_clarity_tea') {
+        const xpGain = 0.35 * potMult;
+        const mpGain = Math.round(25 * potMult);
+        xpMult += xpGain;
+        bonusManaRestore += mpGain;
+        notes.push(`🍵 ${potName}: +${Math.round(xpGain * 100)}% XP, +${mpGain} MP`);
+      } else if (potionId === 'berserk_dragon_elixir') {
+        const gain = 0.55 * potMult;
+        dmgMult += gain;
+        notes.push(`🐉 ${potName}: +${Math.round(gain * 100)}% ${tx(state.language || 'th', 'ดาเมจ', 'Damage')}`);
+      } else if (potionId === 'scholar_grand_scroll') {
+        xpMult += 0.4 * potMult;
+        dmgMult += 0.3 * potMult;
+        shardMult += 0.35 * potMult;
+        notes.push(
+          `👑 ${potName}: +${Math.round(40 * potMult)}% XP, +${Math.round(30 * potMult)}% ${tx(state.language || 'th', 'ดาเมจ', 'DMG')}, +${Math.round(35 * potMult)}% Shards`
+        );
       }
     }
   }

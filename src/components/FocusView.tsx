@@ -11,6 +11,7 @@ import {
 } from '../engine/gameLogic';
 import {
   localizeAmbient,
+  localizeArmoryItem,
   localizeEncounter,
   localizeFocusCategory,
   localizePotion,
@@ -18,7 +19,18 @@ import {
 } from '../i18n/translations';
 import type { AmbientSoundId } from '../services/audioEngine';
 import { formatAudioSize, isCustomAmbientId, type CustomAudioTrack } from '../services/customAudioStore';
-import type { AppLanguage, FocusCategoryId, GameState, PotionId, SpellSlot, TimerMode } from '../types/game';
+import type {
+  ActiveJourneyQuest,
+  AppLanguage,
+  ArmoryItem,
+  FocusCategoryId,
+  GameState,
+  JourneyQuestOutcome,
+  PotionId,
+  SceneMode,
+  SpellSlot,
+  TimerMode,
+} from '../types/game';
 import { Icon } from './Icon';
 import { PixelBattleCanvas } from './PixelBattleCanvas';
 
@@ -31,7 +43,16 @@ interface FocusViewProps {
   remainingSeconds: number;
   totalSeconds: number;
   ambientPreviewing: boolean;
+  activeJourneyQuest: ActiveJourneyQuest | null;
+  latestExpeditionOutcome: JourneyQuestOutcome | null;
+  sessionExpeditionCount: number;
+  sessionDistanceM: number;
+  travelLootEffect: { text: string; color: string; key: number } | null;
   lastHitEffect: { damage: number; isCrit: boolean; key: number } | null;
+  onChangeSceneMode: (mode: SceneMode) => void;
+  onResolveJourneyQuest: (choiceIndex: 0 | 1) => void;
+  onDismissLatestOutcome: () => void;
+  onEquipDroppedItem: (item: ArmoryItem) => void;
   onSelectMode: (mode: TimerMode) => void;
   onSetFocusMinutes: (mins: number) => void;
   onOpenCustomMinutes: () => void;
@@ -62,7 +83,16 @@ export const FocusView: React.FC<FocusViewProps> = ({
   remainingSeconds,
   totalSeconds,
   ambientPreviewing,
+  activeJourneyQuest,
+  latestExpeditionOutcome,
+  sessionExpeditionCount,
+  sessionDistanceM,
+  travelLootEffect,
   lastHitEffect,
+  onChangeSceneMode,
+  onResolveJourneyQuest,
+  onDismissLatestOutcome,
+  onEquipDroppedItem,
   onSelectMode,
   onSetFocusMinutes,
   onOpenCustomMinutes,
@@ -227,21 +257,226 @@ export const FocusView: React.FC<FocusViewProps> = ({
           </button>
         </div>
 
-        {/* Live 64-pixel HD Battle Arena */}
+        {/* Live 32-Bit PixelForge Travel & Battle Arena */}
         {!isBreak ? (
-          <PixelBattleCanvas
-            mageClass={cls}
-            classRank={classInfo.rank}
-            encounter={enc}
-            heroName={state.heroName}
-            currentBossDamage={state.currentBossDamage}
-            timerRunning={timerRunning}
-            timerPaused={timerPaused}
-            armedSpellSlot={state.armedSpellSlot}
-            themeMode={state.themeMode}
-            lang={lang}
-            lastHitEffect={lastHitEffect}
-          />
+          <>
+            <PixelBattleCanvas
+              mageClass={cls}
+              classRank={classInfo.rank}
+              encounter={enc}
+              heroName={state.heroName}
+              currentBossDamage={state.currentBossDamage}
+              timerRunning={timerRunning}
+              timerPaused={timerPaused}
+              armedSpellSlot={state.armedSpellSlot}
+              themeMode={state.themeMode}
+              lang={lang}
+              sceneMode={state.sceneMode || 'travel'}
+              onChangeSceneMode={onChangeSceneMode}
+              activeQuestProp={activeJourneyQuest?.quest.propKind || null}
+              travelLootEffect={travelLootEffect}
+              sessionDistanceM={sessionDistanceM}
+              lastHitEffect={lastHitEffect}
+            />
+
+            {/* Mid-Focus Dynamic Journey Quest Pop-up Card */}
+            {activeJourneyQuest && (
+              <div
+                id="activeJourneyQuestCard"
+                className="tab-enter"
+                style={{
+                  marginBottom: 14,
+                  padding: '12px 12px',
+                  borderRadius: 14,
+                  textAlign: 'left',
+                  background: 'var(--chip-gold-bg)',
+                  border: '1.5px solid var(--chip-gold-border)',
+                  boxShadow: '0 6px 20px rgba(217, 119, 6, 0.22)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 9,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                    <div
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: 9,
+                        background: 'var(--bg-surface)',
+                        border: '1px solid var(--chip-gold-border)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: activeJourneyQuest.quest.accent,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Icon name={activeJourneyQuest.quest.icon} size={15} />
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 9.5, fontWeight: 800, letterSpacing: '0.09em', color: 'var(--chip-gold-text)' }}>
+                        ✦ {tx(lang, 'เควสระหว่างเดินทาง!', 'JOURNEY QUEST!')}
+                      </div>
+                      <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-main)', lineHeight: 1.2 }}>
+                        {lang === 'en' ? activeJourneyQuest.quest.enTitle : activeJourneyQuest.quest.thTitle}
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    style={{
+                      fontSize: 9,
+                      fontWeight: 800,
+                      padding: '2px 7px',
+                      borderRadius: 999,
+                      background: 'var(--bg-surface)',
+                      color: 'var(--text-emerald-accent)',
+                      border: '1px solid var(--chip-emerald-border)',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {tx(lang, 'เวลานับต่อ', 'Timer Live')}
+                  </span>
+                </div>
+
+                <p style={{ fontSize: 11.5, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.45 }}>
+                  {lang === 'en' ? activeJourneyQuest.quest.enDesc : activeJourneyQuest.quest.thDesc}
+                </p>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7 }}>
+                  {activeJourneyQuest.quest.choices.map((ch, idx) => {
+                    const cantAfford = Boolean(ch.shardCost && state.shards < ch.shardCost);
+                    const isBold = idx === 0;
+                    return (
+                      <button
+                        key={ch.id}
+                        id={`journeyQuestChoice${idx}`}
+                        disabled={cantAfford}
+                        onClick={() => onResolveJourneyQuest(idx as 0 | 1)}
+                        style={{
+                          padding: '8px 9px',
+                          borderRadius: 11,
+                          textAlign: 'left',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 3,
+                          opacity: cantAfford ? 0.5 : 1,
+                          background: isBold ? 'var(--chip-gold-active-bg)' : 'var(--bg-surface)',
+                          border: `1px solid ${isBold ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
+                          color: isBold ? 'var(--chip-gold-active-text)' : 'var(--text-main)',
+                        }}
+                      >
+                        <span style={{ fontSize: 11, fontWeight: 800, lineHeight: 1.25 }}>
+                          {lang === 'en' ? ch.enLabel : ch.thLabel}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 9.5,
+                            fontWeight: 600,
+                            opacity: isBold ? 0.92 : 0.78,
+                            color: isBold ? 'var(--chip-gold-active-text)' : 'var(--text-secondary)',
+                            lineHeight: 1.3,
+                          }}
+                        >
+                          {lang === 'en' ? ch.enHint : ch.thHint}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Latest Expedition Outcome Banner (with instant 1-tap Equip for dropped weapons/gear!) */}
+            {!activeJourneyQuest && latestExpeditionOutcome && (
+              <div
+                className="tab-enter"
+                style={{
+                  marginBottom: 12,
+                  padding: '9px 11px',
+                  borderRadius: 12,
+                  textAlign: 'left',
+                  background: latestExpeditionOutcome.droppedItem ? 'var(--chip-gold-bg)' : 'var(--chip-emerald-bg)',
+                  border: `1px solid ${latestExpeditionOutcome.droppedItem ? 'var(--chip-gold-border)' : 'var(--chip-emerald-border)'}`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                }}
+              >
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: 800,
+                      color: latestExpeditionOutcome.droppedItem ? 'var(--chip-gold-text)' : 'var(--chip-emerald-text)',
+                    }}
+                  >
+                    🧭 {latestExpeditionOutcome.questTitle}
+                    {latestExpeditionOutcome.autoResolved ? ` (${tx(lang, 'รับอัตโนมัติ', 'Auto')})` : ''}
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--text-main)', marginTop: 2, lineHeight: 1.35, fontWeight: 600 }}>
+                    {latestExpeditionOutcome.summary}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+                  {latestExpeditionOutcome.droppedItem &&
+                    state.equippedSlots[latestExpeditionOutcome.droppedItem.slot] !== latestExpeditionOutcome.droppedItem.id && (
+                      <button
+                        onClick={() => onEquipDroppedItem(latestExpeditionOutcome.droppedItem!)}
+                        style={{
+                          padding: '5px 9px',
+                          borderRadius: 8,
+                          fontSize: 10.5,
+                          fontWeight: 800,
+                          background: 'var(--chip-gold-active-bg)',
+                          color: 'var(--chip-gold-active-text)',
+                          whiteSpace: 'nowrap',
+                        }}
+                        title={localizeArmoryItem(latestExpeditionOutcome.droppedItem, lang).name}
+                      >
+                        {tx(lang, 'สวมใส่เลย', 'Equip')}
+                      </button>
+                    )}
+                  <button
+                    onClick={onDismissLatestOutcome}
+                    aria-label={tx(lang, 'ปิด', 'Dismiss')}
+                    style={{ padding: 4, color: 'var(--text-muted)', background: 'transparent' }}
+                  >
+                    <Icon name="x" size={13} />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Compact Expedition Status Strip during active travel */}
+            {timerRunning && state.sceneMode !== 'battle' && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 10,
+                  marginBottom: 8,
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <Icon name="footprints" size={12} style={{ color: 'var(--text-emerald-accent)' }} />
+                  <span className="tabular-nums">{tx(lang, `เดินทางแล้ว ${sessionDistanceM}m`, `Traveled ${sessionDistanceM}m`)}</span>
+                </span>
+                <span>·</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <Icon name="compass" size={12} style={{ color: 'var(--text-gold-accent)' }} />
+                  <span>{tx(lang, `เควสระหว่างทาง ${sessionExpeditionCount}`, `Quests ${sessionExpeditionCount}`)}</span>
+                </span>
+              </div>
+            )}
+          </>
         ) : (
           <div
             className="surface-inset"

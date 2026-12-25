@@ -40,7 +40,13 @@ export type PotionId =
   | 'gilded_tincture'
   | 'mana_wellspring'
   | 'critical_elixir'
-  | 'scroll_haste';
+  | 'scroll_haste'
+  | 'lucky_wayfarer_brew'
+  | 'titan_slayer_tonic'
+  | 'astral_clarity_tea'
+  | 'berserk_dragon_elixir'
+  | 'scholar_grand_scroll'
+  | 'mana_crystal_surge';
 
 export type TalentId =
   | 'arcane_power'
@@ -48,13 +54,33 @@ export type TalentId =
   | 'shard_magnet'
   | 'mana_reservoir'
   | 'critical_eye'
-  | 'boss_slayer';
+  | 'boss_slayer'
+  | 'treasure_hunter'
+  | 'expedition_stride'
+  | 'alchemist_mastery'
+  | 'arcane_endurance';
 
 export type TimerMode = 'focus' | 'shortBreak' | 'longBreak';
 
 export type ThemeMode = 'light' | 'dark';
 
 export type AppLanguage = 'th' | 'en';
+
+export type SceneMode = 'travel' | 'battle';
+
+export type TravelPropKind =
+  | 'chest'
+  | 'shrine'
+  | 'merchant'
+  | 'slime'
+  | 'anvil'
+  | 'archive'
+  | 'rift'
+  | 'dragon_nest'
+  | 'campfire_npc'
+  | 'fountain'
+  | 'obelisk'
+  | 'fairy_tree';
 
 export type TabId = 'home' | 'focus' | 'journey' | 'armory' | 'profile';
 
@@ -145,8 +171,8 @@ export interface ArmoryItem {
   name: string;
   thName: string;
   rarity: ItemRarity;
-  source: 'progression' | 'shop';
-  unlockType?: 'free' | 'level' | 'boss';
+  source: 'progression' | 'shop' | 'expedition';
+  unlockType?: 'free' | 'level' | 'boss' | 'expedition';
   unlockValue?: number | string;
   unlockLabel?: string;
   cost?: number;
@@ -279,6 +305,9 @@ export interface GameState {
   notificationsEnabled: boolean;
   themeMode: ThemeMode;
   language: AppLanguage;
+  sceneMode: SceneMode;
+  expeditionsCompleted: number;
+  expeditionDistanceM: number;
   demoFastMode: boolean;
   armedSpellSlot: SpellSlot;
   tasks: FocusTask[];
@@ -286,6 +315,57 @@ export interface GameState {
   dailyHistory: Record<string, DailyStatEntry>;
   recentSessions: RecentSession[];
   activeTimer: PersistedTimer | null;
+}
+
+export interface JourneyQuestChoice {
+  id: 'bold' | 'wise';
+  thLabel: string;
+  enLabel: string;
+  thHint: string;
+  enHint: string;
+  shardCost?: number;
+  gearDropChance: number;
+  potionDropChance: number;
+  bonusShardsRange: [number, number];
+  bonusXpRange: [number, number];
+  bonusManaRange: [number, number];
+  bonusDamageRange: [number, number];
+}
+
+export interface JourneyQuestDef {
+  id: string;
+  propKind: TravelPropKind;
+  icon: string;
+  accent: string;
+  thTitle: string;
+  enTitle: string;
+  thDesc: string;
+  enDesc: string;
+  choices: [JourneyQuestChoice, JourneyQuestChoice];
+}
+
+export interface ActiveJourneyQuest {
+  uid: string;
+  quest: JourneyQuestDef;
+  spawnedAtMs: number;
+  expiresAtMs: number;
+}
+
+export interface JourneyQuestOutcome {
+  uid: string;
+  questTitle: string;
+  choiceLabel: string;
+  summary: string;
+  icon: string;
+  accent: string;
+  droppedItem?: ArmoryItem | null;
+  droppedPotionId?: PotionId | null;
+  bonusShards: number;
+  bonusXp: number;
+  bonusMana: number;
+  bonusDamage: number;
+  shardCost: number;
+  autoResolved?: boolean;
 }
 
 export interface SessionRewardPreview {
@@ -318,4 +398,6 @@ export interface SessionResultSummary {
   chestDrop?: ChestDropReward | null;
   completedTaskTitle?: string | null;
   breakManaRestored?: number;
+  expeditionOutcomes?: JourneyQuestOutcome[];
+  expeditionDistanceGained?: number;
 }

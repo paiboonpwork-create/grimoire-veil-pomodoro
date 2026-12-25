@@ -1,4 +1,4 @@
-import type { ClassRank, EnemyArtKind, MageClass, SpellSlot } from '../types/game';
+import type { ClassRank, EnemyArtKind, MageClass, SpellSlot, TravelPropKind } from '../types/game';
 
 export const CANVAS_W = 384;
 export const CANVAS_H = 204;
@@ -1669,3 +1669,312 @@ export function drawPixelEnemy64(
     px(ctx, ex + 4, ey + 8, 2, 3, '#ffffff');
   }
 }
+
+// =============================================================================
+// 64-PIXEL HD PARALLAX TRAVEL SCENE BACKDROP & ROADSIDE ENCOUNTER PROPS
+// =============================================================================
+export function drawPixelTravelBackdrop64(
+  ctx: CanvasRenderingContext2D,
+  chapterId: number,
+  themeMode: 'light' | 'dark',
+  scrollX: number,
+  tick: number,
+  isEndless = false
+) {
+  const isLight = themeMode === 'light';
+  const ch = isEndless ? 6 : Math.max(1, Math.min(5, chapterId || 1));
+
+  // Sky palettes per chapter (distinct, atmospheric RPG biomes)
+  const skyPalettes: Record<number, [string, string, string, string, string, string]> = {
+    // [skyTop, skyMid, skyLow, mountainFar, hillMid, roadMain]
+    1: isLight
+      ? ['#5b86c5', '#87b1de', '#dbe9f4', '#6d8aa8', '#4f7a59', '#b89f7d']
+      : ['#10182b', '#1b2b4a', '#263f5c', '#18273d', '#1c3b34', '#4d4138'],
+    2: isLight
+      ? ['#c97b4b', '#e6a76c', '#fae0b4', '#9c6648', '#7d4d2c', '#bfa07a']
+      : ['#211524', '#382135', '#52303c', '#2b1b29', '#3d2424', '#4d3b32'],
+    3: isLight
+      ? ['#36507d', '#5878ab', '#8fb1d9', '#3b4e73', '#2e4466', '#7b8aa6']
+      : ['#0c1224', '#162040', '#23325e', '#141d38', '#1d2d52', '#37425e'],
+    4: isLight
+      ? ['#433878', '#6b5aa8', '#a892db', '#4a3d78', '#3c3066', '#8d83ad']
+      : ['#09071a', '#161136', '#281d54', '#181136', '#251c4d', '#3e3561'],
+    5: isLight
+      ? ['#7a2e2e', '#b84c38', '#e88b5a', '#632929', '#4a1f24', '#7a5248']
+      : ['#17090d', '#301018', '#521b22', '#260e14', '#3d151c', '#452b29'],
+    6: isLight
+      ? ['#2c2d6e', '#564799', '#9975cc', '#393170', '#2b2559', '#7d73a8']
+      : ['#060714', '#131130', '#281e54', '#151238', '#221a4f', '#383063'],
+  };
+
+  const [skyTop, skyMid, skyLow, mountainFar, hillMid, roadMain] = skyPalettes[ch] || skyPalettes[1];
+
+  // Layered retro sky bands
+  px(ctx, 0, 0, CANVAS_W, 46, skyTop);
+  px(ctx, 0, 46, CANVAS_W, 48, skyMid);
+  px(ctx, 0, 94, CANVAS_W, FLOOR_Y - 94, skyLow);
+
+  // Twinkling stars (Dark mode or Chapters 3-6) or drifting sunlit clouds
+  if (!isLight || ch >= 3) {
+    for (let i = 0; i < 24; i++) {
+      const sx = ((i * 53 + 17 - Math.floor(scrollX * 0.05)) % CANVAS_W + CANVAS_W) % CANVAS_W;
+      const sy = 8 + ((i * 29) % 72);
+      const twinkle = (tick + i * 7) % 44 < 26;
+      px(ctx, sx, sy, twinkle ? 2 : 1, twinkle ? 2 : 1, i % 4 === 0 ? '#fde68a' : '#e0f2fe');
+    }
+  } else {
+    // Soft scrolling pixel clouds
+    for (let i = 0; i < 4; i++) {
+      const cx = ((i * 115 + 30 - Math.floor(scrollX * 0.08)) % (CANVAS_W + 80) + (CANVAS_W + 80)) % (CANVAS_W + 80) - 40;
+      const cy = 18 + (i % 2) * 18;
+      px(ctx, cx, cy, 42, 8, 'rgba(255,255,255,0.45)');
+      px(ctx, cx + 8, cy - 5, 24, 6, 'rgba(255,255,255,0.55)');
+    }
+  }
+
+  // Celestial sun / crescent moon / astral ring
+  const orbX = 312;
+  const orbY = 36;
+  if (ch === 5) {
+    px(ctx, orbX - 16, orbY - 16, 32, 32, 'rgba(251, 146, 60, 0.24)');
+    px(ctx, orbX - 10, orbY - 10, 20, 20, '#f97316');
+    px(ctx, orbX - 6, orbY - 6, 12, 12, '#fef08a');
+  } else if (!isLight || ch >= 4) {
+    px(ctx, orbX - 14, orbY - 14, 28, 28, 'rgba(254, 240, 138, 0.16)');
+    px(ctx, orbX - 9, orbY - 9, 18, 18, '#fef3c7');
+    px(ctx, orbX - 4, orbY - 10, 14, 14, skyTop);
+  } else {
+    px(ctx, orbX - 15, orbY - 15, 30, 30, 'rgba(254, 240, 138, 0.26)');
+    px(ctx, orbX - 9, orbY - 9, 18, 18, '#fde68a');
+    px(ctx, orbX - 6, orbY - 6, 12, 12, '#fffbeb');
+  }
+
+  // Parallax Layer 1: Distant Mountain Peaks (0.18x speed)
+  const mPeriod = 96;
+  const mShift = Math.floor(scrollX * 0.18) % mPeriod;
+  for (let i = -1; i < Math.ceil(CANVAS_W / mPeriod) + 2; i++) {
+    const bx = i * mPeriod - mShift;
+    const h = 42 + ((i * 19) % 3) * 10;
+    for (let step = 0; step < h; step += 4) {
+      const w = Math.max(8, Math.round(((h - step) / h) * 86));
+      px(ctx, bx + Math.round((86 - w) / 2), FLOOR_Y - 16 - step, w, 5, mountainFar);
+    }
+    // Snow/highlight peak tip
+    px(ctx, bx + 38, FLOOR_Y - 16 - h, 10, 6, ch === 5 ? '#fb923c' : isLight ? 'rgba(255,255,255,0.45)' : 'rgba(186,230,253,0.22)');
+  }
+
+  // Parallax Layer 2: Mid-ground Biome Landmarks (0.48x speed)
+  const midPeriod = 84;
+  const midShift = Math.floor(scrollX * 0.48) % midPeriod;
+  for (let i = -1; i < Math.ceil(CANVAS_W / midPeriod) + 2; i++) {
+    const lx = i * midPeriod - midShift;
+    const variant = ((i % 3) + 3) % 3;
+
+    if (ch === 1 || ch === 2) {
+      // Enchanted pine / autumn oak trees & stone arch ruins
+      const leafCol = ch === 2 ? (variant === 0 ? '#d97706' : '#b45309') : (isLight ? '#2f6f4e' : '#1b473a');
+      const leafHi = ch === 2 ? '#fbbf24' : (isLight ? '#4ca372' : '#2c6b56');
+      if (variant === 2) {
+        // Ancient mossy stone ruin pillar
+        px(ctx, lx + 26, FLOOR_Y - 38, 12, 38, isLight ? '#8b95a5' : '#334155');
+        px(ctx, lx + 24, FLOOR_Y - 42, 16, 5, isLight ? '#aeb8c7' : '#475569');
+        px(ctx, lx + 29, FLOOR_Y - 26, 4, 8, '#38bdf8');
+      } else {
+        px(ctx, lx + 30, FLOOR_Y - 18, 6, 18, '#5c3d2e');
+        px(ctx, lx + 18, FLOOR_Y - 34, 30, 18, leafCol);
+        px(ctx, lx + 23, FLOOR_Y - 46, 20, 14, leafCol);
+        px(ctx, lx + 25, FLOOR_Y - 44, 10, 6, leafHi);
+      }
+    } else if (ch === 3) {
+      // Glowing crystal cavern formations
+      const crysCol = variant === 0 ? '#38bdf8' : '#818cf8';
+      px(ctx, lx + 22, FLOOR_Y - 36, 10, 36, hillMid);
+      px(ctx, lx + 26, FLOOR_Y - 46, 6, 46, crysCol);
+      px(ctx, lx + 28, FLOOR_Y - 44, 2, 24, '#e0f2fe');
+      px(ctx, lx + 36, FLOOR_Y - 26, 8, 26, crysCol);
+    } else if (ch === 4 || ch === 6) {
+      // Floating Astral Monoliths
+      const floatY = Math.round(Math.sin(tick * 0.06 + i * 1.5) * 4);
+      px(ctx, lx + 24, FLOOR_Y - 54 + floatY, 12, 30, hillMid);
+      px(ctx, lx + 28, FLOOR_Y - 48 + floatY, 4, 16, ch === 6 ? '#f59e0b' : '#c084fc');
+      px(ctx, lx + 27, FLOOR_Y - 60 + floatY, 6, 6, '#fde68a');
+    } else {
+      // Chapter 5: Obsidian Spires & Magma glow
+      px(ctx, lx + 20, FLOOR_Y - 44, 14, 44, hillMid);
+      px(ctx, lx + 24, FLOOR_Y - 56, 6, 14, '#291518');
+      px(ctx, lx + 26, FLOOR_Y - 22, 3, 22, '#f97316');
+    }
+  }
+
+  // Horizon grass / terrain strip right above the road
+  px(ctx, 0, FLOOR_Y - 6, CANVAS_W, 8, hillMid);
+
+  // Foreground Travel Road (1.0x speed)
+  const roadDark = isLight ? '#8f7759' : '#2e2724';
+  const roadStone = isLight ? '#d4be9c' : '#574c45';
+  const roadEdge = ch === 3 ? '#38bdf8' : ch === 4 || ch === 6 ? '#a78bfa' : ch === 5 ? '#f97316' : '#d8bc82';
+
+  px(ctx, 0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y, roadMain);
+  px(ctx, 0, FLOOR_Y, CANVAS_W, 3, roadDark);
+  px(ctx, 0, FLOOR_Y + 34, CANVAS_W, CANVAS_H - (FLOOR_Y + 34), roadDark);
+
+  // Scrolling flagstones & arcane trail markers
+  const tileW = 32;
+  const tileShift = Math.floor(scrollX) % tileW;
+  for (let i = -1; i < Math.ceil(CANVAS_W / tileW) + 2; i++) {
+    const tx = i * tileW - tileShift;
+    px(ctx, tx + 3, FLOOR_Y + 8, 16, 6, roadStone);
+    px(ctx, tx + 18, FLOOR_Y + 20, 12, 5, roadStone);
+    // Subtle glowing rune pebble every 4 tiles
+    if (((i % 4) + 4) % 4 === 0) {
+      px(ctx, tx + 12, FLOOR_Y + 14, 4, 3, roadEdge);
+    }
+    // Roadside grass tufts / small crystals
+    px(ctx, tx + 6, FLOOR_Y - 3, 4, 4, ch >= 3 ? roadEdge : '#4ade80');
+  }
+}
+
+export function drawPixelTravelProp64(
+  ctx: CanvasRenderingContext2D,
+  propKind: TravelPropKind,
+  x: number,
+  y: number,
+  tick: number,
+  showQuestMarker: boolean
+) {
+  const bx = Math.round(x);
+  const by = Math.round(y);
+  const bob = Math.round(Math.sin(tick * 0.12) * 2);
+
+  // Soft ground shadow
+  px(ctx, bx - 18, FLOOR_Y + 5, 36, 6, 'rgba(0,0,0,0.28)');
+
+  if (propKind === 'chest') {
+    // 64px Golden Rune Treasure Chest
+    pxOut(ctx, bx - 16, by - 12, 32, 22, '#92400e');
+    px(ctx, bx - 14, by - 10, 28, 7, '#b45309');
+    px(ctx, bx - 16, by - 3, 32, 4, '#fbbf24'); // gold rim
+    px(ctx, bx - 14, by - 12, 4, 22, '#f59e0b');
+    px(ctx, bx + 10, by - 12, 4, 22, '#f59e0b');
+    pxOut(ctx, bx - 4, by - 5, 8, 9, '#fef08a'); // lock
+    px(ctx, bx - 1, by - 2, 2, 4, '#78350f');
+  } else if (propKind === 'shrine') {
+    // Glowing Ancient Mana Shrine
+    pxOut(ctx, bx - 14, by + 2, 28, 8, '#64748b');
+    pxOut(ctx, bx - 9, by - 20, 18, 22, '#94a3b8');
+    px(ctx, bx - 3, by - 16, 6, 14, '#38bdf8');
+    // Floating crystal diamond
+    pxOut(ctx, bx - 6, by - 36 + bob, 12, 12, '#38bdf8');
+    px(ctx, bx - 3, by - 33 + bob, 6, 6, '#e0f2fe');
+  } else if (propKind === 'merchant') {
+    // Cozy Wandering Peddler Cart
+    pxOut(ctx, bx - 20, by - 18, 40, 20, '#7c2d12');
+    pxOut(ctx, bx - 18, by - 28, 36, 12, '#c2410c'); // awning
+    px(ctx, bx - 16, by - 26, 8, 8, '#fef3c7');
+    px(ctx, bx, by - 26, 8, 8, '#fef3c7');
+    // Hanging glowing lantern
+    px(ctx, bx - 22, by - 16, 4, 8, '#fbbf24');
+    px(ctx, bx - 21, by - 14, 2, 4, '#fffbeb');
+    // Wheels
+    pxOut(ctx, bx - 15, by + 1, 10, 10, '#451a03');
+    pxOut(ctx, bx + 5, by + 1, 10, 10, '#451a03');
+  } else if (propKind === 'slime') {
+    // Bouncing Golden Crown Slime
+    const hop = Math.abs(Math.round(Math.sin(tick * 0.16) * 8));
+    pxOut(ctx, bx - 14, by - 12 - hop, 28, 20, '#eab308');
+    px(ctx, bx - 10, by - 10 - hop, 14, 6, '#fef08a');
+    px(ctx, bx - 6, by - 4 - hop, 4, 4, '#1e1b4b');
+    px(ctx, bx + 4, by - 4 - hop, 4, 4, '#1e1b4b');
+    // Tiny royal crown
+    pxOut(ctx, bx - 7, by - 19 - hop, 14, 7, '#f59e0b');
+    px(ctx, bx - 2, by - 17 - hop, 4, 3, '#ef4444');
+  } else if (propKind === 'anvil') {
+    // Glowing Runesmith Forge Anvil
+    pxOut(ctx, bx - 12, by + 2, 24, 8, '#334155');
+    pxOut(ctx, bx - 18, by - 10, 36, 12, '#475569');
+    px(ctx, bx - 14, by - 8, 26, 4, '#94a3b8');
+    px(ctx, bx - 4, by - 4, 8, 3, '#fb923c'); // glowing rune
+    // Rising forge spark
+    const spY = (tick * 2) % 24;
+    px(ctx, bx - 2 + (tick % 7) - 3, by - 12 - spY, 3, 3, '#fde047');
+  } else if (propKind === 'archive') {
+    // Forest Archive Stone Lectern & Glowing Tome
+    pxOut(ctx, bx - 10, by - 14, 20, 24, '#64748b');
+    pxOut(ctx, bx - 14, by - 22, 28, 10, '#94a3b8');
+    pxOut(ctx, bx - 11, by - 28 + bob, 22, 10, '#7c3aed');
+    px(ctx, bx - 9, by - 26 + bob, 8, 6, '#fef3c7');
+    px(ctx, bx + 1, by - 26 + bob, 8, 6, '#fef3c7');
+  } else if (propKind === 'rift') {
+    // Swirling Golden Astral Rift Portal
+    const pulse = Math.round(Math.sin(tick * 0.16) * 2);
+    pxOut(ctx, bx - 13 - pulse, by - 32, 26 + pulse * 2, 40, '#7c3aed');
+    px(ctx, bx - 9, by - 28, 18, 32, '#c084fc');
+    px(ctx, bx - 5, by - 23, 10, 22, '#fef08a');
+    px(ctx, bx - 2, by - 18, 4, 12, '#ffffff');
+  } else if (propKind === 'campfire_npc') {
+    // Cozy Crackling Bard Campfire & Log Seat
+    pxOut(ctx, bx - 14, by + 2, 28, 8, '#78350f'); // crossed logs
+    pxOut(ctx, bx - 10, by - 2, 20, 6, '#92400e');
+    const fl = (tick % 10) < 5 ? 0 : 2;
+    pxOut(ctx, bx - 8, by - 14 - fl, 16, 14 + fl, '#ea580c');
+    px(ctx, bx - 5, by - 11 - fl, 10, 10 + fl, '#fbbf24');
+    px(ctx, bx - 2, by - 7, 4, 6, '#fef08a');
+    // Rising embers
+    px(ctx, bx - 4 + (tick % 9), by - 20 - ((tick * 2) % 16), 2, 2, '#fde047');
+    // Musical note shimmer beside campfire
+    const nY = by - 26 + bob;
+    px(ctx, bx + 14, nY, 3, 9, '#fde68a');
+    px(ctx, bx + 11, nY + 6, 6, 4, '#fde68a');
+  } else if (propKind === 'fountain') {
+    // Moonlit Marble Wishing Fountain
+    pxOut(ctx, bx - 18, by - 2, 36, 12, '#94a3b8');
+    px(ctx, bx - 15, by, 30, 5, '#38bdf8'); // shimmering basin water
+    pxOut(ctx, bx - 5, by - 20, 10, 20, '#cbd5e1'); // central column
+    pxOut(ctx, bx - 11, by - 22, 22, 5, '#e2e8f0'); // upper bowl
+    // Animated water arcs
+    const splash = (tick % 8) < 4 ? 0 : 2;
+    px(ctx, bx - 3, by - 29 - splash, 6, 8 + splash, '#7dd3fc');
+    px(ctx, bx - 11, by - 17 + splash, 4, 16 - splash, '#38bdf8');
+    px(ctx, bx + 7, by - 17 + splash, 4, 16 - splash, '#38bdf8');
+  } else if (propKind === 'obelisk') {
+    // Towering Obsidian Starlight Rune Obelisk
+    pxOut(ctx, bx - 14, by + 2, 28, 8, '#1e293b');
+    pxOut(ctx, bx - 9, by - 30, 18, 32, '#334155');
+    pxOut(ctx, bx - 6, by - 38, 12, 8, '#475569');
+    px(ctx, bx - 3, by - 42, 6, 4, '#818cf8');
+    // Pulsing star runes down center
+    const glowCol = (tick % 24) < 12 ? '#c084fc' : '#38bdf8';
+    px(ctx, bx - 2, by - 26, 4, 4, glowCol);
+    px(ctx, bx - 2, by - 18, 4, 6, '#fde68a');
+    px(ctx, bx - 2, by - 9, 4, 5, glowCol);
+  } else if (propKind === 'fairy_tree') {
+    // Luminous Golden Fairy Spirit Tree
+    pxOut(ctx, bx - 7, by - 14, 14, 24, '#78350f');
+    pxOut(ctx, bx - 20, by - 32, 40, 20, '#15803d');
+    pxOut(ctx, bx - 14, by - 42, 28, 14, '#22c55e');
+    px(ctx, bx - 10, by - 38, 14, 7, '#86efac');
+    // Fluttering golden fairy lights
+    const f1x = bx - 16 + Math.round(Math.sin(tick * 0.14) * 5);
+    const f2x = bx + 14 + Math.round(Math.cos(tick * 0.12) * 5);
+    px(ctx, f1x, by - 26 + bob, 4, 4, '#fef08a');
+    px(ctx, f2x, by - 34 - bob, 4, 4, '#fde047');
+    px(ctx, bx, by - 20 + bob, 3, 3, '#fffbeb');
+  } else {
+    // Crystal Wyrm Treasure Hoard Nest
+    pxOut(ctx, bx - 18, by - 6, 36, 16, '#d97706');
+    px(ctx, bx - 14, by - 4, 28, 8, '#fbbf24');
+    pxOut(ctx, bx - 7, by - 20, 14, 18, '#fb7185'); // dragon crystal egg
+    px(ctx, bx - 4, by - 16, 4, 8, '#ffe4e6');
+    px(ctx, bx + 8, by - 14, 6, 12, '#38bdf8'); // crystal shard
+  }
+
+  // Pulsing Golden Quest Beacon "!" above roadside encounter
+  if (showQuestMarker) {
+    const qY = by - 48 + Math.round(Math.sin(tick * 0.18) * 3);
+    pxOut(ctx, bx - 7, qY, 14, 16, '#f59e0b');
+    px(ctx, bx - 5, qY + 2, 10, 12, '#fef08a');
+    px(ctx, bx - 1, qY + 4, 2, 5, '#78350f');
+    px(ctx, bx - 1, qY + 11, 2, 2, '#78350f');
+  }
+}
+

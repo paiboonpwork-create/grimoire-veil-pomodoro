@@ -488,11 +488,14 @@ const EN_UNLOCK_LABELS: Record<string, string> = {
   'ถึงเลเวล 2': 'Reach Level 2',
   'ถึงเลเวล 5': 'Reach Level 5',
   'ถึงเลเวล 8': 'Reach Level 8',
+  'ถึงเลเวล 10': 'Reach Level 10',
+  'ถึงเลเวล 12': 'Reach Level 12',
   'ปลดล็อกเริ่มต้น': 'Starter Gear',
   'ปราบมินิบอส บทที่ I': 'Defeat Chapter I Mini-Boss',
   'ปราบบอสบทที่ III': 'Defeat Chapter III Boss',
   'ปราบบอสบทที่ IV': 'Defeat Chapter IV Boss',
   'ปราบมังกร บทที่ V': 'Slay Chapter V Dragon',
+  'ดรอปจากการเดินทาง': 'Journey Drop',
 };
 
 export function localizeBonusText(text: string, lang: AppLanguage): string {
@@ -523,7 +526,13 @@ const EN_POTION_DESC: Record<PotionId, string> = {
   gilded_tincture: 'Earns +50% more Veil Shards on your next focus session',
   critical_elixir: 'Guarantees a Critical Hit (x1.6 Damage) on your next session',
   scroll_haste: 'Grants +22% XP, +22% Damage & +25% Shards all at once',
+  lucky_wayfarer_brew: 'Nearly doubles gear drop rate from Journey Quests & grants +25% Shards',
+  titan_slayer_tonic: 'Deals +45% Damage & guarantees a Critical Hit vs Mini-Bosses/Bosses',
+  astral_clarity_tea: 'Grants +35% bonus XP & restores +25 MP after the focus session',
+  berserk_dragon_elixir: 'Unleashes wyrm fury for a massive +55% Damage on your next session',
+  scholar_grand_scroll: 'Supreme scroll granting +40% XP, +30% Damage & +35% Shards',
   mana_wellspring: 'Drink immediately to restore +50 MP right away',
+  mana_crystal_surge: 'Use immediately to restore 100% Full Mana for instant Ultimates!',
 };
 
 export function localizePotion(pot: PotionDef, lang: AppLanguage): { name: string; desc: string } {
@@ -538,6 +547,10 @@ const EN_TALENT_DESC: Record<TalentId, string> = {
   mana_reservoir: 'Increases Max Mana +15 MP and post-session regen +5 MP per rank',
   critical_eye: 'Increases Critical Chance by +6% per rank (max +30% · x1.5 DMG)',
   boss_slayer: 'Deals +8% bonus Damage to Mini-Bosses & Bosses per rank (max +40%)',
+  treasure_hunter: 'Boosts Journey Quest gear drop rate +6% & grants bonus Shards per rank',
+  expedition_stride: 'Triggers Journey Quests more often & adds +4% XP/Damage per rank on travel',
+  alchemist_mastery: 'Boosts Potion buffs +15% & Journey Potion drop chance +8% per rank',
+  arcane_endurance: 'For 25+ min sessions, grants +5% XP, Damage & Shards per rank',
 };
 
 export function localizeTalent(tal: TalentDef, lang: AppLanguage): { name: string; desc: string } {

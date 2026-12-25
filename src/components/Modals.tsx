@@ -3,6 +3,7 @@ import { MAGE_CLASSES } from '../data/gameData';
 import { getTierMeta } from '../engine/gameLogic';
 import { localizeClass, localizeEncounter, tx } from '../i18n/translations';
 import type { AppLanguage, ClassEvolutionStage, MageClass, MageClassId, SessionResultSummary, TimerMode } from '../types/game';
+import { HeroSprite32Avatar } from './HeroSprite32Avatar';
 import { Icon } from './Icon';
 
 interface ClassModalProps {
@@ -244,15 +245,12 @@ export const EvolutionModal: React.FC<EvolutionModalProps> = ({ lang, info, onCl
         <div
           style={{
             margin: '0 auto 12px',
-            width: 68,
-            height: 68,
-            borderRadius: 18,
-            overflow: 'hidden',
-            border: `2.5px solid ${evolution.auraColor}`,
-            boxShadow: `0 0 24px ${evolution.auraColor}66`,
+            display: 'flex',
+            justifyContent: 'center',
+            filter: `drop-shadow(0 0 12px ${evolution.auraColor}66)`,
           }}
         >
-          <img src={cls.image} alt={evolution.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          <HeroSprite32Avatar classId={cls.id} rank={evolution.rank} size={76} action="cast" auraColor={evolution.auraColor} />
         </div>
 
         <p className="eyebrow" style={{ color: 'var(--text-gold-accent)' }}>
@@ -301,13 +299,13 @@ export const EvolutionModal: React.FC<EvolutionModalProps> = ({ lang, info, onCl
             {evolution.rank === 3
               ? tx(
                   lang,
-                  'เปลี่ยนชุดราชันย์ 64-Pixel + อาวุธขั้นเทพ + ปีก/วงเวทย์และรัศมีแสงใน Arena',
-                  '64-Pixel Sovereign Regalia + Ascended Weapon + Wings/Aura in Battle Arena'
+                  'เปลี่ยนชุดราชันย์ 32-Bit Pixel + มงกุฎ/ปีกแสง และออร่าเวทย์เคลื่อนไหวใน Arena',
+                  '32-Bit Pixel Sovereign Regalia + Crown/Wings & Animated Aura in Arena'
                 )
               : tx(
                   lang,
-                  'เปลี่ยนชุดเกราะ 64-Pixel + ผ้าคลุม + เกราะไหล่และอาวุธขั้น 2 ใน Arena',
-                  '64-Pixel Rank II Armor + Cape + Pauldrons & Upgraded Weapon in Arena'
+                  'เปลี่ยนชุดเกราะ 32-Bit Pixel + ผ้าคลุม + วงเวทย์ประจำสายขั้น 2 ใน Arena',
+                  '32-Bit Pixel Rank II Regalia + Cape & Arcane Orb in Arena'
                 )}{' '}
             + {tx(lang, 'ฟื้นฟู +30 MP', '+30 MP Restored')}
           </div>
@@ -460,6 +458,36 @@ export const ResultModal: React.FC<ResultModalProps> = ({
             }}
           >
             ✓ {tx(lang, `ทำภารกิจ "${summary.completedTaskTitle}" ครบเป้าหมาย! (+15 XP, +5 Shards)`, `Completed task "${summary.completedTaskTitle}"! (+15 XP, +5 Shards)`)}
+          </div>
+        )}
+
+        {!isBreak && summary.expeditionOutcomes && summary.expeditionOutcomes.length > 0 && (
+          <div
+            style={{
+              marginTop: 10,
+              padding: '9px 12px',
+              borderRadius: 11,
+              background: 'var(--chip-emerald-bg)',
+              border: '1px solid var(--chip-emerald-border)',
+              color: 'var(--chip-emerald-text)',
+              fontSize: 11,
+              textAlign: 'left',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 4,
+            }}
+          >
+            <div style={{ fontWeight: 800, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>🧭 {tx(lang, `บันทึกการเดินทาง (${summary.expeditionOutcomes.length} เควส)`, `Journey Log (${summary.expeditionOutcomes.length} Quests)`)}</span>
+              {(summary.expeditionDistanceGained || 0) > 0 && (
+                <span className="tabular-nums" style={{ fontSize: 10 }}>+{summary.expeditionDistanceGained}m</span>
+              )}
+            </div>
+            {summary.expeditionOutcomes.map((out) => (
+              <div key={out.uid} style={{ fontSize: 10.5, color: 'var(--text-main)', lineHeight: 1.4 }}>
+                • <b>{out.questTitle}</b>: {out.summary}
+              </div>
+            ))}
           </div>
         )}
 

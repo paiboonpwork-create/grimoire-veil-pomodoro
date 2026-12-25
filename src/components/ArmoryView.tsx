@@ -29,7 +29,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
   onUpgradeTalent,
 }) => {
   const [subTab, setSubTab] = useState<'gear' | 'potions' | 'talents'>('gear');
-  const [slotFilter, setSlotFilter] = useState<ItemSlot | 'all'>('all');
+  const [slotFilter, setSlotFilter] = useState<ItemSlot | 'all' | 'expedition'>('all');
 
   const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
   const classInfo = getClassDisplayInfo(state);
@@ -40,8 +40,13 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
   const totalDmgBonus = Math.round((equippedList.reduce((acc, i) => acc + i.dmgBonus, 0) + (hasFullSet ? 0.1 : 0)) * 100);
   const totalShardBonus = Math.round((equippedList.reduce((acc, i) => acc + i.shardBonus, 0) + (hasFullSet ? 0.1 : 0)) * 100);
 
+  const expeditionItemCount = ARMORY_ITEMS.filter((i) => i.source === 'expedition').length;
   const filteredItems =
-    slotFilter === 'all' ? ARMORY_ITEMS : ARMORY_ITEMS.filter((i) => i.slot === slotFilter);
+    slotFilter === 'all'
+      ? ARMORY_ITEMS
+      : slotFilter === 'expedition'
+        ? ARMORY_ITEMS.filter((i) => i.source === 'expedition')
+        : ARMORY_ITEMS.filter((i) => i.slot === slotFilter);
 
   const getSlotLabel = (slotId: ItemSlot) => {
     const found = SLOT_META.find((s) => s.id === slotId);
@@ -53,7 +58,9 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
     <div className="tab-enter" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <header style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
         <div>
-          <p className="eyebrow">{tx(lang, 'ARCANE TREASURY · 18 ศาสตราเวทย์', 'ARCANE TREASURY · 18 RELICS')}</p>
+          <p className="eyebrow">
+            {tx(lang, `ARCANE TREASURY · ${ARMORY_ITEMS.length} ศาสตราเวทย์`, `ARCANE TREASURY · ${ARMORY_ITEMS.length} RELICS`)}
+          </p>
           <h1 className="font-display page-title">{tx(lang, 'คลังศาสตราเวทย์', 'Arcane Armory')}</h1>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5 }}>
@@ -207,6 +214,20 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                 {lang === 'en' ? s.enLabel : s.thLabel}
               </button>
             ))}
+            <button
+              onClick={() => setSlotFilter('expedition')}
+              className="btn-subtle"
+              style={{
+                padding: '6px 11px',
+                fontSize: 11,
+                background: slotFilter === 'expedition' ? 'var(--chip-emerald-bg)' : undefined,
+                borderColor: slotFilter === 'expedition' ? 'var(--chip-emerald-border)' : undefined,
+                color: slotFilter === 'expedition' ? 'var(--chip-emerald-text)' : undefined,
+              }}
+            >
+              <Icon name="compass" size={12} />
+              <span>{tx(lang, `ดรอปเดินทาง (${expeditionItemCount})`, `Journey Drops (${expeditionItemCount})`)}</span>
+            </button>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -230,11 +251,26 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                     <Icon name={item.icon} size={22} />
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <span className={`rarity-${item.rarity}`} style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.1em' }}>
                         {item.rarity}
                       </span>
                       <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>· {slotLabel}</span>
+                      {item.source === 'expedition' && (
+                        <span
+                          style={{
+                            fontSize: 9,
+                            fontWeight: 800,
+                            padding: '1px 6px',
+                            borderRadius: 999,
+                            background: 'var(--chip-emerald-bg)',
+                            border: '1px solid var(--chip-emerald-border)',
+                            color: 'var(--chip-emerald-text)',
+                          }}
+                        >
+                          {tx(lang, 'ดรอปเดินทาง', 'Journey')}
+                        </span>
+                      )}
                     </div>
                     <div className="font-display" style={{ fontSize: 18, fontWeight: 700, marginTop: 2, lineHeight: 1.15 }}>
                       {itemLoc.name}
@@ -286,8 +322,17 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                         {item.cost} Shards
                       </button>
                     ) : (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>
-                        <Icon name="lock" size={12} />
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          fontSize: 10.5,
+                          color: item.source === 'expedition' ? 'var(--text-emerald-accent)' : 'var(--text-muted)',
+                          fontWeight: 700,
+                        }}
+                      >
+                        <Icon name={item.source === 'expedition' ? 'compass' : 'lock'} size={12} />
                         {itemLoc.unlockLabel}
                       </span>
                     )}

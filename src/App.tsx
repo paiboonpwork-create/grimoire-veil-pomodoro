@@ -27,6 +27,11 @@ import {
   saveGameState,
 } from './engine/gameLogic';
 import {
+  getNextQuestIntervalSec,
+  pickRandomJourneyQuest,
+  resolveJourneyQuestChoice,
+} from './engine/expeditionEngine';
+import {
   localizeAmbient,
   localizeArmoryItem,
   localizeBgm,
@@ -60,15 +65,18 @@ import {
   triggerHaptic,
 } from './services/nativeBridge';
 import type {
+  ActiveJourneyQuest,
   AppLanguage,
   ArmoryItem,
   ChestDropReward,
   ClassEvolutionStage,
   FocusCategoryId,
   GameState,
+  JourneyQuestOutcome,
   MageClass,
   MageClassId,
   PotionId,
+  SceneMode,
   SessionResultSummary,
   SpellSlot,
   TabId,
@@ -117,6 +125,11 @@ export function App() {
     evolution: ClassEvolutionStage;
   } | null>(null);
   const [lastHitEffect, setLastHitEffect] = useState<{ damage: number; isCrit: boolean; key: number } | null>(null);
+  const [activeJourneyQuest, setActiveJourneyQuest] = useState<ActiveJourneyQuest | null>(null);
+  const [latestExpeditionOutcome, setLatestExpeditionOutcome] = useState<JourneyQuestOutcome | null>(null);
+  const [sessionExpeditionOutcomes, setSessionExpeditionOutcomes] = useState<JourneyQuestOutcome[]>([]);
+  const [sessionDistanceM, setSessionDistanceM] = useState<number>(0);
+  const [travelLootEffect, setTravelLootEffect] = useState<{ text: string; color: string; key: number } | null>(null);
   const [confirmState, setConfirmState] = useState<{
     open: boolean;
     title: string;
@@ -128,6 +141,15 @@ export function App() {
   const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
   const stateRef = useRef(state);
   stateRef.current = state;
+
+  const activeQuestRef = useRef<ActiveJourneyQuest | null>(null);
+  activeQuestRef.current = activeJourneyQuest;
+  const sessionOutcomesRef = useRef<JourneyQuestOutcome[]>([]);
+  sessionOutcomesRef.current = sessionExpeditionOutcomes;
+  const sessionDistanceRef = useRef<number>(0);
+  sessionDistanceRef.current = sessionDistanceM;
+  const nextQuestCountdownRef = useRef<number>(0);
+  const recentQuestIdsRef = useRef<string[]>([]);
 
   const tabHistoryRef = useRef<TabId[]>([]);
   const lastBackPressMsRef = useRef<number>(0);
@@ -290,6 +312,69 @@ export function App() {
     return unsub;
   }, []);
 
+  const handleResolveJourneyQuest = useCallback(
+    (choiceIndex: 0 | 1, autoResolved = false) => {
+      const activeQ = activeQuestRef.current;
+      if (!activeQ) return;
+
+      const cur = stateRef.current;
+      const curLang: AppLanguage = cur.language === 'en' ? 'en' : 'th';
+      const outcome = resolveJourneyQuestChoice(cur, activeQ, choiceIndex, curLang, autoResolved);
+
+      activeQuestRef.current = null;
+      setActiveJourneyQuest(null);
+      const totalFocusSec = cur.activeTimer?.totalSeconds || cur.focusMinutes * 60;
+      nextQuestCountdownRef.current = getNextQuestIntervalSec(cur, totalFocusSec);
+
+      setSessionExpeditionOutcomes((prev) => [...prev, outcome]);
+      setLatestExpeditionOutcome(outcome);
+
+      setState((prev) => {
+        const next: GameState = {
+          ...prev,
+          shards: Math.max(0, prev.shards - outcome.shardCost + outcome.bonusShards),
+          mana: Math.min(prev.maxMana, prev.mana + outcome.bonusMana),
+          expeditionsCompleted: (prev.expeditionsCompleted || 0) + 1,
+          ownedItems: [...prev.ownedItems],
+          potions: { ...prev.potions },
+        };
+        if (outcome.droppedItem && !next.ownedItems.includes(outcome.droppedItem.id)) {
+          next.ownedItems.push(outcome.droppedItem.id);
+        }
+        if (outcome.droppedPotionId) {
+          next.potions[outcome.droppedPotionId] = (next.potions[outcome.droppedPotionId] || 0) + 1;
+        }
+        if (outcome.bonusXp > 0) {
+          applyXpAndLevelUp(next, outcome.bonusXp);
+        }
+        return next;
+      });
+
+      if (outcome.droppedItem) {
+        const loc = localizeArmoryItem(outcome.droppedItem, curLang);
+        setTravelLootEffect({ text: `NEW ${outcome.droppedItem.rarity}!`, color: '#fde047', key: Date.now() });
+        audioEngine.playLevelUp();
+        void triggerHaptic('success');
+        showToast(
+          tx(curLang, `🎁 ค้นพบอุปกรณ์ใหม่: ${loc.name}!`, `🎁 New Gear Discovered: ${loc.name}!`),
+          outcome.droppedItem.icon
+        );
+      } else {
+        setTravelLootEffect({
+          text: outcome.droppedPotionId ? '+POTION!' : outcome.bonusDamage > 0 ? `+${outcome.bonusDamage} DMG` : `+${outcome.bonusShards} SHARDS`,
+          color: '#34d399',
+          key: Date.now(),
+        });
+        if (!autoResolved) {
+          audioEngine.playSpellCast();
+          void triggerHaptic('light');
+        }
+        showToast(`🧭 ${outcome.questTitle}: ${outcome.summary}`, outcome.icon);
+      }
+    },
+    [showToast]
+  );
+
   const completeCurrentTimer = useCallback(() => {
     const cur = stateRef.current;
     const curLang: AppLanguage = cur.language === 'en' ? 'en' : 'th';
@@ -337,16 +422,57 @@ export function App() {
       return;
     }
 
+    // Auto-resolve any pending untouched Journey Quest so hands-free studiers still claim loot!
+    const allOutcomes: JourneyQuestOutcome[] = [...sessionOutcomesRef.current];
+    if (activeQuestRef.current) {
+      const autoOut = resolveJourneyQuestChoice(next, activeQuestRef.current, 1, curLang, true);
+      allOutcomes.push(autoOut);
+      next.shards = Math.max(0, next.shards - autoOut.shardCost + autoOut.bonusShards);
+      next.mana = Math.min(next.maxMana, next.mana + autoOut.bonusMana);
+      next.expeditionsCompleted = (next.expeditionsCompleted || 0) + 1;
+      if (autoOut.droppedItem && !next.ownedItems.includes(autoOut.droppedItem.id)) {
+        next.ownedItems.push(autoOut.droppedItem.id);
+      }
+      if (autoOut.droppedPotionId) {
+        next.potions[autoOut.droppedPotionId] = (next.potions[autoOut.droppedPotionId] || 0) + 1;
+      }
+      if (autoOut.bonusXp > 0) {
+        applyXpAndLevelUp(next, autoOut.bonusXp);
+      }
+      activeQuestRef.current = null;
+      setActiveJourneyQuest(null);
+    }
+
+    const expeditionDistanceGained = Math.max(sessionDistanceRef.current, (active.focusMinutesSnapshot || cur.focusMinutes) * 25);
+    next.expeditionDistanceM = (next.expeditionDistanceM || 0) + expeditionDistanceGained;
+    const expeditionBonusDamage = allOutcomes.reduce((sum, o) => sum + (o.bonusDamage || 0), 0);
+
+    setSessionExpeditionOutcomes([]);
+    setLatestExpeditionOutcome(null);
+    setSessionDistanceM(0);
+    sessionOutcomesRef.current = [];
+    sessionDistanceRef.current = 0;
+
     // Focus Session Complete!
     const mins = active.focusMinutesSnapshot || cur.focusMinutes;
     const rewards = calculateSessionRewards(
-      cur,
+      next,
       mins,
       cur.focusCategory,
       active.armedSpellSlot,
       active.armedPotionId,
       true
     );
+    if (expeditionBonusDamage > 0) {
+      rewards.damage += expeditionBonusDamage;
+      rewards.notes.push(
+        tx(
+          curLang,
+          `🧭 เควสระหว่างเดินทาง (${allOutcomes.length} เควส): +${expeditionBonusDamage} ดาเมจเสริม`,
+          `🧭 Journey Quests (${allOutcomes.length}): +${expeditionBonusDamage} Bonus Damage`
+        )
+      );
+    }
     const encounter = getCurrentEncounter(cur);
 
     next.totalMinutes += mins;
@@ -493,8 +619,43 @@ export function App() {
       defeatedEnc,
       chestDrop,
       completedTaskTitle,
+      expeditionOutcomes: allOutcomes,
+      expeditionDistanceGained,
     });
   }, []);
+
+  // Live Journey Expedition Ticker (distance traveled + periodic mid-focus quest pop-ups)
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const cur = stateRef.current;
+      const active = cur.activeTimer;
+      if (!active || !active.running || active.paused || active.mode !== 'focus') return;
+
+      const stepMeters = cur.demoFastMode ? 18 : 2;
+      setSessionDistanceM((prev) => prev + stepMeters);
+
+      if (activeQuestRef.current) {
+        if (Date.now() >= activeQuestRef.current.expiresAtMs) {
+          handleResolveJourneyQuest(1, true);
+        }
+        return;
+      }
+
+      if (nextQuestCountdownRef.current <= 0) {
+        nextQuestCountdownRef.current = getNextQuestIntervalSec(cur, active.totalSeconds);
+      }
+      nextQuestCountdownRef.current -= 1;
+
+      if (nextQuestCountdownRef.current <= 0) {
+        const spawned = pickRandomJourneyQuest(recentQuestIdsRef.current);
+        recentQuestIdsRef.current = [...recentQuestIdsRef.current.slice(-3), spawned.quest.id];
+        setActiveJourneyQuest(spawned);
+        audioEngine.playSpellCast();
+        void triggerHaptic('light');
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [handleResolveJourneyQuest]);
 
   // Background-safe timestamp ticker + Resume sync
   useEffect(() => {
@@ -606,6 +767,15 @@ export function App() {
 
     if (mode === 'focus') {
       setAmbientPreviewing(false);
+      setActiveJourneyQuest(null);
+      setLatestExpeditionOutcome(null);
+      setSessionExpeditionOutcomes([]);
+      setSessionDistanceM(0);
+      activeQuestRef.current = null;
+      sessionOutcomesRef.current = [];
+      sessionDistanceRef.current = 0;
+      nextQuestCountdownRef.current = getNextQuestIntervalSec(nextState, total);
+
       if (cur.ambientEnabled && cur.ambientSound !== 'off') {
         audioEngine.startAmbient(cur.ambientSound);
       } else {
@@ -686,6 +856,13 @@ export function App() {
       onConfirm: () => {
         audioEngine.stopAmbient();
         setAmbientPreviewing(false);
+        setActiveJourneyQuest(null);
+        setLatestExpeditionOutcome(null);
+        setSessionExpeditionOutcomes([]);
+        setSessionDistanceM(0);
+        activeQuestRef.current = null;
+        sessionOutcomesRef.current = [];
+        sessionDistanceRef.current = 0;
         void releaseWakeLock();
         void cancelScheduledTimerNotification();
         setState((prev) => {
@@ -767,19 +944,25 @@ export function App() {
 
   const handleDrinkInstantPotion = (id: PotionId) => {
     if ((state.potions[id] || 0) <= 0) return;
-    if (id === 'mana_wellspring') {
+    if (id === 'mana_wellspring' || id === 'mana_crystal_surge') {
       if (state.mana >= state.maxMana) {
         showToast(tx(lang, 'Mana เต็มอยู่แล้ว!', 'Mana is already full!'), 'droplets');
         return;
       }
       audioEngine.playPotion();
       void triggerHaptic('medium');
+      const isFull = id === 'mana_crystal_surge';
       setState((prev) => ({
         ...prev,
-        mana: Math.min(prev.maxMana, prev.mana + 50),
+        mana: isFull ? prev.maxMana : Math.min(prev.maxMana, prev.mana + 50),
         potions: { ...prev.potions, [id]: Math.max(0, (prev.potions[id] || 0) - 1) },
       }));
-      showToast(tx(lang, 'ดื่มน้ำทิพย์ฟื้นมานา +50 MP!', 'Drank Mana Wellspring (+50 MP)!'), 'droplets');
+      showToast(
+        isFull
+          ? tx(lang, 'ใช้ผลึกมานา ฟื้นฟู Mana เต็ม 100% แล้ว!', 'Used Astral Mana Crystal (100% Full MP)!')
+          : tx(lang, 'ดื่มน้ำทิพย์ฟื้นมานา +50 MP!', 'Drank Mana Wellspring (+50 MP)!'),
+        isFull ? 'gem' : 'droplets'
+      );
     }
   };
 
@@ -1302,7 +1485,16 @@ export function App() {
             remainingSeconds={remainingSeconds}
             totalSeconds={totalSeconds}
             ambientPreviewing={ambientPreviewing}
+            activeJourneyQuest={activeJourneyQuest}
+            latestExpeditionOutcome={latestExpeditionOutcome}
+            sessionExpeditionCount={sessionExpeditionOutcomes.length}
+            sessionDistanceM={sessionDistanceM}
+            travelLootEffect={travelLootEffect}
             lastHitEffect={lastHitEffect}
+            onChangeSceneMode={(sceneMode: SceneMode) => setState((prev) => ({ ...prev, sceneMode }))}
+            onResolveJourneyQuest={(choiceIdx) => handleResolveJourneyQuest(choiceIdx, false)}
+            onDismissLatestOutcome={() => setLatestExpeditionOutcome(null)}
+            onEquipDroppedItem={handleEquipItem}
             onSelectMode={handleSelectMode}
             onSetFocusMinutes={handleSetFocusMinutes}
             onOpenCustomMinutes={() => setCustomMinOpen(true)}
