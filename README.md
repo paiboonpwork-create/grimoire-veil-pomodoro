@@ -16,11 +16,12 @@
 
 ## ฟีเจอร์เด่น
 
-### กราฟิก 32-Bit Pixel Art & ฉากผจญภัยเรียลไทม์
-- **เอนจิน 32-Bit Pixel Art (97 สไปรต์)** ออกแบบตามแนวทาง [PixelForge (`ervareza/agent-skill-pixel-art`)](https://github.com/ervareza/agent-skill-pixel-art) ด้วย Hue-Shifted Color Ramps, Selective Outlines (`selout`), ท้องฟ้า **4×4 Ordered Bayer Dithering**, พื้น **Seamless 32×32 Terrain Tiles 8 แบบ** และ Scaling แบบ Nearest-Neighbor คมชัดไร้อาการเบลอ
-- **สลับฉากได้ 2 โหมดระหว่างโฟกัส**:
-  - **โหมดเดินทาง (Travel Mode)**: ตัวละครออกเดินทางไปตามเส้นทางแต่ละบทแบบ Parallax พร้อมพร็อปข้างทาง 12 ชนิด และ **20 เควสพิเศษเด้งขึ้นมาระหว่างโฟกัส** ให้เลือกตัดสินใจเพื่อรับอาวุธ/เกราะ/เครื่องราง/โพชั่น/โบนัสดาเมจ (มีระบบ Auto-Resolve อัตโนมัติหากกำลังตั้งใจอ่านหนังสืออยู่)
-  - **โหมดต่อสู้ (Battle Mode)**: ฉากปะทะบอสเรียลไทม์พร้อม Animated VFX 11 แบบ (ไฟ, สายฟ้า, ฟันดาบ, เวทย์น้ำ, ประตูมิติ, ระเบิด, ออร่า) และ **มังกรโบราณขนาด 48×48**
+### กราฟิก 32-Bit Pixel Art & ฉากผจญภัยอัตโนมัติ (Living RPG Loop)
+- **เอนจิน 32-Bit Pixel Art (100 สไปรต์)** ออกแบบตามแนวทาง [PixelForge (`ervareza/agent-skill-pixel-art`)](https://github.com/ervareza/agent-skill-pixel-art) ด้วย Hue-Shifted Color Ramps, Selective Outlines (`selout`), ท้องฟ้า **4×4 Ordered Bayer Dithering**, พื้น **Seamless 32×32 Terrain Tiles 8 แบบ** และ Scaling แบบ Nearest-Neighbor คมชัดไร้อาการเบลอ
+- **ฉากผจญภัยเดียวไหลลื่นอัตโนมัติ (ไม่ต้องกดสลับโหมด)**:
+  - **ออกจากหมู่บ้าน → เดินทางผจญภัย**: ตัวละครก้าวออกจากหมู่บ้าน (โรงแรม Inn + บ้านไม้ + ป้ายบอกทาง) เดินสำรวจเส้นทาง Parallax พร้อมพร็อปข้างทาง 12 ชนิด และ **20 เควสพิเศษเด้งขึ้นมาระหว่างโฟกัส**
+  - **เจอมอนสเตอร์กลางทาง (สู้จริง มีแพ้มีชนะ + เก็บเวลจริง)**: ปะทะสไลม์เวทย์, ก็อบลิน, โครงกระดูกรูน, อัศวินทมิฬ, ลีช และมังกรลาดตระเวน `48×48` ด้วย Animated VFX 11 แบบ — ชนะได้รับ **XP, เลเวลอัปกลางทาง และ Shards จริง**
+  - **แวะหมู่บ้านข้างทาง & พักโรงแรม (Inn Rest)**: มีหลอดเลือดฮีโร่ (Hero HP) หากแวะหมู่บ้านข้างทางหรือพลาดท่าแพ้มอนสเตอร์ ตัวละครจะวาร์ปกลับเมืองไป **พักโรงแรมหมู่บ้าน (`zZZ` + ออร่าฟื้นพลัง)** จนเลือดเต็ม 100% แล้วออกไปตีมอนสเตอร์เก็บเลเวลต่อทันที (และในช่วงพัก Pomodoro Break ก็จะแสดงฉากพักผ่อนในโรงแรมหมู่บ้านเช่นกัน)
 
 ### ระบบอาชีพและพัฒนาตัวละคร (20 สาย × 3 ขั้น = 60 ขั้นอาชีพ)
 - **20 สายอาชีพจอมเวทย์** (Pyromancer, Chronomancer, Runesmith, Voidweaver, Cryomancer, Stormcaller, Alchemist, Summoner, Bloodmage, Paladin Sage, Illusionist, Necromancer, Astromancer, Druid, Geomancer, Hydromancer, Spellblade, Arcane Bard, Artificer, Dragonmage)
@@ -70,5 +71,5 @@ npm run android:open
 ## Tech Stack
 - **Frontend**: React 19, TypeScript, Vite 8, `vite-plugin-pwa` (Workbox Offline Cache)
 - **Mobile**: Capacitor 8 (`@capacitor/app`, `@capacitor/haptics`, `@capacitor/local-notifications`, `@capacitor/status-bar`)
-- **Graphics**: 32-Bit Pixel Art Canvas Engine + PixelForge Sprite Pipeline (97 PNG Sprite Sheets)
+- **Graphics**: 32-Bit Pixel Art Canvas Engine + PixelForge Sprite Pipeline (100 PNG Sprite Sheets)
 - **Audio**: HTML5 Streaming BGM Engine + Web Audio API Procedural Ambient Engine + IndexedDB Custom Audio Store

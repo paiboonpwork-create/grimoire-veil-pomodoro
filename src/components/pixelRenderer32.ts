@@ -6,6 +6,7 @@ import {
   getPropSprite,
   getTileSprite,
   getVfxSpriteSheet,
+  getVillageSprite,
   type Pixel32EnemySpriteId,
   type Pixel32VfxKind,
 } from '../services/pixel32Assets';
@@ -653,4 +654,117 @@ export function drawVfxFrame32(
     logicalSize * PIXEL_SCALE
   );
   ctx.restore();
+}
+
+/**
+ * Draw 32-bit PixelForge Village cluster (Cozy Timber Inn + Cottage + Signpost + Chimney Smoke)
+ * used when visiting a roadside village, leaving town, or resting at the Inn after defeat / break.
+ */
+export function drawVillageScene32(
+  ctx: CanvasRenderingContext2D,
+  anchorX: number,
+  feetY: number,
+  tick: number,
+  isInnRest: boolean
+): void {
+  const innImg = getVillageSprite('village_inn');
+  const houseImg = getVillageSprite('village_house');
+  const signImg = getVillageSprite('village_sign');
+
+  ctx.imageSmoothingEnabled = false;
+
+  // Adjacent blue-roof cottage behind-right of Inn
+  if (houseImg) {
+    ctx.drawImage(
+      houseImg,
+      0,
+      0,
+      48,
+      48,
+      Math.round(anchorX + 22) * PIXEL_SCALE,
+      Math.round(feetY - 45) * PIXEL_SCALE,
+      48 * PIXEL_SCALE,
+      48 * PIXEL_SCALE
+    );
+  }
+
+  // Main Cozy Village Inn
+  if (innImg) {
+    ctx.drawImage(
+      innImg,
+      0,
+      0,
+      48,
+      48,
+      Math.round(anchorX - 24) * PIXEL_SCALE,
+      Math.round(feetY - 45) * PIXEL_SCALE,
+      48 * PIXEL_SCALE,
+      48 * PIXEL_SCALE
+    );
+  }
+
+  // Warm pulsing lantern aura around the Inn doorway
+  ctx.save();
+  ctx.globalAlpha = 0.22 + 0.1 * Math.sin(tick * 0.12);
+  lpx(ctx, anchorX - 14, feetY - 16, 16, 14, '#fef08a');
+  ctx.restore();
+
+  // Rising pixel chimney smoke puffs
+  const smokePhase = (tick * 0.12) % 12;
+  for (let i = 0; i < 3; i++) {
+    const p = (smokePhase + i * 4) % 12;
+    const sx = anchorX + 12 + Math.round(Math.sin(p * 0.6 + i) * 2);
+    const sy = feetY - 46 - Math.round(p * 1.1);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0.12, 0.72 - p / 14);
+    lpx(ctx, sx, sy, p > 6 ? 3 : 2, 2, '#e2e8f0');
+    ctx.restore();
+  }
+
+  // Wooden roadside signpost to the left of the Inn
+  if (signImg) {
+    ctx.drawImage(
+      signImg,
+      0,
+      0,
+      32,
+      32,
+      Math.round(anchorX - 46) * PIXEL_SCALE,
+      Math.round(feetY - 29) * PIXEL_SCALE,
+      32 * PIXEL_SCALE,
+      32 * PIXEL_SCALE
+    );
+  }
+
+  // Cozy "INN" floating badge & Zzz when resting
+  if (isInnRest) {
+    const bob = Math.round(Math.sin(tick * 0.1) * 1.5);
+    const zPhase = Math.floor(tick / 18) % 3;
+    ctx.save();
+    ctx.font = 'bold 11px monospace';
+    ctx.fillStyle = '#09070f';
+    ctx.fillText(zPhase === 0 ? 'z' : zPhase === 1 ? 'zZ' : 'zZZ', Math.round((anchorX - 30) * PIXEL_SCALE) + 1, Math.round((feetY - 34 + bob) * PIXEL_SCALE) + 1);
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillText(zPhase === 0 ? 'z' : zPhase === 1 ? 'zZ' : 'zZZ', Math.round((anchorX - 30) * PIXEL_SCALE), Math.round((feetY - 34 + bob) * PIXEL_SCALE));
+    ctx.restore();
+  }
+}
+
+/** Crisp 32-bit pixel mini HP bar floating over wandering roadside enemies. */
+export function drawMiniHealthBar32(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  y: number,
+  logicalWidth: number,
+  ratio: number,
+  fillColor: string
+): void {
+  const clamped = Math.max(0, Math.min(1, ratio));
+  const x0 = Math.round(centerX - logicalWidth / 2);
+  lpx(ctx, x0 - 1, y - 1, logicalWidth + 2, 4, '#181425');
+  lpx(ctx, x0, y, logicalWidth, 2, '#332940');
+  const fillW = Math.round(logicalWidth * clamped);
+  if (fillW > 0) {
+    lpx(ctx, x0, y, fillW, 2, fillColor);
+  }
 }

@@ -7,6 +7,7 @@ import { HomeView } from './components/HomeView';
 import { Icon } from './components/Icon';
 import { JourneyView } from './components/JourneyView';
 import { ClassModal, ConfirmModal, CustomMinModal, EvolutionModal, ResultModal } from './components/Modals';
+import type { RoadsideRewardEvent } from './components/PixelBattleCanvas';
 import { ProfileView } from './components/ProfileView';
 import { AMBIENT_SOUNDS, BGM_TRACKS, DAILY_QUESTS_DEF, FOCUS_CATEGORIES, POTIONS, TALENTS } from './data/gameData';
 import {
@@ -76,7 +77,6 @@ import type {
   MageClass,
   MageClassId,
   PotionId,
-  SceneMode,
   SessionResultSummary,
   SpellSlot,
   TabId,
@@ -370,6 +370,39 @@ export function App() {
           void triggerHaptic('light');
         }
         showToast(`🧭 ${outcome.questTitle}: ${outcome.summary}`, outcome.icon);
+      }
+    },
+    [showToast]
+  );
+
+  const handleRoadsideReward = useCallback(
+    (reward: RoadsideRewardEvent) => {
+      if (!reward.won) return;
+      let leveledUpTo: number | null = null;
+      setState((prev) => {
+        const enc = getCurrentEncounter(prev);
+        const beforeLvl = prev.level;
+        const next: GameState = {
+          ...prev,
+          shards: prev.shards + reward.shards,
+          currentBossDamage: Math.min(Math.max(0, enc.maxHp - 1), prev.currentBossDamage + reward.bossChipDmg),
+        };
+        if (reward.xp > 0) {
+          applyXpAndLevelUp(next, reward.xp);
+        }
+        if (next.level > beforeLvl) {
+          leveledUpTo = next.level;
+        }
+        return next;
+      });
+      if (leveledUpTo !== null) {
+        const curLang: AppLanguage = stateRef.current.language === 'en' ? 'en' : 'th';
+        audioEngine.playLevelUp();
+        void triggerHaptic('success');
+        showToast(
+          tx(curLang, `🎉 เลเวลอัปกลางทาง! ถึง Lv.${leveledUpTo} แล้ว!`, `🎉 Roadside Level Up! Reached Lv.${leveledUpTo}!`),
+          'sparkles'
+        );
       }
     },
     [showToast]
@@ -1491,7 +1524,7 @@ export function App() {
             sessionDistanceM={sessionDistanceM}
             travelLootEffect={travelLootEffect}
             lastHitEffect={lastHitEffect}
-            onChangeSceneMode={(sceneMode: SceneMode) => setState((prev) => ({ ...prev, sceneMode }))}
+            onRoadsideReward={handleRoadsideReward}
             onResolveJourneyQuest={(choiceIdx) => handleResolveJourneyQuest(choiceIdx, false)}
             onDismissLatestOutcome={() => setLatestExpeditionOutcome(null)}
             onEquipDroppedItem={handleEquipItem}

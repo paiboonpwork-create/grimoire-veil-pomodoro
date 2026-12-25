@@ -27,12 +27,11 @@ import type {
   GameState,
   JourneyQuestOutcome,
   PotionId,
-  SceneMode,
   SpellSlot,
   TimerMode,
 } from '../types/game';
 import { Icon } from './Icon';
-import { PixelBattleCanvas } from './PixelBattleCanvas';
+import { PixelBattleCanvas, type RoadsideRewardEvent } from './PixelBattleCanvas';
 
 interface FocusViewProps {
   state: GameState;
@@ -49,7 +48,7 @@ interface FocusViewProps {
   sessionDistanceM: number;
   travelLootEffect: { text: string; color: string; key: number } | null;
   lastHitEffect: { damage: number; isCrit: boolean; key: number } | null;
-  onChangeSceneMode: (mode: SceneMode) => void;
+  onRoadsideReward: (reward: RoadsideRewardEvent) => void;
   onResolveJourneyQuest: (choiceIndex: 0 | 1) => void;
   onDismissLatestOutcome: () => void;
   onEquipDroppedItem: (item: ArmoryItem) => void;
@@ -89,7 +88,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
   sessionDistanceM,
   travelLootEffect,
   lastHitEffect,
-  onChangeSceneMode,
+  onRoadsideReward,
   onResolveJourneyQuest,
   onDismissLatestOutcome,
   onEquipDroppedItem,
@@ -257,27 +256,30 @@ export const FocusView: React.FC<FocusViewProps> = ({
           </button>
         </div>
 
-        {/* Live 32-Bit PixelForge Travel & Battle Arena */}
+        {/* Unified 32-Bit Living RPG Adventure Canvas (Village Inn <-> Road Travel <-> Roadside Monsters) */}
+        <PixelBattleCanvas
+          mageClass={cls}
+          classRank={classInfo.rank}
+          heroLevel={state.level}
+          heroAttackPower={Math.max(24, preview.damage)}
+          encounter={enc}
+          heroName={state.heroName}
+          currentBossDamage={state.currentBossDamage}
+          timerRunning={timerRunning}
+          timerPaused={timerPaused}
+          isBreak={isBreak}
+          armedSpellSlot={state.armedSpellSlot}
+          themeMode={state.themeMode}
+          lang={lang}
+          activeQuestProp={isBreak ? null : activeJourneyQuest?.quest.propKind || null}
+          travelLootEffect={travelLootEffect}
+          sessionDistanceM={sessionDistanceM}
+          lastHitEffect={lastHitEffect}
+          onRoadsideReward={onRoadsideReward}
+        />
+
         {!isBreak ? (
           <>
-            <PixelBattleCanvas
-              mageClass={cls}
-              classRank={classInfo.rank}
-              encounter={enc}
-              heroName={state.heroName}
-              currentBossDamage={state.currentBossDamage}
-              timerRunning={timerRunning}
-              timerPaused={timerPaused}
-              armedSpellSlot={state.armedSpellSlot}
-              themeMode={state.themeMode}
-              lang={lang}
-              sceneMode={state.sceneMode || 'travel'}
-              onChangeSceneMode={onChangeSceneMode}
-              activeQuestProp={activeJourneyQuest?.quest.propKind || null}
-              travelLootEffect={travelLootEffect}
-              sessionDistanceM={sessionDistanceM}
-              lastHitEffect={lastHitEffect}
-            />
 
             {/* Mid-Focus Dynamic Journey Quest Pop-up Card */}
             {activeJourneyQuest && (
@@ -451,8 +453,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
               </div>
             )}
 
-            {/* Compact Expedition Status Strip during active travel */}
-            {timerRunning && state.sceneMode !== 'battle' && (
+            {/* Compact Expedition Status Strip during active adventure */}
+            {timerRunning && (
               <div
                 style={{
                   display: 'flex',

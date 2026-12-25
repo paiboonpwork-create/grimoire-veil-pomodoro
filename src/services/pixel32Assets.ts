@@ -93,8 +93,14 @@ export function getTileSprite(tile: Pixel32TileKind): HTMLImageElement | null {
   return getPixel32Image(`tiles/${tile}.png`);
 }
 
+export type VillagePropKind = 'village_inn' | 'village_house' | 'village_sign';
+
 export function getPropSprite(prop: TravelPropKind): HTMLImageElement | null {
   return getPixel32Image(`props/${prop}.png`);
+}
+
+export function getVillageSprite(kind: VillagePropKind): HTMLImageElement | null {
+  return getPixel32Image(`props/${kind}.png`);
 }
 
 export function getClassVfxKind(classId: MageClassId): Pixel32VfxKind {
@@ -149,8 +155,8 @@ export function getChapterGroundTile(chapterId: number, isTravel: boolean, isEnd
 }
 
 /**
- * Eagerly warm up core VFX, active hero, active enemy, and active chapter tiles
- * so the 32-bit canvas renders instantaneously with zero pop-in.
+ * Eagerly warm up core VFX, active hero, wandering monsters, village buildings, and chapter tiles
+ * so the 32-bit autonomous adventure loop renders with zero pop-in.
  */
 export function preloadCorePixel32Assets(
   classId: MageClassId,
@@ -161,16 +167,32 @@ export function preloadCorePixel32Assets(
 ): void {
   getHeroSpriteSheet(classId, rank);
   getEnemySpriteSheet(enemySpriteId);
+  // Preload roadside wandering monsters + village buildings
+  const roamingEnemies: Pixel32EnemySpriteId[] = [
+    'monster_slime',
+    'monster_goblin',
+    'elite_skeleton',
+    'miniboss_knight',
+    'boss_lich',
+  ];
+  for (const e of roamingEnemies) getEnemySpriteSheet(e);
+  getVillageSprite('village_inn');
+  getVillageSprite('village_house');
+  getVillageSprite('village_sign');
+
   getTileSprite(getChapterGroundTile(chapterId, true));
   getTileSprite(getChapterGroundTile(chapterId, false));
+  getTileSprite('cobblestone');
 
   const coreVfx: Pixel32VfxKind[] = [
     getClassVfxKind(classId),
     'magic_orb',
+    'fire',
     'hit_impact',
     'explosion',
     'sparkle',
     'heal_aura',
+    'portal',
     'coin_spin',
   ];
   for (const v of coreVfx) getVfxSpriteSheet(v);
