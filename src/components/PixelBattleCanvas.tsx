@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getTodayDailyDungeon } from '../data/expansionData';
+import { getClassRankSkills } from '../data/rankSkillsData';
 import { localizeEncounter, tx } from '../i18n/translations';
 import {
-  getClassVfxKind,
   isLargeBossSprite,
   preloadCorePixel32Assets,
   resolveEnemySpriteId,
@@ -41,6 +41,13 @@ import {
   resolveSyncedWeather32,
 } from './pixelRenderer32';
 import { getMagePalette64 } from './pixelSprites64';
+import {
+  drawCastingCircle32,
+  drawSpellChoreography32,
+  getHeroCastOffsets32,
+  resolveSpellChoreography,
+  type ActiveSpellCast32,
+} from './spellChoreography32';
 
 export interface RoadsideRewardEvent {
   xp: number;
@@ -356,6 +363,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
 
     const particles: PixelParticle32[] = [];
     const projectiles: PixelProjectile32[] = [];
+    const activeCasts: ActiveSpellCast32[] = [];
     const bursts: ActiveVfxBurst32[] = [];
     const pops: FloatingPop32[] = [];
 
@@ -437,6 +445,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       phaseTimer = 0;
       villageAnchorX = 114;
       projectiles.length = 0;
+      activeCasts.length = 0;
       spawnVfxBurst(HERO_X, HERO_FEET_Y - 14, 'portal', 34, 24);
       if (fromDefeat) {
         latestLogTh = '💫 พลาดท่ากลางทาง! ถอยกลับเมืองพักโรงแรมฟื้น HP...';
@@ -452,42 +461,60 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     const launchHeroSkirmishSpell = () => {
       const { mageClass: mc, classRank: rank, heroAttackPower: atk, armedSpellSlot: spell } = propsRef.current;
       const pal = getMagePalette64(mc.id);
-      const classVfx = getClassVfxKind(mc.id);
-      castAnimFrames = 22;
+      const choreo = resolveSpellChoreography(mc.id, spell, rank);
+      castAnimFrames = Math.max(22, choreo.duration - 4);
 
-      const isUlt = spell === 'ultimate';
-      const crit = Math.random() < (isUlt ? 0.4 : 0.2 + rank * 0.05);
-      const baseDmg = Math.max(12, Math.round(atk * (0.48 + Math.random() * 0.26) * (isUlt ? 1.35 : 1) * (crit ? 1.45 : 1)));
+      const tierMult =
+        spell === 'rank3'
+          ? 1.65
+          : spell === 'ultimate'
+            ? 1.4
+            : spell === 'rank2'
+              ? 1.24
+              : spell === 'basic'
+                ? 1.1
+                : 1.0;
+      const critChance =
+        spell === 'rank3'
+          ? 0.65
+          : spell === 'ultimate'
+            ? 0.45
+            : spell === 'rank2'
+              ? 0.34
+              : 0.2 + rank * 0.05;
+      const crit = Math.random() < critChance;
+      const baseDmg = Math.max(
+        12,
+        Math.round(atk * (0.48 + Math.random() * 0.26) * tierMult * (crit ? 1.45 : 1))
+      );
 
-      if (classVfx === 'lightning') {
-        enemyHitFlash = 12;
-        if (crit) shakeFrames = 5;
-        spawnVfxBurst(monsterX, ENEMY_FEET_Y - 22, 'lightning', crit ? 38 : 30, 22);
-        spawnVfxBurst(monsterX, ENEMY_FEET_Y - 14, crit ? 'explosion' : 'hit_impact', 26, 20);
-        spawnParticles(monsterX, ENEMY_FEET_Y - 14, pal.magic, pal.magicCore, crit ? 14 : 9);
-        monsterHp = Math.max(0, monsterHp - baseDmg);
-        pops.push({
-          x: monsterX - 10 + Math.random() * 8,
-          y: 34,
-          text: `-${baseDmg}${crit ? '!' : ''}`,
-          color: crit ? '#fef08a' : pal.magicCore,
-          life: 36,
-        });
-      } else {
-        projectiles.push({
-          x: HERO_X + 14,
-          y: HERO_FEET_Y - 16,
-          vx: classVfx === 'slash' ? 3.8 : 3.0,
-          vy: 0,
-          vfxKind: classVfx,
-          color: pal.magic,
-          coreColor: pal.magicCore,
-          isUltimate: isUlt || crit,
-          damage: baseDmg,
-          life: 55,
-          age: 0,
-        });
+      let bannerText: string | undefined;
+      if (spell !== 'none') {
+        const rs = getClassRankSkills(mc.id);
+        if (spell === 'rank3') bannerText = `★ ${rs.rank3Active.enName.toUpperCase()}!`;
+        else if (spell === 'rank2') bannerText = `✦ ${rs.rank2Active.enName.toUpperCase()}`;
+        else if (spell === 'ultimate') bannerText = `⚡ ${mc.ultimateSpell.name.split('(')[0].trim().toUpperCase()}!`;
       }
+
+      activeCasts.push({
+        kind: choreo.kind,
+        tier: choreo.tier,
+        heroMotion: choreo.motion,
+        color: pal.magic,
+        coreColor: pal.magicCore,
+        accentColor: mc.accent,
+        originX: HERO_X,
+        originY: HERO_FEET_Y,
+        targetX: monsterX,
+        targetY: ENEMY_FEET_Y,
+        age: 0,
+        duration: choreo.duration,
+        impactFrame: choreo.impactFrame,
+        impacted: false,
+        damage: baseDmg,
+        isCrit: crit,
+        bannerText,
+      });
     };
 
     const renderFrame = () => {
@@ -921,6 +948,36 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         }
       }
 
+      // Update choreographed class/rank spell casts (runs even while hidden!)
+      for (let i = activeCasts.length - 1; i >= 0; i--) {
+        const c = activeCasts[i];
+        c.age += 1;
+        if (phase === 'skirmish') {
+          c.targetX = monsterX;
+        }
+        if (!c.impacted && c.age >= c.impactFrame) {
+          c.impacted = true;
+          if (phase === 'skirmish' && monsterHp > 0) {
+            enemyHitFlash = c.tier >= 3 ? 16 : 11;
+            shakeFrames = Math.max(shakeFrames, c.tier >= 4 ? 10 : c.tier >= 2 ? 6 : c.isCrit ? 5 : 2);
+            monsterHp = Math.max(0, monsterHp - c.damage);
+            if (visible) {
+              spawnParticles(c.targetX - 2, ENEMY_FEET_Y - 14, c.color, c.coreColor, c.tier >= 3 ? 18 : c.isCrit ? 14 : 9);
+              pops.push({
+                x: c.targetX - 10 + Math.random() * 8,
+                y: 34,
+                text: `-${c.damage}${c.isCrit ? '!' : ''}`,
+                color: c.tier >= 4 || c.isCrit ? '#fef08a' : c.coreColor,
+                life: 38,
+              });
+            }
+          }
+        }
+        if (c.age >= c.duration) {
+          activeCasts.splice(i, 1);
+        }
+      }
+
       // ──────────────────────────────────────────────────────────────────
       // RENDER 32-BIT PIXELFORGE SCENE (only when Focus tab is visible)
       // ──────────────────────────────────────────────────────────────────
@@ -950,14 +1007,22 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           if (curQuestProp) {
             drawTravelProp32(ctx, curQuestProp, questPropX, FLOOR_Y_32 + 2, tick, true);
           } else {
-            const scenicCycle = Math.floor(scrollX / 220);
-            const scenicOffset = 210 - (scrollX % 220);
+            const scenicCycle = Math.floor(scrollX / 175);
+            const scenicOffset = 205 - (scrollX % 175);
             if (scenicOffset > -20 && scenicOffset < LOGICAL_W + 20) {
               const scenicKinds: TravelPropKind[] = [
+                'observatory',
+                'windmill',
+                'stone_bridge',
                 'shrine',
+                'bell_tower',
+                'fortune_tent',
                 'campfire_npc',
+                'crystal_cave',
                 'fountain',
+                'lighthouse',
                 'archive',
+                'portal_gate',
                 'obelisk',
                 'fairy_tree',
                 'chest',
@@ -973,12 +1038,32 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           drawPet32(ctx, PET_X, HERO_FEET_Y, petId, tick);
         }
 
+        // Compute dynamic Hero casting motion (dash, levitate, recoil, magic circle & ghost trails)
+        const latestCast = activeCasts.length > 0 ? activeCasts[activeCasts.length - 1] : null;
+        const castMotion = getHeroCastOffsets32(latestCast);
+        const heroDrawX = HERO_X + castMotion.dx;
+        const heroDrawY = HERO_FEET_Y + castMotion.dy;
+
+        if (castMotion.showMagicCircle) {
+          const pal = getMagePalette64(mc.id);
+          drawCastingCircle32(ctx, heroDrawX, HERO_FEET_Y, castMotion.circleColor, pal.magicCore, tick, latestCast?.tier || 1);
+        }
+
+        // Dash ghost afterimages for Spellblade / Illusionist / Voidweaver / Paladin!
+        for (const g of castMotion.ghosts) {
+          ctx.save();
+          ctx.globalAlpha = g.alpha;
+          ctx.filter = 'brightness(1.5) saturate(1.4)';
+          drawHero32(ctx, g.x, g.y, mc.id, rank, 'cast', tick, spell);
+          ctx.restore();
+        }
+
         // Draw 32-Bit Hero Sprite
         ctx.save();
         if (heroHitFlash > 0 && heroHitFlash % 2 === 0) {
           ctx.filter = 'brightness(1.8) saturate(1.8)';
         }
-        drawHero32(ctx, HERO_X, HERO_FEET_Y, mc.id, rank, heroAction, tick, spell);
+        drawHero32(ctx, heroDrawX, heroDrawY, mc.id, rank, heroAction, tick, spell);
         ctx.restore();
 
         if (phase === 'inn_rest') {
@@ -999,7 +1084,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           drawMiniHealthBar32(ctx, monsterX, barY, 26, monsterHp / Math.max(1, monsterMaxHp), '#f43f5e');
         }
 
-        // Draw active projectiles
+        // Draw distinct 32-bit choreographed spell animations!
+        for (let i = 0; i < activeCasts.length; i++) {
+          drawSpellChoreography32(ctx, activeCasts[i], tick);
+        }
+
+        // Draw active projectiles (pet support bolts & enemy counter spells)
         for (let i = 0; i < projectiles.length; i++) {
           const p = projectiles[i];
           const sz = p.isUltimate ? 26 : 20;

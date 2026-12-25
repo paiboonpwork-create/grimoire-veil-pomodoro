@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { getClassRankSkills, getRankActiveLabel, getRankPassiveLabel } from '../data/rankSkillsData';
 import {
   formatHoursMinutes,
   getAllEncountersFlat,
@@ -418,36 +419,81 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           })}
         </div>
 
-        {/* 4 Class Skills */}
-        <div className="surface-inset" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 9, fontSize: 12 }}>
-          <div>
-            <strong style={{ color: 'var(--text-gold-accent)' }}>1. Passive — {cls.passiveName}:</strong>
-            <p style={{ margin: '2px 0 0', color: 'var(--text-secondary)', fontSize: 11 }}>{cls.passiveDesc}</p>
-          </div>
-          <div className="divider-line" style={{ paddingTop: 8 }}>
-            <strong style={{ color: 'var(--text-sky-accent)' }}>
-              2. Active Spell — {cls.activeSpell.name} ({getSpellCost(cls, 'basic', state.level, classInfo.rank)} MP):
-            </strong>
-            <p style={{ margin: '2px 0 0', color: 'var(--text-secondary)', fontSize: 11 }}>{cls.activeSpell.desc}</p>
-          </div>
-          <div className="divider-line" style={{ paddingTop: 8 }}>
-            <strong style={{ color: masteryUnlocked ? 'var(--text-emerald-accent)' : 'var(--text-muted)' }}>
-              3. Mastery — {cls.masteryName} {masteryUnlocked ? tx(lang, '(ปลดล็อกแล้ว)', '(Unlocked)') : tx(lang, '(ล็อก: Lv.3)', '(Locked: Lv.3)')}:
-            </strong>
-            <p style={{ margin: '2px 0 0', color: masteryUnlocked ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 11 }}>
-              {cls.masteryDesc}
-            </p>
-          </div>
-          <div className="divider-line" style={{ paddingTop: 8 }}>
-            <strong style={{ color: ultUnlocked ? 'var(--text-ult-accent)' : 'var(--text-muted)' }}>
-              4. Ultimate — {cls.ultimateSpell.name} ({getSpellCost(cls, 'ultimate', state.level, classInfo.rank)} MP){' '}
-              {ultUnlocked ? tx(lang, '(พร้อมใช้!)', '(Ready!)') : tx(lang, `(ล็อก: Lv.${cls.ultimateSpell.unlockLevel})`, `(Locked: Lv.${cls.ultimateSpell.unlockLevel})`)}:
-            </strong>
-            <p style={{ margin: '2px 0 0', color: ultUnlocked ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 11 }}>
-              {cls.ultimateSpell.desc}
-            </p>
-          </div>
-        </div>
+        {/* 8 Class Skills (Rank I + Mastery + Ultimate + Rank II Passive/Active + Rank III Passive/Active) */}
+        {(() => {
+          const rs = getClassRankSkills(cls.id);
+          const r2p = getRankPassiveLabel(rs.rank2Passive, lang);
+          const r2a = getRankActiveLabel(rs.rank2Active, lang);
+          const r3p = getRankPassiveLabel(rs.rank3Passive, lang);
+          const r3a = getRankActiveLabel(rs.rank3Active, lang);
+          const r2Unlocked = classInfo.rank >= 2;
+          const r3Unlocked = classInfo.rank >= 3;
+          return (
+            <div className="surface-inset" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 9, fontSize: 12 }}>
+              <div>
+                <strong style={{ color: 'var(--text-gold-accent)' }}>1. Passive — {cls.passiveName}:</strong>
+                <p style={{ margin: '2px 0 0', color: 'var(--text-secondary)', fontSize: 11 }}>{cls.passiveDesc}</p>
+              </div>
+              <div className="divider-line" style={{ paddingTop: 8 }}>
+                <strong style={{ color: 'var(--text-sky-accent)' }}>
+                  2. Active Spell — {cls.activeSpell.name} ({getSpellCost(cls, 'basic', state.level, classInfo.rank)} MP):
+                </strong>
+                <p style={{ margin: '2px 0 0', color: 'var(--text-secondary)', fontSize: 11 }}>{cls.activeSpell.desc}</p>
+              </div>
+              <div className="divider-line" style={{ paddingTop: 8 }}>
+                <strong style={{ color: masteryUnlocked ? 'var(--text-emerald-accent)' : 'var(--text-muted)' }}>
+                  3. Mastery — {cls.masteryName} {masteryUnlocked ? tx(lang, '(ปลดล็อกแล้ว)', '(Unlocked)') : tx(lang, '(ล็อก: Lv.3)', '(Locked: Lv.3)')}:
+                </strong>
+                <p style={{ margin: '2px 0 0', color: masteryUnlocked ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 11 }}>
+                  {cls.masteryDesc}
+                </p>
+              </div>
+              <div className="divider-line" style={{ paddingTop: 8 }}>
+                <strong style={{ color: ultUnlocked ? 'var(--text-ult-accent)' : 'var(--text-muted)' }}>
+                  4. Ultimate — {cls.ultimateSpell.name} ({getSpellCost(cls, 'ultimate', state.level, classInfo.rank)} MP){' '}
+                  {ultUnlocked ? tx(lang, '(พร้อมใช้!)', '(Ready!)') : tx(lang, `(ล็อก: Lv.${cls.ultimateSpell.unlockLevel})`, `(Locked: Lv.${cls.ultimateSpell.unlockLevel})`)}:
+                </strong>
+                <p style={{ margin: '2px 0 0', color: ultUnlocked ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 11 }}>
+                  {cls.ultimateSpell.desc}
+                </p>
+              </div>
+              <div className="divider-line" style={{ paddingTop: 8 }}>
+                <strong style={{ color: r2Unlocked ? 'var(--text-emerald-accent)' : 'var(--text-muted)' }}>
+                  5. Rank II Passive — {r2p.name} {r2Unlocked ? tx(lang, '(ทำงานอยู่)', '(Active)') : tx(lang, '(ล็อก: Rank II · Lv.5)', '(Locked: Rank II · Lv.5)')}:
+                </strong>
+                <p style={{ margin: '2px 0 0', color: r2Unlocked ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 11 }}>
+                  {r2p.desc}
+                </p>
+              </div>
+              <div className="divider-line" style={{ paddingTop: 8 }}>
+                <strong style={{ color: r2Unlocked ? '#a78bfa' : 'var(--text-muted)' }}>
+                  6. Rank II Active — {r2a.name} ({getSpellCost(cls, 'rank2', state.level, classInfo.rank)} MP){' '}
+                  {r2Unlocked ? tx(lang, '(พร้อมใช้!)', '(Ready!)') : tx(lang, '(ล็อก: Rank II · Lv.5)', '(Locked: Rank II · Lv.5)')}:
+                </strong>
+                <p style={{ margin: '2px 0 0', color: r2Unlocked ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 11 }}>
+                  {r2a.desc}
+                </p>
+              </div>
+              <div className="divider-line" style={{ paddingTop: 8 }}>
+                <strong style={{ color: r3Unlocked ? 'var(--text-gold-accent)' : 'var(--text-muted)' }}>
+                  7. Rank III Passive — {r3p.name} {r3Unlocked ? tx(lang, '(ทำงานอยู่)', '(Active)') : tx(lang, '(ล็อก: Rank III · Lv.10)', '(Locked: Rank III · Lv.10)')}:
+                </strong>
+                <p style={{ margin: '2px 0 0', color: r3Unlocked ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 11 }}>
+                  {r3p.desc}
+                </p>
+              </div>
+              <div className="divider-line" style={{ paddingTop: 8 }}>
+                <strong style={{ color: r3Unlocked ? '#f59e0b' : 'var(--text-muted)' }}>
+                  8. Rank III Ascended — {r3a.name} ({getSpellCost(cls, 'rank3', state.level, classInfo.rank)} MP){' '}
+                  {r3Unlocked ? tx(lang, '(มหาเวทย์พร้อม!)', '(Mythic Ready!)') : tx(lang, '(ล็อก: Rank III · Lv.10)', '(Locked: Rank III · Lv.10)')}:
+                </strong>
+                <p style={{ margin: '2px 0 0', color: r3Unlocked ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 11 }}>
+                  {r3a.desc}
+                </p>
+              </div>
+            </div>
+          );
+        })()}
       </section>
 
       {/* Achievements & Equipable Titles */}

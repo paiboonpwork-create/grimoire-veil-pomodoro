@@ -479,12 +479,13 @@ export function drawHero32(
 
   // Rank II / III or Armed Spell animated PixelForge aura behind hero
   if (rank >= 2 || spellSlot !== 'none') {
-    const auraKind: Pixel32VfxKind = spellSlot === 'ultimate' || rank === 3 ? 'heal_aura' : 'sparkle';
+    const highTierSpell = spellSlot === 'ultimate' || spellSlot === 'rank3';
+    const auraKind: Pixel32VfxKind = highTierSpell || rank === 3 ? 'heal_aura' : 'sparkle';
     const auraSheet = getVfxSpriteSheet(auraKind);
     if (auraSheet) {
       const f = Math.floor(tick / 6) % 8;
       ctx.save();
-      ctx.globalAlpha = rank === 3 || spellSlot === 'ultimate' ? 0.82 : 0.52;
+      ctx.globalAlpha = rank === 3 || highTierSpell ? 0.85 : spellSlot === 'rank2' ? 0.68 : 0.52;
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(
         auraSheet,
@@ -649,6 +650,27 @@ export function drawTravelProp32(
     );
   } else {
     lpx(ctx, centerX - 6, feetY - 16, 12, 14, '#f59e0b');
+  }
+
+  // Living 32-bit animated accents for new scenic travel landmarks
+  if (prop === 'lighthouse') {
+    const beamDir = Math.sin(tick * 0.06) >= 0 ? 1 : -1;
+    const beamLen = 12 + Math.round(Math.abs(Math.sin(tick * 0.06)) * 10);
+    ctx.save();
+    ctx.globalAlpha = 0.45;
+    lpx(ctx, beamDir > 0 ? centerX + 3 : centerX - 3 - beamLen, feetY - 24, beamLen, 3, '#fef08a');
+    ctx.restore();
+  } else if (prop === 'portal_gate') {
+    const orbitX = centerX + Math.cos(tick * 0.14) * 5;
+    const orbitY = feetY - 13 + Math.sin(tick * 0.14) * 5;
+    lpx(ctx, orbitX, orbitY, 2, 2, tick % 12 < 6 ? '#38bdf8' : '#e879f9');
+  } else if (prop === 'crystal_cave' || prop === 'observatory' || prop === 'fortune_tent') {
+    if (tick % 16 < 8) {
+      lpx(ctx, centerX - 6 + ((tick * 3) % 13), feetY - 18 - ((tick * 2) % 8), 2, 2, '#e0f2fe');
+    }
+  } else if (prop === 'bell_tower' && tick % 28 < 10) {
+    lpx(ctx, centerX - 9, feetY - 14, 2, 1, '#fef08a');
+    lpx(ctx, centerX + 8, feetY - 15, 2, 1, '#fef08a');
   }
 
   if (hasQuestMarker) {

@@ -13,6 +13,12 @@ import {
   POTIONS,
 } from '../data/gameData';
 import {
+  getClassRankSkills,
+  getRankActiveLabel,
+  getRankPassiveLabel,
+  type RankSkillCombatEffect,
+} from '../data/rankSkillsData';
+import {
   localizeClass,
   localizeCombatNote,
   localizeFocusCategory,
@@ -394,7 +400,15 @@ export function getMageClass(id: MageClassId): MageClass {
 
 export function getSpellCost(cls: MageClass, slot: SpellSlot, level: number, rank: ClassRank = 1): number {
   if (slot === 'none') return 0;
-  let cost = slot === 'ultimate' ? cls.ultimateSpell.manaCost : cls.activeSpell.manaCost;
+  const rankSkills = getClassRankSkills(cls.id);
+  let cost =
+    slot === 'ultimate'
+      ? cls.ultimateSpell.manaCost
+      : slot === 'rank2'
+        ? rankSkills.rank2Active.manaCost
+        : slot === 'rank3'
+          ? rankSkills.rank3Active.manaCost
+          : cls.activeSpell.manaCost;
   if (cls.id === 'stormcaller' && level >= 3) cost = Math.max(15, cost - 10);
   if (cls.id === 'hydromancer') cost = Math.max(15, Math.round(cost * 0.8));
   const evo = getActiveEvolution(cls, rank);
@@ -604,13 +618,42 @@ export function calculateSessionRewards(
   let flatXp = 0;
   let flatShards = 0;
   let bonusManaRestore = talentManaRegen;
+  let bonusRuneChance = 0;
   let isCrit = false;
   let critChance = talentCritChance + (activeEvo?.critBonus || 0);
   let critMultiplier = 1.5;
   const notes: string[] = [];
+  const curLang: AppLanguage = state.language === 'en' ? 'en' : 'th';
+  const rankSkills = getClassRankSkills(cls.id);
+
+  const applyRankEffect = (eff: RankSkillCombatEffect) => {
+    if (eff.minMinutesForBonus && minutes < eff.minMinutesForBonus) return;
+    if (eff.dmgMult) dmgMult += eff.dmgMult;
+    if (eff.bossDmgMult && isBossOrMini) dmgMult += eff.bossDmgMult;
+    if (eff.flatDmg) flatDmg += eff.flatDmg;
+    if (eff.xpMult) xpMult += eff.xpMult;
+    if (eff.flatXp) flatXp += eff.flatXp;
+    if (eff.shardMult) shardMult += eff.shardMult;
+    if (eff.flatShards) flatShards += eff.flatShards;
+    if (eff.critBonus) critChance += eff.critBonus;
+    if (eff.guaranteedCrit) isCrit = true;
+    if (eff.critMult) critMultiplier = Math.max(critMultiplier, eff.critMult);
+    if (eff.manaRegen) bonusManaRestore += eff.manaRegen;
+    if (eff.bonusRuneChance) bonusRuneChance = Math.min(1, bonusRuneChance + eff.bonusRuneChance);
+  };
 
   if (activeEvo) {
     notes.push(`👑 คลาสขั้น ${activeEvo.rank === 3 ? 'III' : 'II'} (${activeEvo.name}): ${activeEvo.bonusText}`);
+  }
+  if (classRank >= 2) {
+    applyRankEffect(rankSkills.rank2Passive.effect);
+    const p2 = getRankPassiveLabel(rankSkills.rank2Passive, curLang);
+    notes.push(`✦ Passive Rank II (${p2.name}): ${p2.desc}`);
+  }
+  if (classRank >= 3) {
+    applyRankEffect(rankSkills.rank3Passive.effect);
+    const p3 = getRankPassiveLabel(rankSkills.rank3Passive, curLang);
+    notes.push(`👑 Passive Rank III (${p3.name}): ${p3.desc}`);
   }
   if (petInfo.pet) {
     notes.push(
@@ -1038,6 +1081,14 @@ export function calculateSessionRewards(
       xpMult += 0.35;
       notes.push(`🐉 ท่าไม้ตาย ${cls.ultimateSpell.name}: พิโรธมังกร +90 HP, +65% ดาเมจ, +35% XP`);
     }
+  } else if (spellSlot === 'rank2' && classRank >= 2) {
+    applyRankEffect(rankSkills.rank2Active.effect);
+    const a2 = getRankActiveLabel(rankSkills.rank2Active, curLang);
+    notes.push(`⚡ ${tx(curLang, 'สกิล Rank II', 'Rank II Skill')} ${a2.name}: ${a2.desc}`);
+  } else if (spellSlot === 'rank3' && classRank >= 3) {
+    applyRankEffect(rankSkills.rank3Active.effect);
+    const a3 = getRankActiveLabel(rankSkills.rank3Active, curLang);
+    notes.push(`👑 ${tx(curLang, 'มหาเวทย์ Rank III', 'Ascended Rank III Spell')} ${a3.name}: ${a3.desc}`);
   }
 
   // Potion Buffs (scaled by Alchemical Potency talent)
@@ -1125,6 +1176,7 @@ export function calculateSessionRewards(
     critChance: Math.round(clampedCritChance * 100),
     weaknessHit,
     hasFullSetBonus,
+    bonusRuneChance,
   };
 }
 

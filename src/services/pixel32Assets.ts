@@ -238,6 +238,18 @@ export function preloadCorePixel32Assets(
   ];
   for (const v of villageSprites) getVillageSprite(v);
 
+  const scenicLandmarks: TravelPropKind[] = [
+    'observatory',
+    'windmill',
+    'stone_bridge',
+    'bell_tower',
+    'fortune_tent',
+    'crystal_cave',
+    'lighthouse',
+    'portal_gate',
+  ];
+  for (const p of scenicLandmarks) getPropSprite(p);
+
   getTileSprite(getChapterGroundTile(chapterId, true));
   getTileSprite(getChapterGroundTile(chapterId, false));
   getTileSprite('cobblestone');

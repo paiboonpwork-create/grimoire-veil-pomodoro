@@ -28,7 +28,7 @@ export type EnemyTier = 'monster' | 'elite' | 'miniboss' | 'boss';
 
 export type EnemyArtKind = 'monster' | 'elite' | 'miniboss' | 'boss' | 'dragon';
 
-export type SpellSlot = 'none' | 'basic' | 'ultimate';
+export type SpellSlot = 'none' | 'basic' | 'rank2' | 'ultimate' | 'rank3';
 
 export type ItemSlot = 'weapon' | 'armor' | 'relic';
 
@@ -80,7 +80,15 @@ export type TravelPropKind =
   | 'campfire_npc'
   | 'fountain'
   | 'obelisk'
-  | 'fairy_tree';
+  | 'fairy_tree'
+  | 'observatory'
+  | 'windmill'
+  | 'stone_bridge'
+  | 'bell_tower'
+  | 'fortune_tent'
+  | 'crystal_cave'
+  | 'lighthouse'
+  | 'portal_gate';
 
 export type TabId = 'home' | 'focus' | 'journey' | 'armory' | 'profile';
 
@@ -405,6 +413,7 @@ export interface SessionRewardPreview {
   critChance: number;
   weaknessHit: boolean;
   hasFullSetBonus: boolean;
+  bonusRuneChance?: number;
 }
 
 export interface ChestDropReward {

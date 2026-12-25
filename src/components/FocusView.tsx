@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { getActivePetBonuses, getEquippedTitleDef, getTodayDailyDungeon } from '../data/expansionData';
 import { AMBIENT_SOUNDS, FOCUS_CATEGORIES, POTIONS, type AmbientCategoryId } from '../data/gameData';
+import { getClassRankSkills, getRankActiveLabel, getRankPassiveLabel } from '../data/rankSkillsData';
 import {
   calculateSessionRewards,
   formatClock,
@@ -130,10 +131,21 @@ export const FocusView: React.FC<FocusViewProps> = ({
   const encLoc = localizeEncounter(enc, lang);
   const tierMeta = getTierMeta(enc.tier, lang);
   const basicCost = getSpellCost(cls, 'basic', state.level, classInfo.rank);
+  const rankSkills = getClassRankSkills(cls.id);
+  const rank2ActiveLoc = getRankActiveLabel(rankSkills.rank2Active, lang);
+  const rank3ActiveLoc = getRankActiveLabel(rankSkills.rank3Active, lang);
+  const rank2PassiveLoc = getRankPassiveLabel(rankSkills.rank2Passive, lang);
+  const rank3PassiveLoc = getRankPassiveLabel(rankSkills.rank3Passive, lang);
+  const rank2Cost = getSpellCost(cls, 'rank2', state.level, classInfo.rank);
   const ultCost = getSpellCost(cls, 'ultimate', state.level, classInfo.rank);
+  const rank3Cost = getSpellCost(cls, 'rank3', state.level, classInfo.rank);
+  const rank2Unlocked = classInfo.rank >= 2;
   const ultUnlocked = state.level >= cls.ultimateSpell.unlockLevel;
+  const rank3Unlocked = classInfo.rank >= 3;
   const canCastBasic = state.mana >= basicCost;
+  const canCastRank2 = rank2Unlocked && state.mana >= rank2Cost;
   const canCastUlt = ultUnlocked && state.mana >= ultCost;
+  const canCastRank3 = rank3Unlocked && state.mana >= rank3Cost;
 
   const preview = calculateSessionRewards(
     state,
@@ -657,21 +669,25 @@ export const FocusView: React.FC<FocusViewProps> = ({
         ) : null}
       </section>
 
-      {/* Dual Spell Selector (Active Spell I + Ultimate Spell Lv.5) + 6 Potions */}
+      {/* 4-Tier Class Spell Selector (Basic + Rank II Active + Ultimate + Rank III Ascended) + Potions */}
       {!isBreak && (
         <section
           className="surface-card"
           style={{
             padding: 14,
             borderColor:
-              state.armedSpellSlot === 'ultimate'
-                ? 'var(--border-gold)'
-                : state.armedSpellSlot === 'basic'
-                  ? 'var(--chip-sky-border)'
-                  : 'var(--border-subtle)',
+              state.armedSpellSlot === 'rank3'
+                ? '#f59e0b'
+                : state.armedSpellSlot === 'ultimate'
+                  ? 'var(--border-gold)'
+                  : state.armedSpellSlot === 'rank2'
+                    ? 'rgba(167, 139, 250, 0.55)'
+                    : state.armedSpellSlot === 'basic'
+                      ? 'var(--chip-sky-border)'
+                      : 'var(--border-subtle)',
             display: 'flex',
             flexDirection: 'column',
-            gap: 10,
+            gap: 9,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -684,11 +700,45 @@ export const FocusView: React.FC<FocusViewProps> = ({
             </span>
           </div>
 
-          {/* Spell I (Basic) */}
+          {/* Active Rank II / Rank III Passive Strip (when promoted!) */}
+          {(rank2Unlocked || rank3Unlocked) && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {rank2Unlocked && (
+                <div
+                  style={{
+                    fontSize: 10,
+                    padding: '5px 9px',
+                    borderRadius: 8,
+                    background: 'rgba(16, 185, 129, 0.1)',
+                    border: '1px solid rgba(16, 185, 129, 0.25)',
+                    color: 'var(--text-emerald-accent)',
+                  }}
+                >
+                  <strong>✦ Rank II Passive · {rank2PassiveLoc.name}:</strong> {rank2PassiveLoc.desc}
+                </div>
+              )}
+              {rank3Unlocked && (
+                <div
+                  style={{
+                    fontSize: 10,
+                    padding: '5px 9px',
+                    borderRadius: 8,
+                    background: 'rgba(245, 158, 11, 0.11)',
+                    border: '1px solid rgba(245, 158, 11, 0.3)',
+                    color: 'var(--text-gold-accent)',
+                  }}
+                >
+                  <strong>👑 Rank III Passive · {rank3PassiveLoc.name}:</strong> {rank3PassiveLoc.desc}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Spell 1: Basic Active Spell */}
           <div
             className="surface-inset"
             style={{
-              padding: '10px 11px',
+              padding: '9px 11px',
               background: state.armedSpellSlot === 'basic' ? 'var(--chip-sky-bg)' : 'var(--bg-inset)',
               borderColor: state.armedSpellSlot === 'basic' ? 'var(--chip-sky-border)' : 'var(--border-subtle)',
               display: 'flex',
@@ -729,11 +779,76 @@ export const FocusView: React.FC<FocusViewProps> = ({
             </button>
           </div>
 
-          {/* Spell II (Ultimate Lv.5) */}
+          {/* Spell 2: Rank II Active Spell (Unlocks on Rank II Promotion) */}
           <div
             className="surface-inset"
             style={{
-              padding: '10px 11px',
+              padding: '9px 11px',
+              background: state.armedSpellSlot === 'rank2' ? 'rgba(139, 92, 246, 0.16)' : 'var(--bg-inset)',
+              borderColor: state.armedSpellSlot === 'rank2' ? 'rgba(167, 139, 250, 0.6)' : 'var(--border-subtle)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+            }}
+          >
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: rank2Unlocked ? '#a78bfa' : 'var(--text-muted)' }}>
+                  {rank2ActiveLoc.name}
+                </span>
+                <span
+                  style={{
+                    fontSize: 9,
+                    fontWeight: 800,
+                    padding: '1px 6px',
+                    borderRadius: 99,
+                    background: rank2Unlocked ? 'rgba(139, 92, 246, 0.18)' : 'var(--chip-muted-bg)',
+                    color: rank2Unlocked ? '#c4b5fd' : 'var(--text-muted)',
+                  }}
+                >
+                  RANK II
+                </span>
+              </div>
+              <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>{rank2ActiveLoc.desc}</div>
+            </div>
+            <button
+              id="toggleRank2SpellBtn"
+              disabled={timerRunning || !rank2Unlocked || (!canCastRank2 && state.armedSpellSlot !== 'rank2')}
+              onClick={() => onSelectSpellSlot(state.armedSpellSlot === 'rank2' ? 'none' : 'rank2')}
+              style={{
+                padding: '6px 11px',
+                borderRadius: 9,
+                fontSize: 11,
+                fontWeight: 700,
+                flexShrink: 0,
+                background:
+                  state.armedSpellSlot === 'rank2'
+                    ? '#7c3aed'
+                    : canCastRank2
+                      ? 'rgba(139, 92, 246, 0.2)'
+                      : 'var(--chip-muted-bg)',
+                color:
+                  state.armedSpellSlot === 'rank2'
+                    ? '#ffffff'
+                    : canCastRank2
+                      ? '#c4b5fd'
+                      : 'var(--text-muted)',
+              }}
+            >
+              {!rank2Unlocked
+                ? 'Rank II'
+                : state.armedSpellSlot === 'rank2'
+                  ? tx(lang, '✦ พร้อมร่าย', '✦ Armed')
+                  : `${rank2Cost} MP`}
+            </button>
+          </div>
+
+          {/* Spell 3: Ultimate Lv.5 */}
+          <div
+            className="surface-inset"
+            style={{
+              padding: '9px 11px',
               background: state.armedSpellSlot === 'ultimate' ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
               borderColor: state.armedSpellSlot === 'ultimate' ? 'var(--chip-gold-border)' : 'var(--border-subtle)',
               display: 'flex',
@@ -743,7 +858,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
             }}
           >
             <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 12, fontWeight: 700, color: ultUnlocked ? 'var(--text-gold-accent)' : 'var(--text-muted)' }}>
                   {cls.ultimateSpell.name}
                 </span>
@@ -791,6 +906,71 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 : state.armedSpellSlot === 'ultimate'
                   ? tx(lang, '✦ ไม้ตายพร้อม', '✦ Ult Ready')
                   : `${ultCost} MP`}
+            </button>
+          </div>
+
+          {/* Spell 4: Rank III Ascended Mythic Spell (Unlocks on Rank III Ascension) */}
+          <div
+            className="surface-inset"
+            style={{
+              padding: '9px 11px',
+              background: state.armedSpellSlot === 'rank3' ? 'rgba(245, 158, 11, 0.18)' : 'var(--bg-inset)',
+              borderColor: state.armedSpellSlot === 'rank3' ? '#f59e0b' : 'var(--border-subtle)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+            }}
+          >
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: rank3Unlocked ? '#f59e0b' : 'var(--text-muted)' }}>
+                  👑 {rank3ActiveLoc.name}
+                </span>
+                <span
+                  style={{
+                    fontSize: 9,
+                    fontWeight: 800,
+                    padding: '1px 6px',
+                    borderRadius: 99,
+                    background: rank3Unlocked ? 'rgba(245, 158, 11, 0.2)' : 'var(--chip-muted-bg)',
+                    color: rank3Unlocked ? '#fbbf24' : 'var(--text-muted)',
+                  }}
+                >
+                  RANK III · ASCENDED
+                </span>
+              </div>
+              <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>{rank3ActiveLoc.desc}</div>
+            </div>
+            <button
+              id="toggleRank3SpellBtn"
+              disabled={timerRunning || !rank3Unlocked || (!canCastRank3 && state.armedSpellSlot !== 'rank3')}
+              onClick={() => onSelectSpellSlot(state.armedSpellSlot === 'rank3' ? 'none' : 'rank3')}
+              style={{
+                padding: '6px 11px',
+                borderRadius: 9,
+                fontSize: 11,
+                fontWeight: 700,
+                flexShrink: 0,
+                background:
+                  state.armedSpellSlot === 'rank3'
+                    ? 'linear-gradient(135deg, #f59e0b, #ea580c)'
+                    : canCastRank3
+                      ? 'rgba(245, 158, 11, 0.2)'
+                      : 'var(--chip-muted-bg)',
+                color:
+                  state.armedSpellSlot === 'rank3'
+                    ? '#ffffff'
+                    : canCastRank3
+                      ? '#fbbf24'
+                      : 'var(--text-muted)',
+              }}
+            >
+              {!rank3Unlocked
+                ? 'Rank III'
+                : state.armedSpellSlot === 'rank3'
+                  ? tx(lang, '👑 มหาเวทย์พร้อม', '👑 Mythic Ready')
+                  : `${rank3Cost} MP`}
             </button>
           </div>
 

@@ -21,6 +21,7 @@ import {
   VILLAGE_BUILDINGS,
 } from './data/expansionData';
 import { AMBIENT_SOUNDS, ARMORY_ITEMS, BGM_TRACKS, DAILY_QUESTS_DEF, FOCUS_CATEGORIES, POTIONS, TALENTS } from './data/gameData';
+import { getClassRankSkills, getRankActiveLabel } from './data/rankSkillsData';
 import {
   applyXpAndLevelUp,
   calculateSessionRewards,
@@ -669,6 +670,12 @@ export function App() {
     }
     next.petXp = nextPetXp;
     let runeStonesGained = defeatedEnc ? 2 : 1;
+    if (rewards.bonusRuneChance && rewards.bonusRuneChance > 0 && Math.random() < rewards.bonusRuneChance) {
+      runeStonesGained += 1;
+      rewards.notes.push(
+        tx(lang, '🪨 สกิลสายอาชีพทำงาน: ค้นพบหินรูนเสริม +1 ก้อน!', '🪨 Class Skill Bonus: Discovered +1 Extra Rune Stone!')
+      );
+    }
 
     // Resolve Armed Daily Dungeon Mission if active!
     let dailyDungeonClear: DailyDungeonClearSummary | null = null;
@@ -1013,12 +1020,22 @@ export function App() {
     if (timerRunning) return;
     const rawCls = getMageClass(state.classId);
     const cls = localizeClass(rawCls, lang);
+    const curRank = getClassRank(state);
+    const rankSkills = getClassRankSkills(rawCls.id);
     if (slot === 'ultimate' && state.level < cls.ultimateSpell.unlockLevel) {
       showToast(tx(lang, `ปลดล็อกท่าไม้ตายที่เลเวล ${cls.ultimateSpell.unlockLevel}`, `Ultimate unlocks at Lv.${cls.ultimateSpell.unlockLevel}`), 'lock');
       return;
     }
+    if (slot === 'rank2' && curRank < 2) {
+      showToast(tx(lang, 'ปลดล็อกเมื่อเลื่อนขั้นเป็น Rank II (Lv.5)', 'Unlocks upon Rank II Promotion (Lv.5)'), 'lock');
+      return;
+    }
+    if (slot === 'rank3' && curRank < 3) {
+      showToast(tx(lang, 'ปลดล็อกเมื่อเลื่อนขั้นเป็น Rank III (Lv.10)', 'Unlocks upon Rank III Ascension (Lv.10)'), 'lock');
+      return;
+    }
     if (slot !== 'none') {
-      const cost = getSpellCost(rawCls, slot, state.level, getClassRank(state));
+      const cost = getSpellCost(rawCls, slot, state.level, curRank);
       if (state.mana < cost) {
         showToast(tx(lang, 'Mana ไม่พอสำหรับการร่ายเวทย์นี้', 'Not enough Mana to cast this spell'), 'alert-circle');
         return;
@@ -1027,8 +1044,15 @@ export function App() {
     setState((prev) => ({ ...prev, armedSpellSlot: slot }));
     void triggerHaptic('light');
     if (slot === 'basic') showToast(tx(lang, `เตรียมร่าย ${cls.activeSpell.name} แล้ว!`, `Armed ${cls.activeSpell.name}!`), 'wand-2');
-    else if (slot === 'ultimate') showToast(tx(lang, `เตรียมปลดปล่อยท่าไม้ตาย ${cls.ultimateSpell.name}!`, `Armed Ultimate: ${cls.ultimateSpell.name}!`), 'flame');
-    else showToast(tx(lang, 'ยกเลิกการเตรียมเวทย์', 'Spell disarmed'), 'wand-2');
+    else if (slot === 'rank2') {
+      const lbl = getRankActiveLabel(rankSkills.rank2Active, lang);
+      showToast(tx(lang, `เตรียมร่ายสกิล Rank II: ${lbl.name}!`, `Armed Rank II Spell: ${lbl.name}!`), 'sparkles');
+    } else if (slot === 'ultimate') {
+      showToast(tx(lang, `เตรียมปลดปล่อยท่าไม้ตาย ${cls.ultimateSpell.name}!`, `Armed Ultimate: ${cls.ultimateSpell.name}!`), 'flame');
+    } else if (slot === 'rank3') {
+      const lbl = getRankActiveLabel(rankSkills.rank3Active, lang);
+      showToast(tx(lang, `เตรียมปลดปล่อยมหาเวทย์ Rank III: ${lbl.name}!`, `Armed Ascended Spell: ${lbl.name}!`), 'crown');
+    } else showToast(tx(lang, 'ยกเลิกการเตรียมเวทย์', 'Spell disarmed'), 'wand-2');
   };
 
   const handleToggleArmPotion = (id: PotionId) => {

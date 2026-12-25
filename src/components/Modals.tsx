@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { MAGE_CLASSES } from '../data/gameData';
+import { getClassRankSkills, getRankActiveLabel, getRankPassiveLabel } from '../data/rankSkillsData';
 import { getTierMeta } from '../engine/gameLogic';
 import { localizeClass, localizeEncounter, tx } from '../i18n/translations';
 import type { AppLanguage, ClassEvolutionStage, MageClass, MageClassId, SessionResultSummary, TimerMode } from '../types/game';
@@ -201,6 +202,36 @@ export const ClassModal: React.FC<ClassModalProps> = ({
                   <div style={{ fontSize: 10, color: 'var(--text-emerald-accent)', lineHeight: 1.4 }}>
                     <strong>{c.masteryName}:</strong> {c.masteryDesc}
                   </div>
+                  {(() => {
+                    const rs = getClassRankSkills(c.id);
+                    const r2p = getRankPassiveLabel(rs.rank2Passive, lang);
+                    const r2a = getRankActiveLabel(rs.rank2Active, lang);
+                    const r3p = getRankPassiveLabel(rs.rank3Passive, lang);
+                    const r3a = getRankActiveLabel(rs.rank3Active, lang);
+                    return (
+                      <div
+                        style={{
+                          marginTop: 3,
+                          padding: '6px 8px',
+                          borderRadius: 9,
+                          background: 'rgba(139, 92, 246, 0.08)',
+                          border: '1px solid rgba(139, 92, 246, 0.22)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 3,
+                          fontSize: 10,
+                          lineHeight: 1.4,
+                        }}
+                      >
+                        <div style={{ color: '#a78bfa' }}>
+                          <strong>Rank II (Lv.5):</strong> Passive {r2p.name} · Active {r2a.name} ({rs.rank2Active.manaCost} MP)
+                        </div>
+                        <div style={{ color: 'var(--text-gold-accent)' }}>
+                          <strong>Rank III (Lv.10):</strong> Passive {r3p.name} · Ascended {r3a.name} ({rs.rank3Active.manaCost} MP)
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </button>
             );
@@ -239,6 +270,10 @@ interface EvolutionModalProps {
 export const EvolutionModal: React.FC<EvolutionModalProps> = ({ lang, info, onClose }) => {
   if (!info) return null;
   const { cls, fromName, evolution } = info;
+  const rs = getClassRankSkills(cls.id);
+  const unlockedPassive = getRankPassiveLabel(evolution.rank === 3 ? rs.rank3Passive : rs.rank2Passive, lang);
+  const unlockedActive = getRankActiveLabel(evolution.rank === 3 ? rs.rank3Active : rs.rank2Active, lang);
+  const unlockedActiveCost = evolution.rank === 3 ? rs.rank3Active.manaCost : rs.rank2Active.manaCost;
   return (
     <div className="modal-backdrop">
       <div className="surface-card surface-card-gold" style={{ width: '100%', maxWidth: 390, padding: 22, textAlign: 'center' }}>
@@ -283,31 +318,36 @@ export const EvolutionModal: React.FC<EvolutionModalProps> = ({ lang, info, onCl
             padding: '11px 12px',
             display: 'flex',
             flexDirection: 'column',
-            gap: 5,
+            gap: 6,
             textAlign: 'left',
             borderColor: 'var(--chip-gold-border)',
           }}
         >
           <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-gold-accent)' }}>
-            👑 {tx(lang, 'โบนัสถาวรใหม่ที่ปลดล็อก:', 'Permanent Bonuses Unlocked:')}
+            👑 {tx(lang, 'โบนัส & สกิลใหม่ที่ปลดล็อก:', 'Bonuses & New Skills Unlocked:')}
           </div>
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-main)' }}>
             ✦ {evolution.bonusText}
           </div>
-          <div style={{ fontSize: 11, color: 'var(--text-emerald-accent)', fontWeight: 600 }}>
+          <div style={{ fontSize: 11, color: 'var(--text-emerald-accent)', lineHeight: 1.4 }}>
+            <strong>✦ {tx(lang, 'สกิลติดตัวใหม่ (Passive):', 'New Passive:')}</strong> {unlockedPassive.name} — {unlockedPassive.desc}
+          </div>
+          <div style={{ fontSize: 11, color: '#a78bfa', lineHeight: 1.4 }}>
+            <strong>⚡ {tx(lang, 'สกิลกดใช้ใหม่ (Active):', 'New Active Spell:')}</strong> {unlockedActive.name} ({unlockedActiveCost} MP) — {unlockedActive.desc}
+          </div>
+          <div style={{ fontSize: 10, color: 'var(--text-secondary)', fontWeight: 600 }}>
             ✦{' '}
             {evolution.rank === 3
               ? tx(
                   lang,
-                  'เปลี่ยนชุดราชันย์ 32-Bit Pixel + มงกุฎ/ปีกแสง และออร่าเวทย์เคลื่อนไหวใน Arena',
-                  '32-Bit Pixel Sovereign Regalia + Crown/Wings & Animated Aura in Arena'
+                  'ชุดราชันย์ 32-Bit + ท่าปล่อยมหาเวทย์เฉพาะสาย + ฟื้นฟู +30 MP',
+                  '32-Bit Sovereign Regalia + Unique Mythic Cast Animation + 30 MP Restored'
                 )
               : tx(
                   lang,
-                  'เปลี่ยนชุดเกราะ 32-Bit Pixel + ผ้าคลุม + วงเวทย์ประจำสายขั้น 2 ใน Arena',
-                  '32-Bit Pixel Rank II Regalia + Cape & Arcane Orb in Arena'
-                )}{' '}
-            + {tx(lang, 'ฟื้นฟู +30 MP', '+30 MP Restored')}
+                  'ชุดเกราะ 32-Bit ขั้น 2 + ท่าปล่อยเวทย์เฉพาะสาย + ฟื้นฟู +30 MP',
+                  '32-Bit Rank II Regalia + Unique Rank II Cast Animation + 30 MP Restored'
+                )}
           </div>
         </div>
 
