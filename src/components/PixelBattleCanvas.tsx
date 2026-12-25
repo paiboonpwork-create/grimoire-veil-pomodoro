@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { getTodayDailyDungeon } from '../data/expansionData';
 import { localizeEncounter, tx } from '../i18n/translations';
 import {
   getClassVfxKind,
+  isLargeBossSprite,
   preloadCorePixel32Assets,
   resolveEnemySpriteId,
   type Pixel32EnemySpriteId,
@@ -10,12 +12,15 @@ import {
 import type {
   AppLanguage,
   ClassRank,
+  DailyDungeonTier,
   EnemyArtKind,
   FlatEncounter,
   MageClass,
+  PetId,
   SpellSlot,
   ThemeMode,
   TravelPropKind,
+  VillageBuildingId,
 } from '../types/game';
 import {
   CANVAS_H_32,
@@ -23,7 +28,9 @@ import {
   drawEnemy32,
   drawHero32,
   drawMiniHealthBar32,
+  drawPet32,
   drawSceneBackdrop32,
+  drawSyncedWeather32,
   drawTravelProp32,
   drawVfxFrame32,
   drawVillageScene32,
@@ -31,12 +38,14 @@ import {
   LOGICAL_W,
   lpx,
   PIXEL_SCALE,
+  resolveSyncedWeather32,
 } from './pixelRenderer32';
 import { getMagePalette64 } from './pixelSprites64';
 
 export interface RoadsideRewardEvent {
   xp: number;
   shards: number;
+  runeStones: number;
   bossChipDmg: number;
   monsterNameTh: string;
   monsterNameEn: string;
@@ -50,6 +59,13 @@ interface PixelBattleCanvasProps {
   heroAttackPower: number;
   encounter: FlatEncounter;
   heroName: string;
+  equippedTitleLabel?: string | null;
+  activePetId?: PetId | null;
+  petHealPerWin?: number;
+  villageLevels?: Record<VillageBuildingId, number>;
+  ambientEnabled?: boolean;
+  ambientSound?: string;
+  armedDailyDungeonTier?: DailyDungeonTier | null;
   currentBossDamage: number;
   timerRunning: boolean;
   timerPaused: boolean;
@@ -74,14 +90,26 @@ interface WanderingMonsterDef {
   atkMult: number;
   xpBase: number;
   shardBase: number;
+  runeChance: number;
 }
 
 const WANDERING_POOL: WanderingMonsterDef[] = [
-  { spriteId: 'monster_slime', thName: 'สไลม์เวทย์', enName: 'Arcane Slime', hpMult: 0.78, atkMult: 0.75, xpBase: 4, shardBase: 3 },
-  { spriteId: 'monster_goblin', thName: 'ก็อบลินพเนจร', enName: 'Road Goblin', hpMult: 0.92, atkMult: 0.95, xpBase: 5, shardBase: 4 },
-  { spriteId: 'elite_skeleton', thName: 'โครงกระดูกรูน', enName: 'Rune Skeleton', hpMult: 1.12, atkMult: 1.15, xpBase: 7, shardBase: 5 },
-  { spriteId: 'miniboss_knight', thName: 'อัศวินทมิฬ', enName: 'Dread Knight', hpMult: 1.32, atkMult: 1.38, xpBase: 9, shardBase: 7 },
-  { spriteId: 'boss_lich', thName: 'จอมเวทย์ลีช', enName: 'Shadow Lich', hpMult: 1.45, atkMult: 1.48, xpBase: 11, shardBase: 9 },
+  { spriteId: 'monster_slime', thName: 'สไลม์เวทย์', enName: 'Arcane Slime', hpMult: 0.72, atkMult: 0.72, xpBase: 4, shardBase: 3, runeChance: 0.1 },
+  { spriteId: 'monster_bat', thName: 'ค้างคาวเงา', enName: 'Shadow Bat', hpMult: 0.76, atkMult: 0.82, xpBase: 5, shardBase: 3, runeChance: 0.12 },
+  { spriteId: 'monster_mushroom', thName: 'เห็ดสปอร์เรืองแสง', enName: 'Spore Myconid', hpMult: 0.84, atkMult: 0.86, xpBase: 5, shardBase: 4, runeChance: 0.18 },
+  { spriteId: 'monster_goblin', thName: 'ก็อบลินพเนจร', enName: 'Road Goblin', hpMult: 0.9, atkMult: 0.92, xpBase: 6, shardBase: 4, runeChance: 0.18 },
+  { spriteId: 'monster_wolf', thName: 'หมาป่าจันทรา', enName: 'Dire Moonwolf', hpMult: 0.96, atkMult: 1.0, xpBase: 6, shardBase: 5, runeChance: 0.22 },
+  { spriteId: 'monster_ghost', thName: 'ภูตโคมไฟ', enName: 'Lantern Wisp', hpMult: 1.0, atkMult: 1.04, xpBase: 7, shardBase: 5, runeChance: 0.26 },
+  { spriteId: 'elite_skeleton', thName: 'โครงกระดูกรูน', enName: 'Rune Skeleton', hpMult: 1.1, atkMult: 1.12, xpBase: 8, shardBase: 6, runeChance: 0.35 },
+  { spriteId: 'elite_orc', thName: 'ออร์คเกราะเหล็ก', enName: 'Ironhide Orc', hpMult: 1.18, atkMult: 1.2, xpBase: 9, shardBase: 7, runeChance: 0.4 },
+  { spriteId: 'elite_mimic', thName: 'หีบมิมีคทองคำ', enName: 'Gilded Mimic', hpMult: 1.16, atkMult: 1.18, xpBase: 8, shardBase: 11, runeChance: 0.55 },
+  { spriteId: 'elite_golem', thName: 'โกเลมหินรูน', enName: 'Runestone Golem', hpMult: 1.26, atkMult: 1.22, xpBase: 10, shardBase: 8, runeChance: 0.65 },
+  { spriteId: 'miniboss_knight', thName: 'อัศวินทมิฬ', enName: 'Dread Knight', hpMult: 1.32, atkMult: 1.32, xpBase: 11, shardBase: 9, runeChance: 0.6 },
+  { spriteId: 'miniboss_vampire', thName: 'แวมไพร์ลอร์ด', enName: 'Crimson Vampire', hpMult: 1.36, atkMult: 1.36, xpBase: 12, shardBase: 10, runeChance: 0.7 },
+  { spriteId: 'boss_lich', thName: 'จอมเวทย์ลีช', enName: 'Shadow Lich', hpMult: 1.44, atkMult: 1.42, xpBase: 13, shardBase: 11, runeChance: 0.75 },
+  { spriteId: 'boss_hydra', thName: 'ไฮดร้าสามเศียร', enName: 'Abyssal Hydra', hpMult: 1.52, atkMult: 1.46, xpBase: 15, shardBase: 13, runeChance: 0.85 },
+  { spriteId: 'boss_demon', thName: 'จอมมารแห่งรอยแยก', enName: 'Rift Demon Lord', hpMult: 1.58, atkMult: 1.5, xpBase: 16, shardBase: 14, runeChance: 0.9 },
+  { spriteId: 'boss_dragon', thName: 'มังกรลาดตระเวน', enName: 'Roaming Wyrm', hpMult: 1.56, atkMult: 1.48, xpBase: 16, shardBase: 14, runeChance: 0.9 },
 ];
 
 interface PixelParticle32 {
@@ -134,15 +162,15 @@ interface HudSnapshot {
   monsterNameTh: string;
   monsterNameEn: string;
   skirmishWins: number;
-  innVisits: number;
   logTh: string;
   logEn: string;
 }
 
 // Logical 192x102 coordinates
-const HERO_X = 44;
+const HERO_X = 48;
+const PET_X = 24;
 const HERO_FEET_Y = FLOOR_Y_32 + 2;
-const ENEMY_X = 144;
+const ENEMY_X = 146;
 const ENEMY_FEET_Y = FLOOR_Y_32 + 2;
 
 export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
@@ -152,6 +180,13 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   heroAttackPower,
   encounter,
   heroName,
+  equippedTitleLabel = null,
+  activePetId = null,
+  petHealPerWin = 0,
+  villageLevels = { inn: 1, library: 0, forge: 0, garden: 0 },
+  ambientEnabled = false,
+  ambientSound = 'off',
+  armedDailyDungeonTier = null,
   currentBossDamage,
   timerRunning,
   timerPaused,
@@ -166,7 +201,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   onRoadsideReward,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const initialMaxHp = 100 + heroLevel * 16 + (classRank - 1) * 25;
+  const innBonusHp = Math.max(0, ((villageLevels?.inn || 1) - 1) * 22);
+  const initialMaxHp = 100 + heroLevel * 16 + (classRank - 1) * 25 + innBonusHp;
 
   const [hud, setHud] = useState<HudSnapshot>({
     phase: isBreak ? 'inn_rest' : 'town_idle',
@@ -175,7 +211,6 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     monsterNameTh: '',
     monsterNameEn: '',
     skirmishWins: 0,
-    innVisits: 0,
     logTh: isBreak ? '🛏️ พักผ่อนในโรงแรมหมู่บ้าน ฟื้นฟู HP & Mana...' : '🏡 พร้อมออกเดินทางจากหมู่บ้านเมื่อเริ่มโฟกัส',
     logEn: isBreak ? '🛏️ Resting at the Village Inn, restoring HP & Mana...' : '🏡 Ready to depart the village when Focus begins',
   });
@@ -186,6 +221,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     heroLevel,
     heroAttackPower,
     encounter,
+    activePetId,
+    petHealPerWin,
+    villageLevels,
+    ambientEnabled,
+    ambientSound,
+    armedDailyDungeonTier,
     timerRunning,
     timerPaused,
     isBreak,
@@ -200,6 +241,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     heroLevel,
     heroAttackPower,
     encounter,
+    activePetId,
+    petHealPerWin,
+    villageLevels,
+    ambientEnabled,
+    ambientSound,
+    armedDailyDungeonTier,
     timerRunning,
     timerPaused,
     isBreak,
@@ -209,7 +256,6 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     onRoadsideReward,
   };
 
-  // Eagerly preload sprites for the current class, rank, wandering monsters, village buildings, and active prop
   useEffect(() => {
     const artKind: EnemyArtKind =
       encounter.artKind ||
@@ -221,8 +267,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             ? 'elite'
             : 'monster');
     const enemySpriteId = resolveEnemySpriteId(artKind, encounter.id);
-    preloadCorePixel32Assets(mageClass.id, classRank, enemySpriteId, encounter.chapterId, activeQuestProp);
-  }, [mageClass.id, classRank, encounter.id, encounter.artKind, encounter.tier, encounter.chapterId, activeQuestProp]);
+    preloadCorePixel32Assets(mageClass.id, classRank, enemySpriteId, encounter.chapterId, activeQuestProp, activePetId);
+  }, [mageClass.id, classRank, encounter.id, encounter.artKind, encounter.tier, encounter.chapterId, activeQuestProp, activePetId]);
 
   const finisherTriggerRef = useRef<{ damage: number; isCrit: boolean; key: number } | null>(null);
   const lastProcessedHitKey = useRef<number>(0);
@@ -250,21 +296,20 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let tick = 0;
     let scrollX = 0;
 
-    // Autonomous Adventure State Machine
-    const calcHeroMaxHp = () =>
-      100 + propsRef.current.heroLevel * 16 + (propsRef.current.classRank - 1) * 25;
+    const calcHeroMaxHp = () => {
+      const innLvl = propsRef.current.villageLevels?.inn || 1;
+      return 100 + propsRef.current.heroLevel * 16 + (propsRef.current.classRank - 1) * 25 + Math.max(0, (innLvl - 1) * 22);
+    };
 
     let phase: AdventurePhase = propsRef.current.isBreak ? 'inn_rest' : 'town_idle';
     let phaseTimer = 0;
-    let travelFramesUntilEvent = 340; // ~5.5s first roadside event
+    let travelFramesUntilEvent = 320;
     let villageAnchorX = 114;
     let heroHp = calcHeroMaxHp();
     let skirmishWins = 0;
-    let innVisits = 0;
     let prevRunning = propsRef.current.timerRunning;
     let prevBreak = propsRef.current.isBreak;
 
-    // Active wandering roadside monster state
     let monsterSpriteId: Pixel32EnemySpriteId = 'monster_slime';
     let monsterNameTh = 'สไลม์เวทย์';
     let monsterNameEn = 'Arcane Slime';
@@ -274,12 +319,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let monsterAtk = 12;
     let monsterXpReward = 5;
     let monsterShardReward = 3;
+    let monsterRuneChance = 0.2;
 
-    // Active quest prop position
     let questPropX = LOGICAL_W + 24;
     let lastQuestProp: TravelPropKind | null = null;
 
-    // Animation counters
     let castAnimFrames = 0;
     let heroHitFlash = 0;
     let enemyAttackFrames = 0;
@@ -287,6 +331,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let shieldFlash = 0;
     let shakeFrames = 0;
     let attackCooldown = 42;
+    let petAttackCooldown = 96;
     let enemyCounterCooldown = 78;
 
     let latestLogTh = '🏡 พร้อมออกเดินทางจากหมู่บ้านเมื่อเริ่มโฟกัส';
@@ -306,7 +351,6 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         monsterNameTh,
         monsterNameEn,
         skirmishWins,
-        innVisits,
         logTh: latestLogTh,
         logEn: latestLogEn,
       });
@@ -342,39 +386,33 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     };
 
     const pickRoadsideMonster = () => {
-      const { encounter: enc, heroLevel: lvl } = propsRef.current;
-      // 18% chance to encounter a scouting variant of the stage's boss/dragon on the road!
-      if (enc.artKind === 'dragon' && Math.random() < 0.22) {
-        monsterSpriteId = 'boss_dragon';
-        monsterNameTh = 'มังกรลาดตระเวน';
-        monsterNameEn = 'Roaming Wyrm';
-        const baseHp = 75 + lvl * 12;
-        monsterMaxHp = Math.round(baseHp * 1.35);
-        monsterHp = monsterMaxHp;
-        monsterAtk = Math.round((13 + lvl * 2.1) * 1.35);
-        monsterXpReward = 12 + Math.floor(lvl * 0.8);
-        monsterShardReward = 9 + Math.floor(lvl * 0.5);
-        return;
+      const { encounter: enc, heroLevel: lvl, armedDailyDungeonTier: ddTier } = propsRef.current;
+
+      let pool = WANDERING_POOL;
+      if (ddTier) {
+        // Daily Dungeon Mode: spawn today's signature dungeon monsters & boss!
+        const dd = getTodayDailyDungeon();
+        const ddFiltered = WANDERING_POOL.filter((m) => dd.minionSprites.includes(m.spriteId));
+        if (ddFiltered.length > 0) pool = ddFiltered;
+      } else {
+        // Unlock deeper monster tiers as chapters progress, while keeping full variety!
+        const maxPool = Math.min(WANDERING_POOL.length, 6 + enc.chapterId * 2);
+        pool = WANDERING_POOL.slice(0, maxPool);
       }
 
-      // Weight tougher enemies slightly higher in later chapters so defeats & Inn trips happen naturally!
-      const maxIdx = Math.min(WANDERING_POOL.length - 1, Math.max(1, enc.chapterId));
-      const pool = WANDERING_POOL.slice(0, maxIdx + 1);
-      // Roll with slight excitement for an occasional tough elite/miniboss ambush
-      const pick =
-        Math.random() < 0.24
-          ? pool[pool.length - 1]
-          : pool[Math.floor(Math.random() * pool.length)];
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      const tierScale = ddTier === 'mythic' ? 1.25 : ddTier === 'heroic' ? 1.12 : 1;
 
       monsterSpriteId = pick.spriteId;
       monsterNameTh = pick.thName;
       monsterNameEn = pick.enName;
-      const baseHp = 58 + lvl * 10;
-      monsterMaxHp = Math.round(baseHp * pick.hpMult);
+      const baseHp = 56 + lvl * 10;
+      monsterMaxHp = Math.round(baseHp * pick.hpMult * tierScale);
       monsterHp = monsterMaxHp;
-      monsterAtk = Math.round((12 + lvl * 2.0) * pick.atkMult);
-      monsterXpReward = pick.xpBase + Math.floor(lvl * 0.6);
-      monsterShardReward = pick.shardBase + Math.floor(lvl * 0.4);
+      monsterAtk = Math.round((12 + lvl * 1.95) * pick.atkMult * tierScale);
+      monsterXpReward = Math.round((pick.xpBase + Math.floor(lvl * 0.6)) * tierScale);
+      monsterShardReward = Math.round((pick.shardBase + Math.floor(lvl * 0.45)) * tierScale);
+      monsterRuneChance = Math.min(1, pick.runeChance + (ddTier ? 0.25 : 0));
     };
 
     const enterInnRest = (fromDefeat: boolean) => {
@@ -382,7 +420,6 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       phaseTimer = 0;
       villageAnchorX = 114;
       projectiles.length = 0;
-      innVisits += 1;
       spawnVfxBurst(HERO_X, HERO_FEET_Y - 14, 'portal', 34, 24);
       if (fromDefeat) {
         latestLogTh = '💫 พลาดท่ากลางทาง! ถอยกลับเมืองพักโรงแรมฟื้น HP...';
@@ -442,6 +479,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         mageClass: mc,
         classRank: rank,
         encounter: enc,
+        activePetId: petId,
+        petHealPerWin: petHeal,
+        villageLevels: vLevels,
+        ambientEnabled: ambOn,
+        ambientSound: ambSnd,
         timerRunning: running,
         timerPaused: paused,
         isBreak: breakNow,
@@ -455,7 +497,6 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       const maxHp = calcHeroMaxHp();
       if (heroHp > maxHp) heroHp = maxHp;
 
-      // Handle Break Mode transition seamlessly -> cozy Village Inn Rest!
       if (breakNow && !prevBreak) {
         prevBreak = true;
         enterInnRest(false);
@@ -470,7 +511,6 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         pushHud();
       }
 
-      // Handle Focus Start -> depart from town!
       if (running && !prevRunning && !breakNow) {
         prevRunning = true;
         if (phase === 'town_idle') {
@@ -493,7 +533,6 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         }
       }
 
-      // Session-completion Grand Boss Finisher celebration!
       if (finisherTriggerRef.current) {
         const hit = finisherTriggerRef.current;
         finisherTriggerRef.current = null;
@@ -513,7 +552,6 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         pushHud();
       }
 
-      // Travel quest loot celebration burst
       if (lootTriggerRef.current) {
         const loot = lootTriggerRef.current;
         lootTriggerRef.current = null;
@@ -533,7 +571,6 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       if (shieldFlash > 0) shieldFlash -= 1;
       if (shakeFrames > 0) shakeFrames -= 1;
 
-      // Track active quest prop sliding in
       if (curQuestProp && curQuestProp !== lastQuestProp) {
         lastQuestProp = curQuestProp;
         questPropX = LOGICAL_W + 22;
@@ -541,9 +578,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         lastQuestProp = null;
       }
 
-      // ──────────────────────────────────────────────────────────────────
-      // AUTONOMOUS ADVENTURE STATE MACHINE UPDATE
-      // ──────────────────────────────────────────────────────────────────
+      // Autonomous Adventure State Machine
       let isScrollingRoad = false;
       let heroAction: 'idle' | 'walk' | 'cast' = castAnimFrames > 0 ? 'cast' : 'idle';
 
@@ -567,10 +602,10 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           heroAction = castAnimFrames > 0 ? 'cast' : 'walk';
           scrollX += 0.72;
           villageAnchorX -= 0.95;
-          if (villageAnchorX < -76 || phaseTimer > 190) {
+          if (villageAnchorX < -86 || phaseTimer > 200) {
             phase = 'travel';
             phaseTimer = 0;
-            travelFramesUntilEvent = 280 + Math.floor(Math.random() * 200);
+            travelFramesUntilEvent = 260 + Math.floor(Math.random() * 190);
             latestLogTh = '🥾 กำลังเดินทางสำรวจเส้นทาง...';
             latestLogEn = '🥾 Exploring the wild road ahead...';
             pushHud();
@@ -586,13 +621,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             questPropX = Math.max(138, questPropX - 1.3);
           }
 
-          // Count down to next roadside encounter (only when no quest pop-up is waiting)
           if (!curQuestProp) {
             travelFramesUntilEvent -= 1;
             if (travelFramesUntilEvent <= 0) {
               const needHeal = heroHp <= maxHp * 0.38;
-              if (needHeal || Math.random() < 0.24) {
-                // Enter a cozy roadside Village Stop!
+              if (needHeal || Math.random() < 0.22) {
                 phase = 'village_stop';
                 phaseTimer = 0;
                 villageAnchorX = LOGICAL_W + 64;
@@ -600,12 +633,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 latestLogEn = '🏡 Spotted a roadside village! Stopping to rest...';
                 pushHud();
               } else {
-                // Roadside Monster Skirmish!
                 pickRoadsideMonster();
                 phase = 'skirmish';
                 phaseTimer = 0;
                 monsterX = LOGICAL_W + 22;
-                attackCooldown = 36;
+                attackCooldown = 34;
+                petAttackCooldown = 78;
                 enemyCounterCooldown = 68;
                 latestLogTh = `⚔️ เจอ${monsterNameTh}กลางทาง! เข้าปะทะทันที`;
                 latestLogEn = `⚔️ Ambush! Fighting ${monsterNameEn} on the road`;
@@ -619,19 +652,16 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       } else if (phase === 'village_stop') {
         if (isActive) {
           if (villageAnchorX > 118) {
-            // Walk up to the roadside village
             isScrollingRoad = true;
             heroAction = 'walk';
             scrollX += 0.72;
             villageAnchorX = Math.max(118, villageAnchorX - 0.9);
           } else {
-            // Brief cozy stop at the Village Inn & Market
             phaseTimer += 1;
             heroAction = 'idle';
             if (phaseTimer === 24) {
-              const healAmt = Math.round(maxHp * 0.42);
+              const healAmt = Math.round(maxHp * 0.45);
               heroHp = Math.min(maxHp, heroHp + healAmt);
-              innVisits += 1;
               spawnVfxBurst(HERO_X, HERO_FEET_Y - 14, 'heal_aura', 34, 28);
               pops.push({ x: HERO_X - 6, y: HERO_FEET_Y - 34, text: `+${healAmt} HP`, color: '#6ee7b7', life: 48 });
               latestLogTh = `🏡 แวะหมู่บ้านข้างทาง ฟื้น +${healAmt} HP พร้อมออกเดินทางต่อ!`;
@@ -639,7 +669,6 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               pushHud();
             }
             if (phaseTimer > 195) {
-              // Depart village smoothly
               phase = 'town_depart';
               phaseTimer = 0;
               latestLogTh = '🚪 ออกจากหมู่บ้าน มุ่งหน้าต่อ!';
@@ -651,34 +680,37 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       } else if (phase === 'skirmish') {
         if (isActive) {
           if (monsterX > ENEMY_X) {
-            // Monster enters from right
             monsterX = Math.max(ENEMY_X, monsterX - 1.6);
             heroAction = 'idle';
           } else {
-            // Active real-time 32-bit roadside combat!
             heroAction = castAnimFrames > 0 ? 'cast' : 'idle';
 
-            // Check if wandering monster already defeated
             if (monsterHp <= 0) {
               phaseTimer += 1;
               if (phaseTimer === 1) {
                 skirmishWins += 1;
+                const droppedRune = Math.random() < monsterRuneChance ? 1 : 0;
+                if (petId && petHeal > 0) {
+                  heroHp = Math.min(maxHp, heroHp + petHeal);
+                  pops.push({ x: PET_X - 4, y: HERO_FEET_Y - 26, text: `+${petHeal}HP`, color: '#6ee7b7', life: 40 });
+                }
                 spawnVfxBurst(monsterX, ENEMY_FEET_Y - 16, 'explosion', 36, 26);
                 spawnVfxBurst(monsterX, ENEMY_FEET_Y - 22, 'coin_spin', 26, 28);
                 pops.push({
-                  x: monsterX - 18,
-                  y: 30,
-                  text: `+${monsterXpReward}XP +${monsterShardReward}✦`,
+                  x: monsterX - 22,
+                  y: 28,
+                  text: `+${monsterXpReward}XP +${monsterShardReward}✦${droppedRune ? ' +1🪨' : ''}`,
                   color: '#fef08a',
-                  life: 54,
+                  life: 56,
                 });
-                latestLogTh = `🏆 ชนะ${monsterNameTh}! ได้รับ +${monsterXpReward} XP · +${monsterShardReward} Shards`;
-                latestLogEn = `🏆 Beat ${monsterNameEn}! +${monsterXpReward} XP · +${monsterShardReward} Shards`;
+                latestLogTh = `🏆 ชนะ${monsterNameTh}! +${monsterXpReward} XP · +${monsterShardReward} Shards${droppedRune ? ' · +1 หินรูน' : ''}`;
+                latestLogEn = `🏆 Beat ${monsterNameEn}! +${monsterXpReward} XP · +${monsterShardReward} Shards${droppedRune ? ' · +1 Rune' : ''}`;
                 pushHud();
                 if (rewardCb) {
                   rewardCb({
                     xp: monsterXpReward,
                     shards: monsterShardReward,
+                    runeStones: droppedRune,
                     bossChipDmg: Math.max(2, Math.round(monsterXpReward * 0.45)),
                     monsterNameTh,
                     monsterNameEn,
@@ -690,18 +722,37 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 projectiles.length = 0;
                 phase = 'travel';
                 phaseTimer = 0;
-                travelFramesUntilEvent = 300 + Math.floor(Math.random() * 220);
+                travelFramesUntilEvent = 280 + Math.floor(Math.random() * 200);
                 pushHud();
               }
             } else {
-              // Hero auto-casts spells
               attackCooldown -= 1;
               if (attackCooldown <= 0) {
                 launchHeroSkirmishSpell();
-                attackCooldown = spell !== 'none' ? 56 : 72;
+                attackCooldown = spell !== 'none' ? 54 : 70;
               }
 
-              // Wandering monster attacks back!
+              // Pet Companion fires mini support bolt!
+              if (petId) {
+                petAttackCooldown -= 1;
+                if (petAttackCooldown <= 0) {
+                  const petDmg = Math.max(6, Math.round(propsRef.current.heroAttackPower * 0.22));
+                  projectiles.push({
+                    x: PET_X + 10,
+                    y: HERO_FEET_Y - 18,
+                    vx: 3.3,
+                    vy: 0,
+                    vfxKind: petId === 'ember_drake' || petId === 'mini_phoenix' ? 'fire' : 'sparkle',
+                    color: '#38bdf8',
+                    coreColor: '#fef08a',
+                    damage: petDmg,
+                    life: 55,
+                    age: 0,
+                  });
+                  petAttackCooldown = 104;
+                }
+              }
+
               enemyCounterCooldown -= 1;
               if (enemyCounterCooldown <= 0) {
                 enemyAttackFrames = 22;
@@ -710,7 +761,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                   y: ENEMY_FEET_Y - 16,
                   vx: -2.6,
                   vy: 0,
-                  vfxKind: monsterSpriteId === 'boss_dragon' ? 'fire' : 'magic_orb',
+                  vfxKind: isLargeBossSprite(monsterSpriteId) ? 'fire' : 'magic_orb',
                   color: '#f43f5e',
                   coreColor: '#ffffff',
                   fromEnemy: true,
@@ -728,9 +779,10 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         heroAction = 'idle';
         if (isActive) {
           phaseTimer += 1;
-          // Rapidly refill Hero HP at the Village Inn (~4.5 seconds from 0 -> 100%)
+          const innLvl = vLevels?.inn || 1;
+          const healDiv = Math.max(14, 28 - (innLvl - 1) * 3);
           if (tick % 6 === 0 && heroHp < maxHp) {
-            const stepHeal = Math.max(4, Math.ceil(maxHp / 28));
+            const stepHeal = Math.max(4, Math.ceil(maxHp / healDiv));
             heroHp = Math.min(maxHp, heroHp + stepHeal);
             if (tick % 24 === 0) {
               spawnVfxBurst(HERO_X, HERO_FEET_Y - 14, 'heal_aura', 30, 22);
@@ -739,7 +791,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             }
           }
 
-          if (heroHp >= maxHp && phaseTimer > 210) {
+          if (heroHp >= maxHp && phaseTimer > Math.max(130, 210 - (innLvl - 1) * 18)) {
             heroHp = maxHp;
             spawnVfxBurst(HERO_X, HERO_FEET_Y - 16, 'sparkle', 34, 24);
             pops.push({ x: HERO_X - 6, y: HERO_FEET_Y - 34, text: 'FULL HP!', color: '#fef08a', life: 44 });
@@ -753,7 +805,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       }
 
       // ──────────────────────────────────────────────────────────────────
-      // RENDER 32-BIT PIXELFORGE SCENE (192x102 logical -> 384x204)
+      // RENDER 32-BIT PIXELFORGE SCENE
       // ──────────────────────────────────────────────────────────────────
       ctx.save();
       ctx.imageSmoothingEnabled = false;
@@ -764,32 +816,18 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       }
 
       const inTownBackdrop = phase === 'town_idle' || phase === 'inn_rest' || phase === 'village_stop' || phase === 'town_depart';
-      const chapterPal = drawSceneBackdrop32(
-        ctx,
-        enc.chapterId,
-        mode,
-        scrollX,
-        tick,
-        true,
-        Boolean(enc.isEndless)
-      );
+      const chapterPal = drawSceneBackdrop32(ctx, enc.chapterId, mode, scrollX, tick, true, Boolean(enc.isEndless));
 
-      // Ambient fireflies / stardust motes
-      for (const m of motes) {
-        m.x -= isScrollingRoad ? m.speed * 2.2 : m.speed * 0.55;
-        if (m.x < -2) m.x = LOGICAL_W + 2;
-        const my = m.y + Math.sin(tick * 0.05 + m.phase) * 1.6;
-        ctx.globalAlpha = 0.35 + 0.38 * Math.sin(tick * 0.08 + m.phase);
-        lpx(ctx, m.x, my, m.size, m.size, chapterPal.moteColor);
-      }
-      ctx.globalAlpha = 1;
+      // Dynamic 32-Bit Pixel Weather synced to active White Noise / Ambient sound!
+      const weatherKind = resolveSyncedWeather32(Boolean(ambOn), ambSnd || 'off', enc.chapterId);
+      drawSyncedWeather32(ctx, weatherKind, tick, motes, isScrollingRoad, chapterPal.moteColor);
 
-      // Draw Village Inn + Cottage + Signpost when in Town, Departing, Stopping, or Resting at Inn
-      if (inTownBackdrop && villageAnchorX > -90 && villageAnchorX < LOGICAL_W + 90) {
-        drawVillageScene32(ctx, villageAnchorX, FLOOR_Y_32 + 2, tick, phase === 'inn_rest');
+      // Upgradable Village Skyline (Grand Inn + Library + Forge + Herb Garden!)
+      if (inTownBackdrop && villageAnchorX > -100 && villageAnchorX < LOGICAL_W + 100) {
+        drawVillageScene32(ctx, villageAnchorX, FLOOR_Y_32 + 2, tick, phase === 'inn_rest', vLevels);
       }
 
-      // Draw Roadside Quest Prop OR Scenic Landmark while on the open road
+      // Roadside Quest Prop OR Scenic Landmark
       if (phase === 'travel') {
         if (curQuestProp) {
           drawTravelProp32(ctx, curQuestProp, questPropX, FLOOR_Y_32 + 2, tick, true);
@@ -812,7 +850,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         }
       }
 
-      // Footstep dust particles while marching
+      // Footstep dust particles
       if (heroAction === 'walk' && tick % 14 === 0) {
         const pal = getMagePalette64(mc.id);
         particles.push({
@@ -827,7 +865,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         });
       }
 
-      // Draw 32-Bit Hero Sprite (with brief red hurt tint if struck!)
+      // Draw Active Arcane Pet Companion trailing behind Hero!
+      if (petId) {
+        drawPet32(ctx, PET_X, HERO_FEET_Y, petId, tick);
+      }
+
+      // Draw 32-Bit Hero Sprite
       ctx.save();
       if (heroHitFlash > 0 && heroHitFlash % 2 === 0) {
         ctx.filter = 'brightness(1.8) saturate(1.8)';
@@ -835,28 +878,25 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       drawHero32(ctx, HERO_X, HERO_FEET_Y, mc.id, rank, heroAction, tick, spell);
       ctx.restore();
 
-      // Continuous gentle healing aura during Inn Rest
       if (phase === 'inn_rest') {
         drawVfxFrame32(ctx, 'heal_aura', HERO_X, HERO_FEET_Y - 14, Math.floor(tick / 6) % 8, 30, 0.72);
       }
 
-      // Draw Focus Barrier Shield when blocking a monster attack
       if (shieldFlash > 0) {
         drawVfxFrame32(ctx, 'heal_aura', HERO_X + 10, HERO_FEET_Y - 14, Math.floor((16 - shieldFlash) / 2), 28, 0.9);
         lpx(ctx, HERO_X + 16, HERO_FEET_Y - 26, 2, 22, '#fbbf24');
         lpx(ctx, HERO_X + 17, HERO_FEET_Y - 24, 1, 18, '#fef9c3');
       }
 
-      // Draw Wandering Roadside Monster + Crisp Pixel Mini HP Bar during Skirmish
       if (phase === 'skirmish' && monsterHp > 0) {
         const enemyAction: 'idle' | 'attack' | 'hurt' =
           enemyHitFlash > 0 ? 'hurt' : enemyAttackFrames > 0 ? 'attack' : 'idle';
         drawEnemy32(ctx, monsterX, ENEMY_FEET_Y, monsterSpriteId, enemyAction, enemyHitFlash, tick);
-        const barY = monsterSpriteId === 'boss_dragon' ? ENEMY_FEET_Y - 52 : ENEMY_FEET_Y - 36;
+        const barY = isLargeBossSprite(monsterSpriteId) ? ENEMY_FEET_Y - 52 : ENEMY_FEET_Y - 36;
         drawMiniHealthBar32(ctx, monsterX, barY, 26, monsterHp / Math.max(1, monsterMaxHp), '#f43f5e');
       }
 
-      // Update & Draw PixelForge Animated VFX Projectiles
+      // Update & Draw Projectiles
       for (let i = projectiles.length - 1; i >= 0; i--) {
         const p = projectiles[i];
         p.life -= 1;
@@ -881,7 +921,6 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         drawVfxFrame32(ctx, p.vfxKind, p.x, p.y, Math.floor(p.age / 2) % 8, sz, 1);
 
         if (p.fromEnemy && p.x <= HERO_X + 14) {
-          // 28% Guard block vs 72% real HP damage so hero fights genuinely & visits Inn when low!
           const blocked = Math.random() < 0.28 + (rank - 1) * 0.05;
           if (blocked) {
             shieldFlash = 16;
@@ -894,7 +933,6 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             spawnVfxBurst(HERO_X + 4, p.y, 'hit_impact', 22, 18);
             pops.push({ x: HERO_X - 4, y: HERO_FEET_Y - 34, text: `-${p.damage}`, color: '#fb7185', life: 36 });
             if (heroHp <= 0) {
-              // Defeated on the road -> retreat to Village Inn to recover and try again!
               projectiles.splice(i, 1);
               enterInnRest(true);
               break;
@@ -922,7 +960,6 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         }
       }
 
-      // Update & Draw Active PixelForge Animated VFX Bursts
       for (let i = bursts.length - 1; i >= 0; i--) {
         const b = bursts[i];
         const frameIdx = Math.min(7, Math.floor((b.age / b.maxAge) * 8));
@@ -931,7 +968,6 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         if (b.age >= b.maxAge) bursts.splice(i, 1);
       }
 
-      // Update & Draw Particles
       for (let i = particles.length - 1; i >= 0; i--) {
         const pt = particles[i];
         pt.x += pt.vx;
@@ -943,7 +979,6 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       }
       ctx.globalAlpha = 1;
 
-      // Floating Damage & Loot Numbers
       ctx.font = 'bold 12px monospace';
       for (let i = pops.length - 1; i >= 0; i--) {
         const pop = pops[i];
@@ -972,60 +1007,34 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   const bossHpLeftPct = Math.max(0, Math.min(100, Math.round((bossRemainHp / encounter.maxHp) * 100)));
   const heroHpPct = Math.max(0, Math.min(100, Math.round((hud.heroHp / Math.max(1, hud.heroMaxHp)) * 100)));
   const heroHpColor = heroHpPct > 50 ? '#10b981' : heroHpPct > 25 ? '#f59e0b' : '#f43f5e';
+  const weather = resolveSyncedWeather32(ambientEnabled, ambientSound, encounter.chapterId);
+  const weatherIcon =
+    weather === 'storm' ? '⛈️' : weather === 'rain' ? '🌧️' : weather === 'snow' ? '❄️' : weather === 'embers' ? '🔥' : weather === 'meteors' ? '🌠' : '✨';
 
   const statusBadge = (() => {
     if (activeQuestProp) {
-      return {
-        label: tx(lang, '✦ พบเควส!', '✦ Quest!'),
-        bg: 'var(--chip-gold-active-bg)',
-        color: 'var(--chip-gold-active-text)',
-      };
+      return { label: tx(lang, '✦ พบเควส!', '✦ Quest!'), bg: 'var(--chip-gold-active-bg)', color: 'var(--chip-gold-active-text)' };
     }
     if (isBreak || hud.phase === 'inn_rest') {
-      return {
-        label: tx(lang, '🛏️ พักโรงแรม', '🛏️ Inn Rest'),
-        bg: 'var(--chip-sky-bg, rgba(56, 189, 248, 0.16))',
-        color: 'var(--text-sky-accent, #38bdf8)',
-      };
+      return { label: tx(lang, '🛏️ พักโรงแรม', '🛏️ Inn Rest'), bg: 'rgba(56, 189, 248, 0.16)', color: 'var(--text-sky-accent, #38bdf8)' };
     }
     if (timerPaused) {
-      return {
-        label: tx(lang, '⏸ พักชั่วคราว', '⏸ Paused'),
-        bg: 'var(--chip-muted-bg)',
-        color: 'var(--text-muted)',
-      };
+      return { label: tx(lang, '⏸ พักชั่วคราว', '⏸ Paused'), bg: 'var(--chip-muted-bg)', color: 'var(--text-muted)' };
+    }
+    if (armedDailyDungeonTier && hud.phase === 'travel') {
+      return { label: tx(lang, '🏰 Daily Dungeon', '🏰 Daily Dungeon'), bg: 'rgba(168, 85, 247, 0.2)', color: '#c084fc' };
     }
     switch (hud.phase) {
       case 'skirmish':
-        return {
-          label: tx(lang, `⚔️ ปะทะ ${hud.monsterNameTh}`, `⚔️ vs ${hud.monsterNameEn}`),
-          bg: 'rgba(244, 63, 94, 0.16)',
-          color: 'var(--text-crimson-accent)',
-        };
+        return { label: tx(lang, `⚔️ ${hud.monsterNameTh}`, `⚔️ ${hud.monsterNameEn}`), bg: 'rgba(244, 63, 94, 0.16)', color: 'var(--text-crimson-accent)' };
       case 'village_stop':
-        return {
-          label: tx(lang, '🏡 แวะหมู่บ้าน', '🏡 Village Stop'),
-          bg: 'var(--chip-emerald-bg)',
-          color: 'var(--chip-emerald-text)',
-        };
+        return { label: tx(lang, '🏡 แวะหมู่บ้าน', '🏡 Village Stop'), bg: 'var(--chip-emerald-bg)', color: 'var(--chip-emerald-text)' };
       case 'town_depart':
-        return {
-          label: tx(lang, '🚪 ออกจากเมือง', '🚪 Leaving Town'),
-          bg: 'var(--chip-gold-bg)',
-          color: 'var(--chip-gold-text)',
-        };
+        return { label: tx(lang, '🚪 ออกจากเมือง', '🚪 Leaving Town'), bg: 'var(--chip-gold-bg)', color: 'var(--chip-gold-text)' };
       case 'travel':
-        return {
-          label: tx(lang, `🥾 เดินทาง · ${sessionDistanceM}m`, `🥾 Road · ${sessionDistanceM}m`),
-          bg: 'var(--chip-emerald-bg)',
-          color: 'var(--chip-emerald-text)',
-        };
+        return { label: tx(lang, `🥾 ${sessionDistanceM}m`, `🥾 ${sessionDistanceM}m`), bg: 'var(--chip-emerald-bg)', color: 'var(--chip-emerald-text)' };
       default:
-        return {
-          label: tx(lang, '🏡 หน้าหมู่บ้าน', '🏡 Village Gate'),
-          bg: 'var(--chip-muted-bg)',
-          color: 'var(--text-muted)',
-        };
+        return { label: tx(lang, '🏡 หน้าหมู่บ้าน', '🏡 Village Gate'), bg: 'var(--chip-muted-bg)', color: 'var(--text-muted)' };
     }
   })();
 
@@ -1034,13 +1043,13 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       style={{
         borderRadius: 16,
         overflow: 'hidden',
-        border: '1px solid var(--border-subtle)',
+        border: armedDailyDungeonTier ? '1.5px solid rgba(168, 85, 247, 0.65)' : '1px solid var(--border-subtle)',
         background: 'var(--bg-surface)',
         boxShadow: '0 6px 18px rgba(0, 0, 0, 0.16)',
         marginBottom: 14,
       }}
     >
-      {/* Top HUD: Hero Vitality + Automatic Live Adventure Status Pill + Skirmish Counter */}
+      {/* Top HUD */}
       <div
         style={{
           display: 'flex',
@@ -1054,31 +1063,33 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: '1 1 auto' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
             <span style={{ width: 7, height: 7, borderRadius: 99, background: mageClass.accent, flexShrink: 0 }} />
             <span style={{ fontWeight: 700, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {heroName}
             </span>
-            {classRank > 1 && (
+            {equippedTitleLabel && (
               <span
                 style={{
-                  fontSize: 9,
+                  fontSize: 8.5,
                   fontWeight: 800,
                   padding: '0 4px',
                   borderRadius: 999,
+                  background: 'rgba(168, 85, 247, 0.18)',
+                  color: '#c084fc',
                   flexShrink: 0,
-                  background: 'var(--chip-gold-bg)',
-                  border: '1px solid var(--chip-gold-border)',
-                  color: 'var(--chip-gold-text)',
+                  maxWidth: 74,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
                 }}
               >
-                {classRank === 3 ? 'III' : 'II'}
+                {equippedTitleLabel}
               </span>
             )}
           </div>
-          {/* Compact Hero Adventure HP Bar */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <div style={{ width: 58, height: 4, borderRadius: 99, background: 'var(--bg-inset)', overflow: 'hidden', flexShrink: 0 }}>
+            <div style={{ width: 54, height: 4, borderRadius: 99, background: 'var(--bg-inset)', overflow: 'hidden', flexShrink: 0 }}>
               <div style={{ width: `${heroHpPct}%`, height: '100%', background: heroHpColor, transition: 'width 0.25s ease' }} />
             </div>
             <span className="tabular-nums" style={{ fontSize: 9, fontWeight: 700, color: heroHpColor }}>
@@ -1087,13 +1098,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           </div>
         </div>
 
-        {/* Live Automatic Adventure Phase Pill (no manual toggle needed!) */}
         <span
           id="adventurePhaseBadge"
           style={{
             fontSize: 9.5,
             fontWeight: 800,
-            padding: '3px 9px',
+            padding: '3px 8px',
             borderRadius: 999,
             whiteSpace: 'nowrap',
             flexShrink: 0,
@@ -1107,7 +1117,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
 
         <div style={{ textAlign: 'right', minWidth: 0, flex: '0 0 auto' }}>
           <div className="tabular-nums" style={{ fontSize: 10, fontWeight: 800, color: 'var(--text-gold-accent)' }}>
-            ⚔️ {hud.skirmishWins}
+            {weatherIcon} ⚔️{hud.skirmishWins}
           </div>
           <div style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 600 }}>
             {tx(lang, `บทที่ ${encounter.chapterRoman}`, `Ch.${encounter.chapterRoman}`)}
@@ -1115,7 +1125,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         </div>
       </div>
 
-      {/* Crisp 32-Bit PixelForge Living Adventure Canvas (192x102 logical integer-scaled 2x) */}
+      {/* Crisp 32-Bit Living Adventure Canvas */}
       <canvas
         ref={canvasRef}
         id="pixelBattleCanvas"
@@ -1130,7 +1140,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         }}
       />
 
-      {/* Footer: Live 1-Line Adventure Ticker + Stage Boss HP Bar */}
+      {/* Footer: Live Adventure Log + Stage Boss HP */}
       <div
         style={{
           padding: '7px 11px 9px',

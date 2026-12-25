@@ -10,21 +10,30 @@ import {
   isStoryCompleted,
 } from '../engine/gameLogic';
 import { localizeChapterName, localizeEncounter, tx } from '../i18n/translations';
-import type { AppLanguage, GameState } from '../types/game';
+import type { AppLanguage, DailyDungeonTier, GameState, VillageBuildingId } from '../types/game';
+import { DailyDungeonCard, VillageBuilderPanel } from './ExpansionPanels';
 import { Icon } from './Icon';
 
 interface JourneyViewProps {
   state: GameState;
   onSelectChapter: (chapterId: number) => void;
   onGoFocus: () => void;
+  onArmDailyDungeon: (tier: DailyDungeonTier) => void;
+  onCancelDailyDungeon: () => void;
+  onUpgradeVillage: (id: VillageBuildingId) => void;
+  onClaimGardenPotions: () => void;
 }
 
 export const JourneyView: React.FC<JourneyViewProps> = ({
   state,
   onSelectChapter,
   onGoFocus,
+  onArmDailyDungeon,
+  onCancelDailyDungeon,
+  onUpgradeVillage,
+  onClaimGardenPotions,
 }) => {
-  const [viewMode, setViewMode] = useState<'campaign' | 'bestiary'>('campaign');
+  const [viewMode, setViewMode] = useState<'campaign' | 'daily_village' | 'bestiary'>('daily_village');
 
   const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
   const currentEnc = getCurrentEncounter(state);
@@ -72,29 +81,56 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
   return (
     <div className="tab-enter" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <header>
-        <p className="eyebrow">{tx(lang, '5 บทผจญภัย · คัมภีร์อสูร & หอคอยอนันต์', '5 CHAPTERS · BESTIARY & ENDLESS TOWER')}</p>
+        <p className="eyebrow">
+          {tx(lang, 'DAILY DUNGEON · หมู่บ้านจอมเวทย์ · 5 บท & หอคอยอนันต์', 'DAILY DUNGEON · VILLAGE · 5 CHAPTERS & TOWER')}
+        </p>
         <h1 className="font-display page-title">{tx(lang, 'แผนที่ผจญภัย', 'Adventure Map')}</h1>
       </header>
 
-      {/* Campaign vs Bestiary Switcher */}
-      <div className="segmented-bar" style={{ gridTemplateColumns: '1fr 1fr' }}>
+      {/* Daily/Village vs Campaign vs Bestiary Switcher */}
+      <div className="segmented-bar" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+        <button
+          id="journeyTabDailyVillage"
+          onClick={() => setViewMode('daily_village')}
+          className={`segmented-btn ${viewMode === 'daily_village' ? 'active' : ''}`}
+          style={{ fontSize: 11, padding: '7px 4px' }}
+        >
+          {tx(lang, '🏰 ดันเจี้ยน/หมู่บ้าน', '🏰 Daily & Town')}
+        </button>
         <button
           id="journeyTabCampaign"
           onClick={() => setViewMode('campaign')}
           className={`segmented-btn ${viewMode === 'campaign' ? 'active' : ''}`}
+          style={{ fontSize: 11, padding: '7px 4px' }}
         >
-          {tx(lang, 'เส้นทางผจญภัย (30 ด่าน)', 'Campaign (30 Stages)')}
+          {tx(lang, 'เส้นทาง 30 ด่าน', 'Campaign')}
         </button>
         <button
           id="journeyTabBestiary"
           onClick={() => setViewMode('bestiary')}
           className={`segmented-btn ${viewMode === 'bestiary' ? 'active' : ''}`}
+          style={{ fontSize: 11, padding: '7px 4px' }}
         >
-          {tx(lang, `คัมภีร์อสูร (${discoveredCount}/${allFlat.length})`, `Bestiary (${discoveredCount}/${allFlat.length})`)}
+          {tx(lang, `อสูร (${discoveredCount}/${allFlat.length})`, `Bestiary`)}
         </button>
       </div>
 
-      {viewMode === 'bestiary' ? (
+      {viewMode === 'daily_village' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <DailyDungeonCard
+            state={state}
+            lang={lang}
+            onArmDailyDungeon={onArmDailyDungeon}
+            onCancelDailyDungeon={onCancelDailyDungeon}
+          />
+          <VillageBuilderPanel
+            state={state}
+            lang={lang}
+            onUpgradeBuilding={onUpgradeVillage}
+            onClaimGardenPotions={onClaimGardenPotions}
+          />
+        </div>
+      ) : viewMode === 'bestiary' ? (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div className="surface-card surface-card-gold" style={{ padding: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>

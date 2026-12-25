@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getActivePetBonuses, getEquippedTitleDef, getTodayDailyDungeon } from '../data/expansionData';
 import { AMBIENT_SOUNDS, FOCUS_CATEGORIES, POTIONS, type AmbientCategoryId } from '../data/gameData';
 import {
   calculateSessionRewards,
@@ -121,6 +122,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
   const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
   const classInfo = getClassDisplayInfo(state);
   const cls = classInfo.cls;
+  const petBonus = getActivePetBonuses(state);
+  const equippedTitle = getEquippedTitleDef(state);
   const enc = getCurrentEncounter(state);
   const encLoc = localizeEncounter(enc, lang);
   const tierMeta = getTierMeta(enc.tier, lang);
@@ -256,7 +259,35 @@ export const FocusView: React.FC<FocusViewProps> = ({
           </button>
         </div>
 
-        {/* Unified 32-Bit Living RPG Adventure Canvas (Village Inn <-> Road Travel <-> Roadside Monsters) */}
+        {/* Armed Daily Dungeon Banner */}
+        {state.armedDailyDungeonTier && !isBreak && (
+          <div
+            style={{
+              marginBottom: 10,
+              padding: '7px 11px',
+              borderRadius: 12,
+              background: 'rgba(168, 85, 247, 0.16)',
+              border: '1px solid rgba(168, 85, 247, 0.45)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              fontSize: 11,
+              fontWeight: 700,
+              color: '#c084fc',
+            }}
+          >
+            <span>
+              🏰 {lang === 'en' ? getTodayDailyDungeon().enName : getTodayDailyDungeon().thName} (
+              {state.armedDailyDungeonTier.toUpperCase()})
+            </span>
+            <span style={{ fontSize: 10, color: 'var(--text-gold-accent)' }}>
+              {tx(lang, 'จบโฟกัสรับรางวัลใหญ่!', 'Finish to Clear!')}
+            </span>
+          </div>
+        )}
+
+        {/* Unified 32-Bit Living RPG Adventure Canvas (Village Inn <-> Road Travel <-> 16 Monsters + Pets + Synced Weather) */}
         <PixelBattleCanvas
           mageClass={cls}
           classRank={classInfo.rank}
@@ -264,6 +295,15 @@ export const FocusView: React.FC<FocusViewProps> = ({
           heroAttackPower={Math.max(24, preview.damage)}
           encounter={enc}
           heroName={state.heroName}
+          equippedTitleLabel={
+            equippedTitle ? (lang === 'en' ? equippedTitle.enBadgeTitle : equippedTitle.thBadgeTitle) : null
+          }
+          activePetId={state.activePetId}
+          petHealPerWin={petBonus.healPerWin}
+          villageLevels={state.villageLevels}
+          ambientEnabled={state.ambientEnabled}
+          ambientSound={state.ambientSound}
+          armedDailyDungeonTier={state.armedDailyDungeonTier}
           currentBossDamage={state.currentBossDamage}
           timerRunning={timerRunning}
           timerPaused={timerPaused}

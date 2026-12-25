@@ -1,4 +1,10 @@
 import {
+  getActivePetBonuses,
+  getEnhancementMultiplier,
+  getEquippedTitleDef,
+  getVillageBonuses,
+} from '../data/expansionData';
+import {
   ARMORY_ITEMS,
   CHAPTERS,
   ENEMY_IMAGES,
@@ -196,6 +202,19 @@ export function createInitialState(): GameState {
     sceneMode: 'travel',
     expeditionsCompleted: 0,
     expeditionDistanceM: 0,
+    roadsideKills: 0,
+    runeStones: 3,
+    itemEnhancements: {},
+    ownedPets: ['arcane_owl'],
+    activePetId: 'arcane_owl',
+    petXp: {},
+    villageLevels: { inn: 1, library: 0, forge: 0, garden: 0 },
+    lastGardenClaimDate: null,
+    claimedAchievements: [],
+    equippedTitleId: null,
+    dailyDungeonsCleared: 0,
+    dailyDungeonClearedDate: null,
+    armedDailyDungeonTier: null,
     demoFastMode: false,
     armedSpellSlot: 'none',
     tasks: [
@@ -226,6 +245,39 @@ function normalizeAndMigrate(rawObj: Record<string, unknown>): GameState {
     sceneMode: rawObj.sceneMode === 'battle' ? 'battle' : 'travel',
     expeditionsCompleted: Number(rawObj.expeditionsCompleted || 0),
     expeditionDistanceM: Number(rawObj.expeditionDistanceM || 0),
+    roadsideKills: Number(rawObj.roadsideKills || 0),
+    runeStones: typeof rawObj.runeStones === 'number' ? rawObj.runeStones : base.runeStones,
+    itemEnhancements: {
+      ...((rawObj.itemEnhancements as Record<string, number>) || {}),
+    },
+    ownedPets: Array.isArray(rawObj.ownedPets) && rawObj.ownedPets.length > 0
+      ? (rawObj.ownedPets as GameState['ownedPets'])
+      : base.ownedPets,
+    activePetId:
+      rawObj.activePetId !== undefined
+        ? (rawObj.activePetId as GameState['activePetId'])
+        : base.activePetId,
+    petXp: {
+      ...((rawObj.petXp as GameState['petXp']) || {}),
+    },
+    villageLevels: {
+      ...base.villageLevels,
+      ...((rawObj.villageLevels as Partial<GameState['villageLevels']>) || {}),
+    },
+    lastGardenClaimDate: typeof rawObj.lastGardenClaimDate === 'string' ? rawObj.lastGardenClaimDate : null,
+    claimedAchievements: Array.isArray(rawObj.claimedAchievements)
+      ? (rawObj.claimedAchievements as string[])
+      : [],
+    equippedTitleId: typeof rawObj.equippedTitleId === 'string' ? rawObj.equippedTitleId : null,
+    dailyDungeonsCleared: Number(rawObj.dailyDungeonsCleared || 0),
+    dailyDungeonClearedDate:
+      typeof rawObj.dailyDungeonClearedDate === 'string' ? rawObj.dailyDungeonClearedDate : null,
+    armedDailyDungeonTier:
+      rawObj.armedDailyDungeonTier === 'normal' ||
+      rawObj.armedDailyDungeonTier === 'heroic' ||
+      rawObj.armedDailyDungeonTier === 'mythic'
+        ? rawObj.armedDailyDungeonTier
+        : null,
     classRanks: {
       ...((rawObj.classRanks as Partial<Record<MageClassId, ClassRank>>) || {}),
     },
@@ -502,9 +554,14 @@ export function calculateSessionRewards(
   const baseDmg = Math.round(minutes * 1.15);
   const baseShards = Math.max(4, Math.round(minutes * 0.3));
 
-  const equipXp = equipped.reduce((acc, it) => acc + it.xpBonus, 0);
-  const equipDmg = equipped.reduce((acc, it) => acc + it.dmgBonus, 0);
-  const equipShard = equipped.reduce((acc, it) => acc + it.shardBonus, 0);
+  const enhMap = state.itemEnhancements || {};
+  const equipXp = equipped.reduce((acc, it) => acc + it.xpBonus * getEnhancementMultiplier(enhMap[it.id] || 0), 0);
+  const equipDmg = equipped.reduce((acc, it) => acc + it.dmgBonus * getEnhancementMultiplier(enhMap[it.id] || 0), 0);
+  const equipShard = equipped.reduce((acc, it) => acc + it.shardBonus * getEnhancementMultiplier(enhMap[it.id] || 0), 0);
+
+  const petInfo = getActivePetBonuses(state);
+  const villageBonus = getVillageBonuses(state.villageLevels);
+  const equippedTitle = getEquippedTitleDef(state);
 
   const talentExpeditionBonus = (state.talents.expedition_stride || 0) * 0.04;
   const talentEnduranceBonus = minutes >= 25 ? (state.talents.arcane_endurance || 0) * 0.05 : 0;
@@ -515,9 +572,34 @@ export function calculateSessionRewards(
   const talentCritChance = (state.talents.critical_eye || 0) * 0.06;
   const talentBossDmg = isBossOrMini ? (state.talents.boss_slayer || 0) * 0.08 : 0;
 
-  let xpMult = 1 + equipXp + talentXp + (hasFullSetBonus ? 0.1 : 0) + (activeEvo?.xpBonus || 0);
-  let dmgMult = 1 + equipDmg + talentDmg + talentBossDmg + (hasFullSetBonus ? 0.1 : 0) + (activeEvo?.dmgBonus || 0);
-  let shardMult = 1 + equipShard + talentShard + (hasFullSetBonus ? 0.1 : 0) + (activeEvo?.shardBonus || 0);
+  let xpMult =
+    1 +
+    equipXp +
+    talentXp +
+    petInfo.xpBonus +
+    villageBonus.xpBonus +
+    (equippedTitle?.xpBonus || 0) +
+    (hasFullSetBonus ? 0.1 : 0) +
+    (activeEvo?.xpBonus || 0);
+  let dmgMult =
+    1 +
+    equipDmg +
+    talentDmg +
+    talentBossDmg +
+    petInfo.dmgBonus +
+    villageBonus.dmgBonus +
+    (equippedTitle?.dmgBonus || 0) +
+    (hasFullSetBonus ? 0.1 : 0) +
+    (activeEvo?.dmgBonus || 0);
+  let shardMult =
+    1 +
+    equipShard +
+    talentShard +
+    petInfo.shardBonus +
+    villageBonus.shardBonus +
+    (equippedTitle?.shardBonus || 0) +
+    (hasFullSetBonus ? 0.1 : 0) +
+    (activeEvo?.shardBonus || 0);
   let flatDmg = 0;
   let flatXp = 0;
   let flatShards = 0;
@@ -529,6 +611,19 @@ export function calculateSessionRewards(
 
   if (activeEvo) {
     notes.push(`👑 คลาสขั้น ${activeEvo.rank === 3 ? 'III' : 'II'} (${activeEvo.name}): ${activeEvo.bonusText}`);
+  }
+  if (petInfo.pet) {
+    notes.push(
+      `🐾 ${petInfo.pet.thName} Lv.${petInfo.level}: +${Math.round(petInfo.xpBonus * 100)}% XP, +${Math.round(petInfo.dmgBonus * 100)}% ดาเมจ, +${Math.round(petInfo.shardBonus * 100)}% Shards`
+    );
+  }
+  if (villageBonus.xpBonus > 0 || villageBonus.dmgBonus > 0 || villageBonus.shardBonus > 0) {
+    notes.push(
+      `🏡 หมู่บ้านจอมเวทย์: +${Math.round(villageBonus.xpBonus * 100)}% XP, +${Math.round(villageBonus.dmgBonus * 100)}% ดาเมจ, +${Math.round(villageBonus.shardBonus * 100)}% Shards`
+    );
+  }
+  if (equippedTitle) {
+    notes.push(`🏆 ฉายา "${equippedTitle.thBadgeTitle}": ${equippedTitle.titleBonusTextTh}`);
   }
 
   if (hasFullSetBonus) {

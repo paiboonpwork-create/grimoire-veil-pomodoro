@@ -9,7 +9,18 @@ import { JourneyView } from './components/JourneyView';
 import { ClassModal, ConfirmModal, CustomMinModal, EvolutionModal, ResultModal } from './components/Modals';
 import type { RoadsideRewardEvent } from './components/PixelBattleCanvas';
 import { ProfileView } from './components/ProfileView';
-import { AMBIENT_SOUNDS, BGM_TRACKS, DAILY_QUESTS_DEF, FOCUS_CATEGORIES, POTIONS, TALENTS } from './data/gameData';
+import {
+  ACHIEVEMENTS_CATALOG,
+  DAILY_DUNGEON_TIERS,
+  getEnhanceCost,
+  getTodayDailyDungeon,
+  getVillageBonuses,
+  getVillageUpgradeCost,
+  MAX_ENHANCEMENT_LEVEL,
+  PETS_CATALOG,
+  VILLAGE_BUILDINGS,
+} from './data/expansionData';
+import { AMBIENT_SOUNDS, ARMORY_ITEMS, BGM_TRACKS, DAILY_QUESTS_DEF, FOCUS_CATEGORIES, POTIONS, TALENTS } from './data/gameData';
 import {
   applyXpAndLevelUp,
   calculateSessionRewards,
@@ -71,17 +82,21 @@ import type {
   ArmoryItem,
   ChestDropReward,
   ClassEvolutionStage,
+  DailyDungeonClearSummary,
+  DailyDungeonTier,
   FocusCategoryId,
   GameState,
   JourneyQuestOutcome,
   MageClass,
   MageClassId,
+  PetId,
   PotionId,
   SessionResultSummary,
   SpellSlot,
   TabId,
   TalentId,
   TimerMode,
+  VillageBuildingId,
 } from './types/game';
 
 const NAV_TABS: { id: TabId; thLabel: string; enLabel: string; icon: string }[] = [
@@ -382,9 +397,16 @@ export function App() {
       setState((prev) => {
         const enc = getCurrentEncounter(prev);
         const beforeLvl = prev.level;
+        const nextPetXp = { ...(prev.petXp || {}) };
+        if (prev.activePetId) {
+          nextPetXp[prev.activePetId] = (nextPetXp[prev.activePetId] || 0) + 6;
+        }
         const next: GameState = {
           ...prev,
           shards: prev.shards + reward.shards,
+          runeStones: (prev.runeStones || 0) + (reward.runeStones || 0),
+          roadsideKills: (prev.roadsideKills || 0) + 1,
+          petXp: nextPetXp,
           currentBossDamage: Math.min(Math.max(0, enc.maxHp - 1), prev.currentBossDamage + reward.bossChipDmg),
         };
         if (reward.xp > 0) {
@@ -640,6 +662,56 @@ export function App() {
       `+${rewards.xp} XP · -${rewards.damage} HP · +${rewards.shards} Shards`
     );
 
+    // Award Pet Companion XP + Rune Stones from focus session
+    const nextPetXp = { ...(next.petXp || {}) };
+    if (next.activePetId) {
+      nextPetXp[next.activePetId] = (nextPetXp[next.activePetId] || 0) + Math.max(8, Math.round(mins * 1.4));
+    }
+    next.petXp = nextPetXp;
+    let runeStonesGained = defeatedEnc ? 2 : 1;
+
+    // Resolve Armed Daily Dungeon Mission if active!
+    let dailyDungeonClear: DailyDungeonClearSummary | null = null;
+    if (next.armedDailyDungeonTier) {
+      const ddTier = next.armedDailyDungeonTier;
+      const dd = getTodayDailyDungeon();
+      const tMeta = DAILY_DUNGEON_TIERS[ddTier];
+      const firstToday = next.dailyDungeonClearedDate !== today;
+      const bonusShards = firstToday ? tMeta.shards : Math.round(tMeta.shards * 0.5);
+      const bonusRunes = firstToday ? tMeta.runeStones : Math.max(1, Math.round(tMeta.runeStones * 0.5));
+      next.shards += bonusShards;
+      runeStonesGained += bonusRunes;
+      next.dailyDungeonsCleared = (next.dailyDungeonsCleared || 0) + 1;
+      next.dailyDungeonClearedDate = today;
+      next.armedDailyDungeonTier = null;
+
+      let droppedItem: ArmoryItem | null = null;
+      if (Math.random() <= tMeta.gearDropChance) {
+        const unownedFeatured = dd.featuredDropIds
+          .map((id) => ARMORY_ITEMS.find((it) => it.id === id))
+          .filter((it): it is ArmoryItem => it !== undefined && !next.ownedItems.includes(it.id));
+        const unownedAnyDaily = ARMORY_ITEMS.filter(
+          (it) => it.source === 'daily_dungeon' && !next.ownedItems.includes(it.id)
+        );
+        const dropPool = unownedFeatured.length > 0 ? unownedFeatured : unownedAnyDaily;
+        if (dropPool.length > 0) {
+          droppedItem = dropPool[Math.floor(Math.random() * dropPool.length)];
+          next.ownedItems.push(droppedItem.id);
+        }
+      }
+
+      dailyDungeonClear = {
+        dungeonThName: dd.thName,
+        dungeonEnName: dd.enName,
+        tier: ddTier,
+        bonusShards,
+        bonusRuneStones: bonusRunes,
+        droppedItem,
+      };
+    }
+
+    next.runeStones = (next.runeStones || 0) + runeStonesGained;
+
     setState(next);
     setRemainingSeconds(getDurationForMode(next, 'focus'));
     setResultSummary({
@@ -654,6 +726,8 @@ export function App() {
       completedTaskTitle,
       expeditionOutcomes: allOutcomes,
       expeditionDistanceGained,
+      runeStonesGained,
+      dailyDungeonClear,
     });
   }, []);
 
@@ -1018,6 +1092,158 @@ export function App() {
     audioEngine.playChime();
     void triggerHaptic('success');
     showToast(tx(lang, `รับรางวัล +${q.xp} XP และ +${shardGain} Shards!`, `Claimed +${q.xp} XP & +${shardGain} Shards!`), 'award');
+  };
+
+  const handleEnhanceItem = (item: ArmoryItem) => {
+    const curPlus = state.itemEnhancements?.[item.id] || 0;
+    if (curPlus >= MAX_ENHANCEMENT_LEVEL) return;
+    const forgeDiscount = getVillageBonuses(state.villageLevels).forgeDiscount;
+    const cost = getEnhanceCost(curPlus, forgeDiscount);
+    if (state.shards < cost.shards || (state.runeStones || 0) < cost.runeStones) return;
+
+    const nextPlus = curPlus + 1;
+    setState((prev) => ({
+      ...prev,
+      shards: prev.shards - cost.shards,
+      runeStones: Math.max(0, (prev.runeStones || 0) - cost.runeStones),
+      itemEnhancements: { ...(prev.itemEnhancements || {}), [item.id]: nextPlus },
+    }));
+    audioEngine.playSpellCast();
+    void triggerHaptic(nextPlus >= 5 ? 'success' : 'medium');
+    showToast(
+      tx(lang, `⚒️ ตีบวก ${localizeArmoryItem(item, lang).name} เป็น +${nextPlus} สำเร็จ!`, `⚒️ Enhanced ${localizeArmoryItem(item, lang).name} to +${nextPlus}!`),
+      'sparkles'
+    );
+  };
+
+  const handleUnlockOrEquipPet = (petId: PetId) => {
+    const pet = PETS_CATALOG.find((p) => p.id === petId);
+    if (!pet) return;
+    const owned = state.ownedPets || ['arcane_owl'];
+    if (owned.includes(petId)) {
+      setState((prev) => ({ ...prev, activePetId: petId }));
+      audioEngine.playChime();
+      void triggerHaptic('light');
+      showToast(
+        tx(lang, `🐾 พา ${pet.thName} ออกเดินทางคู่ใจแล้ว!`, `🐾 ${pet.enName} is now accompanying you!`),
+        'heart'
+      );
+      return;
+    }
+    if (state.shards < pet.cost) return;
+    setState((prev) => ({
+      ...prev,
+      shards: prev.shards - pet.cost,
+      ownedPets: [...(prev.ownedPets || ['arcane_owl']), petId],
+      activePetId: petId,
+    }));
+    audioEngine.playLevelUp();
+    void triggerHaptic('success');
+    showToast(
+      tx(lang, `🐾 ฟักสัตว์เลี้ยงใหม่: ${pet.thName} สำเร็จ!`, `🐾 Unlocked New Familiar: ${pet.enName}!`),
+      'sparkles'
+    );
+  };
+
+  const handleUpgradeVillage = (buildingId: VillageBuildingId) => {
+    const def = VILLAGE_BUILDINGS.find((b) => b.id === buildingId);
+    if (!def) return;
+    const curLv = state.villageLevels?.[buildingId] || 0;
+    if (curLv >= def.maxLevel) return;
+    const cost = getVillageUpgradeCost(def, curLv);
+    if (state.shards < cost) return;
+
+    const nextLv = curLv + 1;
+    setState((prev) => ({
+      ...prev,
+      shards: prev.shards - cost,
+      villageLevels: { ...(prev.villageLevels || { inn: 1, library: 0, forge: 0, garden: 0 }), [buildingId]: nextLv },
+    }));
+    audioEngine.playLevelUp();
+    void triggerHaptic('success');
+    showToast(
+      tx(lang, `🏡 อัปเกรด ${def.thName} เป็น Lv.${nextLv} แล้ว!`, `🏡 Upgraded ${def.enName} to Lv.${nextLv}!`),
+      'home'
+    );
+  };
+
+  const handleClaimGardenPotions = () => {
+    const gardenLv = state.villageLevels?.garden || 0;
+    const today = getTodayStr();
+    if (gardenLv < 1 || state.lastGardenClaimDate === today) return;
+    const count = Math.min(3, 1 + Math.floor(gardenLv / 2));
+    const pool: PotionId[] = ['elixir_xp', 'draught_dmg', 'gilded_tincture', 'mana_wellspring', 'lucky_wayfarer_brew'];
+    const gained: PotionId[] = [];
+    for (let i = 0; i < count; i++) {
+      gained.push(pool[Math.floor(Math.random() * pool.length)]);
+    }
+    setState((prev) => {
+      const nextPotions = { ...prev.potions };
+      for (const pid of gained) nextPotions[pid] = (nextPotions[pid] || 0) + 1;
+      return { ...prev, potions: nextPotions, lastGardenClaimDate: today };
+    });
+    audioEngine.playPotion();
+    void triggerHaptic('success');
+    showToast(
+      tx(lang, `🧪 เก็บโพชั่นฟรีจากสวนสมุนไพร +${count} ขวด!`, `🧪 Harvested +${count} free potions from Herb Garden!`),
+      'flask-conical'
+    );
+  };
+
+  const handleArmDailyDungeon = (tier: DailyDungeonTier) => {
+    const dd = getTodayDailyDungeon();
+    setState((prev) => ({ ...prev, armedDailyDungeonTier: tier }));
+    audioEngine.playSpellCast();
+    void triggerHaptic('medium');
+    showToast(
+      tx(lang, `🏰 เตรียมลง ${dd.thName} (${tier.toUpperCase()})! เริ่มโฟกัสได้เลย`, `🏰 Armed ${dd.enName} (${tier.toUpperCase()})! Start focusing!`),
+      'swords'
+    );
+    navigateToTab('focus');
+  };
+
+  const handleCancelDailyDungeon = () => {
+    setState((prev) => ({ ...prev, armedDailyDungeonTier: null }));
+    showToast(tx(lang, 'ยกเลิกโหมด Daily Dungeon แล้ว', 'Canceled armed Daily Dungeon'), 'x');
+  };
+
+  const handleClaimAchievement = (achId: string) => {
+    const ach = ACHIEVEMENTS_CATALOG.find((a) => a.id === achId);
+    if (!ach || (state.claimedAchievements || []).includes(achId)) return;
+    if (ach.getProgress(state) < ach.target) return;
+    setState((prev) => ({
+      ...prev,
+      shards: prev.shards + ach.rewardShards,
+      runeStones: (prev.runeStones || 0) + ach.rewardRuneStones,
+      claimedAchievements: [...(prev.claimedAchievements || []), achId],
+      equippedTitleId: prev.equippedTitleId || achId,
+    }));
+    audioEngine.playLevelUp();
+    void triggerHaptic('success');
+    showToast(
+      tx(
+        lang,
+        `🏆 ปลดล็อกฉายา「${ach.thBadgeTitle}」+${ach.rewardShards}✦ +${ach.rewardRuneStones}🪨!`,
+        `🏆 Unlocked Title「${ach.enBadgeTitle}」+${ach.rewardShards}✦ +${ach.rewardRuneStones}🪨!`
+      ),
+      'award'
+    );
+  };
+
+  const handleEquipTitle = (achId: string | null) => {
+    setState((prev) => ({ ...prev, equippedTitleId: achId }));
+    void triggerHaptic('light');
+    if (!achId) {
+      showToast(tx(lang, 'ถอดฉายาออกแล้ว', 'Unequipped title'), 'check');
+      return;
+    }
+    const ach = ACHIEVEMENTS_CATALOG.find((a) => a.id === achId);
+    if (ach) {
+      showToast(
+        tx(lang, `🏆 สวมใส่ฉายา「${ach.thBadgeTitle}」แล้ว!`, `🏆 Equipped Title「${ach.enBadgeTitle}」!`),
+        'crown'
+      );
+    }
   };
 
   const handleEquipItem = (item: ArmoryItem) => {
@@ -1555,6 +1781,10 @@ export function App() {
             state={state}
             onSelectChapter={(chId) => setState((prev) => ({ ...prev, selectedChapterId: chId }))}
             onGoFocus={() => navigateToTab('focus')}
+            onArmDailyDungeon={handleArmDailyDungeon}
+            onCancelDailyDungeon={handleCancelDailyDungeon}
+            onUpgradeVillage={handleUpgradeVillage}
+            onClaimGardenPotions={handleClaimGardenPotions}
           />
         )}
 
@@ -1563,6 +1793,8 @@ export function App() {
             state={state}
             onEquipItem={handleEquipItem}
             onBuyItem={handleBuyItem}
+            onEnhanceItem={handleEnhanceItem}
+            onUnlockOrEquipPet={handleUnlockOrEquipPet}
             onBuyPotion={handleBuyPotion}
             onDrinkInstantPotion={handleDrinkInstantPotion}
             onUpgradeTalent={handleUpgradeTalent}
@@ -1594,6 +1826,8 @@ export function App() {
               setClassModalOpen(true);
             }}
             onPromoteClass={handlePromoteClass}
+            onClaimAchievement={handleClaimAchievement}
+            onEquipTitle={handleEquipTitle}
             onRequestNotifications={async () => {
               const ok = await requestNotificationPermission();
               setState((prev) => ({ ...prev, notificationsEnabled: ok }));

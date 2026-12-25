@@ -16,6 +16,7 @@ import {
   type CustomAudioTrack,
 } from '../services/customAudioStore';
 import type { AppLanguage, GameState } from '../types/game';
+import { AchievementsTitlesPanel } from './ExpansionPanels';
 import { HeroSprite32Avatar } from './HeroSprite32Avatar';
 import { Icon } from './Icon';
 
@@ -26,6 +27,8 @@ interface ProfileViewProps {
   onUpdateProfile: (patch: Partial<GameState>) => void;
   onOpenClassModal: () => void;
   onPromoteClass: () => void;
+  onClaimAchievement: (achId: string) => void;
+  onEquipTitle: (achId: string | null) => void;
   onRequestNotifications: () => void;
   onAddCustomAudio: (kind: CustomAudioKind, files: FileList) => Promise<void>;
   onRenameCustomAudio: (id: string, name: string) => Promise<void>;
@@ -46,6 +49,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onUpdateProfile,
   onOpenClassModal,
   onPromoteClass,
+  onClaimAchievement,
+  onEquipTitle,
   onRequestNotifications,
   onAddCustomAudio,
   onRenameCustomAudio,
@@ -444,6 +449,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
         </div>
       </section>
+
+      {/* Achievements & Equipable Titles */}
+      <AchievementsTitlesPanel
+        state={state}
+        lang={lang}
+        onClaimAchievement={onClaimAchievement}
+        onEquipTitle={onEquipTitle}
+      />
 
       {/* Weekly Focus Bar Chart & 28-Day Heatmap */}
       <section>

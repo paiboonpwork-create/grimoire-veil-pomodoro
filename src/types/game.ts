@@ -165,14 +165,28 @@ export interface FlatEncounter extends Encounter {
   endlessFloor?: number;
 }
 
+export type PetId =
+  | 'arcane_owl'
+  | 'ember_drake'
+  | 'shadow_cat'
+  | 'spirit_fox'
+  | 'crystal_slime'
+  | 'mini_phoenix'
+  | 'frost_wolf'
+  | 'star_sprite';
+
+export type VillageBuildingId = 'inn' | 'library' | 'forge' | 'garden';
+
+export type DailyDungeonTier = 'normal' | 'heroic' | 'mythic';
+
 export interface ArmoryItem {
   id: string;
   slot: ItemSlot;
   name: string;
   thName: string;
   rarity: ItemRarity;
-  source: 'progression' | 'shop' | 'expedition';
-  unlockType?: 'free' | 'level' | 'boss' | 'expedition';
+  source: 'progression' | 'shop' | 'expedition' | 'daily_dungeon';
+  unlockType?: 'free' | 'level' | 'boss' | 'expedition' | 'daily_dungeon';
   unlockValue?: number | string;
   unlockLabel?: string;
   cost?: number;
@@ -308,6 +322,19 @@ export interface GameState {
   sceneMode: SceneMode;
   expeditionsCompleted: number;
   expeditionDistanceM: number;
+  roadsideKills: number;
+  runeStones: number;
+  itemEnhancements: Record<string, number>;
+  ownedPets: PetId[];
+  activePetId: PetId | null;
+  petXp: Partial<Record<PetId, number>>;
+  villageLevels: Record<VillageBuildingId, number>;
+  lastGardenClaimDate: string | null;
+  claimedAchievements: string[];
+  equippedTitleId: string | null;
+  dailyDungeonsCleared: number;
+  dailyDungeonClearedDate: string | null;
+  armedDailyDungeonTier: DailyDungeonTier | null;
   demoFastMode: boolean;
   armedSpellSlot: SpellSlot;
   tasks: FocusTask[];
@@ -387,6 +414,15 @@ export interface ChestDropReward {
   potionId?: PotionId;
 }
 
+export interface DailyDungeonClearSummary {
+  dungeonThName: string;
+  dungeonEnName: string;
+  tier: DailyDungeonTier;
+  bonusShards: number;
+  bonusRuneStones: number;
+  droppedItem?: ArmoryItem | null;
+}
+
 export interface SessionResultSummary {
   mode: TimerMode;
   mins: number;
@@ -400,4 +436,6 @@ export interface SessionResultSummary {
   breakManaRestored?: number;
   expeditionOutcomes?: JourneyQuestOutcome[];
   expeditionDistanceGained?: number;
+  runeStonesGained?: number;
+  dailyDungeonClear?: DailyDungeonClearSummary | null;
 }

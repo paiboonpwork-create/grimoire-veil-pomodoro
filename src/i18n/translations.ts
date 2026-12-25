@@ -496,6 +496,13 @@ const EN_UNLOCK_LABELS: Record<string, string> = {
   'ปราบบอสบทที่ IV': 'Defeat Chapter IV Boss',
   'ปราบมังกร บทที่ V': 'Slay Chapter V Dragon',
   'ดรอปจากการเดินทาง': 'Journey Drop',
+  'ดรอปจาก Daily Dungeon (จันทร์)': 'Daily Dungeon Drop (Mon)',
+  'ดรอปจาก Daily Dungeon (อังคาร)': 'Daily Dungeon Drop (Tue)',
+  'ดรอปจาก Daily Dungeon (พุธ)': 'Daily Dungeon Drop (Wed)',
+  'ดรอปจาก Daily Dungeon (พฤหัส)': 'Daily Dungeon Drop (Thu)',
+  'ดรอปจาก Daily Dungeon (ศุกร์)': 'Daily Dungeon Drop (Fri)',
+  'ดรอปจาก Daily Dungeon (เสาร์)': 'Daily Dungeon Drop (Sat)',
+  'ดรอปจาก Daily Dungeon (อาทิตย์)': 'Daily Dungeon Drop (Sun)',
 };
 
 export function localizeBonusText(text: string, lang: AppLanguage): string {

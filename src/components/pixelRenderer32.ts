@@ -1,12 +1,14 @@
-import type { ClassRank, MageClassId, SpellSlot, ThemeMode, TravelPropKind } from '../types/game';
+import type { ClassRank, MageClassId, PetId, SpellSlot, ThemeMode, TravelPropKind, VillageBuildingId } from '../types/game';
 import {
   getChapterGroundTile,
   getEnemySpriteSheet,
   getHeroSpriteSheet,
+  getPetSpriteSheet,
   getPropSprite,
   getTileSprite,
   getVfxSpriteSheet,
   getVillageSprite,
+  isLargeBossSprite,
   type Pixel32EnemySpriteId,
   type Pixel32VfxKind,
 } from '../services/pixel32Assets';
@@ -537,11 +539,11 @@ export function drawEnemy32(
   hitFlashFrames: number,
   tick: number
 ): void {
-  const isDragon = spriteId === 'boss_dragon';
-  const frameSize = isDragon ? 48 : 32;
+  const isLarge = isLargeBossSprite(spriteId);
+  const frameSize = isLarge ? 48 : 32;
   const sheet = getEnemySpriteSheet(spriteId);
 
-  drawGroundShadow32(ctx, centerX, feetY - 1, isDragon ? 16 : 10);
+  drawGroundShadow32(ctx, centerX, feetY - 1, isLarge ? 16 : 10);
 
   if (!sheet) {
     lpx(ctx, centerX - 8, feetY - 24, 16, 22, '#f43f5e');
@@ -552,11 +554,14 @@ export function drawEnemy32(
   const fpsDiv = action === 'attack' ? 5 : 8;
   const frameIdx = Math.floor(tick / fpsDiv) % 6;
 
-  // Crisp 32-bit boss scale (Boss Lich slightly taller, Dragon full 48x48!)
-  const drawLogicalSize = isDragon ? 50 : spriteId === 'boss_lich' || spriteId === 'miniboss_knight' ? 36 : 32;
+  const drawLogicalSize = isLarge
+    ? 50
+    : spriteId === 'boss_lich' || spriteId === 'miniboss_knight' || spriteId === 'miniboss_vampire'
+      ? 36
+      : 32;
   const knockX = hitFlashFrames > 0 ? (hitFlashFrames % 2 === 0 ? 2 : 1) : 0;
   const dx = Math.round(centerX - drawLogicalSize / 2 + knockX);
-  const dy = Math.round(feetY - drawLogicalSize + (isDragon ? 4 : 1));
+  const dy = Math.round(feetY - drawLogicalSize + (isLarge ? 4 : 1));
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -578,6 +583,41 @@ export function drawEnemy32(
 }
 
 /**
+ * Draw 32x32 animated Arcane Familiar Pet companion (128x32 = 4 frames) trailing the Hero Mage.
+ */
+export function drawPet32(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  feetY: number,
+  petId: PetId,
+  tick: number
+): void {
+  const sheet = getPetSpriteSheet(petId);
+  const isFlying =
+    petId === 'arcane_owl' ||
+    petId === 'ember_drake' ||
+    petId === 'mini_phoenix' ||
+    petId === 'star_sprite';
+  const hoverOffset = isFlying ? Math.round(Math.sin(tick * 0.14) * 2.5) - 6 : 0;
+  drawGroundShadow32(ctx, centerX, feetY - 1, 5);
+
+  if (!sheet) return;
+  const frame = Math.floor(tick / 8) % 4;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    sheet,
+    frame * 32,
+    0,
+    32,
+    32,
+    Math.round(centerX - 13) * PIXEL_SCALE,
+    Math.round(feetY - 25 + hoverOffset) * PIXEL_SCALE,
+    26 * PIXEL_SCALE,
+    26 * PIXEL_SCALE
+  );
+}
+
+/**
  * Draw 32x32 PixelForge Roadside Travel Prop + optional pulsing golden "!" quest marker.
  */
 export function drawTravelProp32(
@@ -591,7 +631,6 @@ export function drawTravelProp32(
   const img = getPropSprite(prop);
   drawGroundShadow32(ctx, centerX, feetY - 1, 10);
 
-  // Subtle floating bob for magical props
   const isFloatProp = prop === 'rift' || prop === 'archive' || prop === 'slime';
   const bob = isFloatProp ? Math.round(Math.sin(tick * 0.1) * 1.5) : 0;
 
@@ -614,11 +653,9 @@ export function drawTravelProp32(
 
   if (hasQuestMarker) {
     const markerY = feetY - 40 + Math.round(Math.sin(tick * 0.16) * 2);
-    // Crisp 32-bit pixel diamond badge with "!"
     lpx(ctx, centerX - 4, markerY - 1, 9, 11, '#181425');
     lpx(ctx, centerX - 3, markerY, 7, 9, '#fbbf24');
     lpx(ctx, centerX - 2, markerY + 1, 5, 7, '#fef08a');
-    // Exclamation mark inside
     lpx(ctx, centerX, markerY + 2, 1, 3, '#78350f');
     lpx(ctx, centerX, markerY + 6, 1, 1, '#78350f');
   }
@@ -657,26 +694,58 @@ export function drawVfxFrame32(
 }
 
 /**
- * Draw 32-bit PixelForge Village cluster (Cozy Timber Inn + Cottage + Signpost + Chimney Smoke)
- * used when visiting a roadside village, leaving town, or resting at the Inn after defeat / break.
+ * Draw 32-bit PixelForge Upgradable Village Skyline:
+ * Shows Village Inn (upgrades to Grand Royal Inn at Lv.3+), plus unlocked Library, Forge, or Garden!
  */
 export function drawVillageScene32(
   ctx: CanvasRenderingContext2D,
   anchorX: number,
   feetY: number,
   tick: number,
-  isInnRest: boolean
+  isInnRest: boolean,
+  villageLevels?: Record<VillageBuildingId, number>
 ): void {
-  const innImg = getVillageSprite('village_inn');
-  const houseImg = getVillageSprite('village_house');
+  const innLvl = villageLevels?.inn || 1;
+  const libLvl = villageLevels?.library || 0;
+  const forgeLvl = villageLevels?.forge || 0;
+  const gardenLvl = villageLevels?.garden || 0;
+
+  const innImg = getVillageSprite(innLvl >= 3 ? 'village_inn_grand' : 'village_inn');
+  const rightBuildingImg =
+    forgeLvl > 0
+      ? getVillageSprite('village_forge')
+      : gardenLvl > 0
+        ? getVillageSprite('village_garden')
+        : getVillageSprite('village_house');
+  const farLeftBuildingImg =
+    libLvl > 0
+      ? getVillageSprite('village_library')
+      : gardenLvl > 0 && forgeLvl > 0
+        ? getVillageSprite('village_garden')
+        : null;
   const signImg = getVillageSprite('village_sign');
 
   ctx.imageSmoothingEnabled = false;
 
-  // Adjacent blue-roof cottage behind-right of Inn
-  if (houseImg) {
+  // Unlocked Arcane Library / Herb Garden tucked behind-left of the Inn
+  if (farLeftBuildingImg) {
     ctx.drawImage(
-      houseImg,
+      farLeftBuildingImg,
+      0,
+      0,
+      48,
+      48,
+      Math.round(anchorX - 66) * PIXEL_SCALE,
+      Math.round(feetY - 45) * PIXEL_SCALE,
+      48 * PIXEL_SCALE,
+      48 * PIXEL_SCALE
+    );
+  }
+
+  // Right building: Runic Forge / Herb Garden / Cozy Blue Cottage
+  if (rightBuildingImg) {
+    ctx.drawImage(
+      rightBuildingImg,
       0,
       0,
       48,
@@ -688,7 +757,7 @@ export function drawVillageScene32(
     );
   }
 
-  // Main Cozy Village Inn
+  // Main Village Inn (or Grand Royal Inn Lv.3+!)
   if (innImg) {
     ctx.drawImage(
       innImg,
@@ -721,7 +790,7 @@ export function drawVillageScene32(
     ctx.restore();
   }
 
-  // Wooden roadside signpost to the left of the Inn
+  // Wooden roadside signpost
   if (signImg) {
     ctx.drawImage(
       signImg,
@@ -736,18 +805,149 @@ export function drawVillageScene32(
     );
   }
 
-  // Cozy "INN" floating badge & Zzz when resting
   if (isInnRest) {
     const bob = Math.round(Math.sin(tick * 0.1) * 1.5);
     const zPhase = Math.floor(tick / 18) % 3;
     ctx.save();
     ctx.font = 'bold 11px monospace';
     ctx.fillStyle = '#09070f';
-    ctx.fillText(zPhase === 0 ? 'z' : zPhase === 1 ? 'zZ' : 'zZZ', Math.round((anchorX - 30) * PIXEL_SCALE) + 1, Math.round((feetY - 34 + bob) * PIXEL_SCALE) + 1);
+    ctx.fillText(
+      zPhase === 0 ? 'z' : zPhase === 1 ? 'zZ' : 'zZZ',
+      Math.round((anchorX - 30) * PIXEL_SCALE) + 1,
+      Math.round((feetY - 34 + bob) * PIXEL_SCALE) + 1
+    );
     ctx.fillStyle = '#bae6fd';
-    ctx.fillText(zPhase === 0 ? 'z' : zPhase === 1 ? 'zZ' : 'zZZ', Math.round((anchorX - 30) * PIXEL_SCALE), Math.round((feetY - 34 + bob) * PIXEL_SCALE));
+    ctx.fillText(
+      zPhase === 0 ? 'z' : zPhase === 1 ? 'zZ' : 'zZZ',
+      Math.round((anchorX - 30) * PIXEL_SCALE),
+      Math.round((feetY - 34 + bob) * PIXEL_SCALE)
+    );
     ctx.restore();
   }
+}
+
+export type WeatherKind32 = 'rain' | 'storm' | 'snow' | 'embers' | 'meteors' | 'fireflies';
+
+export function resolveSyncedWeather32(
+  ambientEnabled: boolean,
+  ambientSound: string,
+  chapterId: number
+): WeatherKind32 {
+  if (ambientEnabled && ambientSound !== 'off') {
+    if (ambientSound === 'thunder_rain') return 'storm';
+    if (
+      ambientSound === 'rain' ||
+      ambientSound === 'heavy_rain' ||
+      ambientSound === 'rain_on_tent' ||
+      ambientSound === 'rain_on_leaves' ||
+      ambientSound === 'waterfall_mist'
+    ) {
+      return 'rain';
+    }
+    if (ambientSound === 'winter_blizzard') return 'snow';
+    if (ambientSound === 'campfire' || ambientSound === 'warm_amber_noise') return 'embers';
+    if (
+      ambientSound === 'astral' ||
+      ambientSound === 'celestial_shimmer' ||
+      ambientSound === 'spaceship_bridge' ||
+      ambientSound === 'binaural_focus' ||
+      ambientSound === 'gamma_40hz'
+    ) {
+      return 'meteors';
+    }
+  }
+  if (chapterId === 5) return 'snow';
+  if (chapterId === 2) return 'embers';
+  if (chapterId === 3 || chapterId === 99) return 'meteors';
+  return 'fireflies';
+}
+
+/**
+ * Draw crisp 32-bit Pixel Weather synced with the active White Noise / Ambient Sound!
+ */
+export function drawSyncedWeather32(
+  ctx: CanvasRenderingContext2D,
+  weather: WeatherKind32,
+  tick: number,
+  motes: { x: number; y: number; speed: number; phase: number; size: number }[],
+  isScrolling: boolean,
+  moteColor: string
+): void {
+  if (weather === 'rain' || weather === 'storm') {
+    // Occasional distant pixel lightning flash during Thunderstorm!
+    if (weather === 'storm' && tick % 240 > 233 && tick % 2 === 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.24;
+      lpx(ctx, 0, 0, LOGICAL_W, FLOOR_Y_32, '#e0f2fe');
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.globalAlpha = weather === 'storm' ? 0.68 : 0.52;
+    const dropCount = weather === 'storm' ? 32 : 22;
+    for (let i = 0; i < dropCount; i++) {
+      const rx = ((i * 29 - tick * (weather === 'storm' ? 3 : 2)) % LOGICAL_W + LOGICAL_W) % LOGICAL_W;
+      const ry = ((i * 19 + tick * (weather === 'storm' ? 5 : 4)) % (FLOOR_Y_32 + 4));
+      lpx(ctx, rx, ry, 1, 3, '#bae6fd');
+      lpx(ctx, rx - 1, ry + 2, 1, 2, '#7dd3fc');
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (weather === 'snow') {
+    ctx.save();
+    for (let i = 0; i < 26; i++) {
+      const sx =
+        ((i * 23 - tick * (isScrolling ? 0.7 : 0.35) + Math.sin(tick * 0.05 + i) * 4) % LOGICAL_W + LOGICAL_W) %
+        LOGICAL_W;
+      const sy = ((i * 17 + tick * 0.65) % (FLOOR_Y_32 + 2));
+      ctx.globalAlpha = i % 3 === 0 ? 0.92 : 0.65;
+      lpx(ctx, sx, sy, i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1, i % 2 === 0 ? '#ffffff' : '#bae6fd');
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (weather === 'embers') {
+    ctx.save();
+    for (let i = 0; i < 20; i++) {
+      const ex = ((i * 31 - tick * 0.35 + Math.sin(tick * 0.08 + i) * 3) % LOGICAL_W + LOGICAL_W) % LOGICAL_W;
+      const ey = FLOOR_Y_32 - ((i * 13 + tick * 0.7) % (FLOOR_Y_32 - 4));
+      ctx.globalAlpha = 0.55 + 0.4 * Math.sin(tick * 0.14 + i);
+      lpx(ctx, ex, ey, i % 3 === 0 ? 2 : 1, 1, i % 2 === 0 ? '#fb923c' : '#fef08a');
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (weather === 'meteors') {
+    // Diagonal shooting stars streaking across the upper sky
+    const cycle = tick % 110;
+    if (cycle < 28) {
+      const mx = 165 - cycle * 4.2;
+      const my = 6 + cycle * 1.4;
+      lpx(ctx, mx, my, 2, 2, '#ffffff');
+      lpx(ctx, mx + 2, my - 1, 2, 1, '#fef08a');
+      lpx(ctx, mx + 5, my - 2, 2, 1, '#a5f3fc');
+    }
+    const cycle2 = (tick + 55) % 130;
+    if (cycle2 < 24) {
+      const mx = 110 - cycle2 * 3.8;
+      const my = 10 + cycle2 * 1.2;
+      lpx(ctx, mx, my, 2, 1, '#fef08a');
+      lpx(ctx, mx + 3, my - 1, 2, 1, '#e879f9');
+    }
+  }
+
+  // Soft fireflies / stardust motes
+  for (const m of motes) {
+    m.x -= isScrolling ? m.speed * 2.2 : m.speed * 0.55;
+    if (m.x < -2) m.x = LOGICAL_W + 2;
+    const my = m.y + Math.sin(tick * 0.05 + m.phase) * 1.6;
+    ctx.globalAlpha = 0.35 + 0.38 * Math.sin(tick * 0.08 + m.phase);
+    lpx(ctx, m.x, my, m.size, m.size, moteColor);
+  }
+  ctx.globalAlpha = 1;
 }
 
 /** Crisp 32-bit pixel mini HP bar floating over wandering roadside enemies. */

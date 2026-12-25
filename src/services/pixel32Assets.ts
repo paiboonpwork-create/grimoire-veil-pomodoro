@@ -1,4 +1,4 @@
-import type { ClassRank, EnemyArtKind, MageClassId, TravelPropKind } from '../types/game';
+import type { ClassRank, EnemyArtKind, MageClassId, PetId, TravelPropKind } from '../types/game';
 
 export type Pixel32VfxKind =
   | 'magic_orb'
@@ -26,10 +26,29 @@ export type Pixel32TileKind =
 export type Pixel32EnemySpriteId =
   | 'monster_slime'
   | 'monster_goblin'
+  | 'monster_bat'
+  | 'monster_wolf'
+  | 'monster_mushroom'
+  | 'monster_ghost'
   | 'elite_skeleton'
+  | 'elite_golem'
+  | 'elite_orc'
+  | 'elite_mimic'
   | 'miniboss_knight'
+  | 'miniboss_vampire'
   | 'boss_lich'
-  | 'boss_dragon';
+  | 'boss_dragon'
+  | 'boss_hydra'
+  | 'boss_demon';
+
+export type VillagePropKind =
+  | 'village_inn'
+  | 'village_inn_grand'
+  | 'village_house'
+  | 'village_sign'
+  | 'village_library'
+  | 'village_forge'
+  | 'village_garden';
 
 interface CachedSprite {
   img: HTMLImageElement;
@@ -39,7 +58,7 @@ interface CachedSprite {
 
 const spriteCache = new Map<string, CachedSprite>();
 
-function getSpriteBaseUrl(): string {
+export function getSpriteBaseUrl(): string {
   const base = import.meta.env.BASE_URL || '/';
   return base.endsWith('/') ? `${base}sprites/` : `${base}/sprites/`;
 }
@@ -68,17 +87,41 @@ export function getHeroSpriteSheet(classId: MageClassId, rank: ClassRank): HTMLI
   return getPixel32Image(`heroes/${classId}_r${rank}.png`);
 }
 
+export function getPetSpriteSheet(petId: PetId): HTMLImageElement | null {
+  return getPixel32Image(`pets/${petId}.png`);
+}
+
+export function isLargeBossSprite(spriteId: Pixel32EnemySpriteId): boolean {
+  return spriteId === 'boss_dragon' || spriteId === 'boss_hydra' || spriteId === 'boss_demon';
+}
+
 export function resolveEnemySpriteId(artKind: EnemyArtKind, encounterId: string): Pixel32EnemySpriteId {
-  if (artKind === 'dragon') return 'boss_dragon';
-  if (artKind === 'boss') return 'boss_lich';
-  if (artKind === 'miniboss') return 'miniboss_knight';
-  if (artKind === 'elite') return 'elite_skeleton';
-  // Alternate between Arcane Slime and Cavern Goblin for normal monsters
   let hash = 0;
   for (let i = 0; i < encounterId.length; i++) {
     hash = (hash * 31 + encounterId.charCodeAt(i)) | 0;
   }
-  return Math.abs(hash) % 2 === 0 ? 'monster_slime' : 'monster_goblin';
+  const h = Math.abs(hash);
+  if (artKind === 'dragon') return 'boss_dragon';
+  if (artKind === 'boss') {
+    const bosses: Pixel32EnemySpriteId[] = ['boss_lich', 'boss_hydra', 'boss_demon'];
+    return bosses[h % bosses.length];
+  }
+  if (artKind === 'miniboss') {
+    return h % 2 === 0 ? 'miniboss_knight' : 'miniboss_vampire';
+  }
+  if (artKind === 'elite') {
+    const elites: Pixel32EnemySpriteId[] = ['elite_skeleton', 'elite_golem', 'elite_orc', 'elite_mimic'];
+    return elites[h % elites.length];
+  }
+  const normals: Pixel32EnemySpriteId[] = [
+    'monster_slime',
+    'monster_goblin',
+    'monster_bat',
+    'monster_wolf',
+    'monster_mushroom',
+    'monster_ghost',
+  ];
+  return normals[h % normals.length];
 }
 
 export function getEnemySpriteSheet(spriteId: Pixel32EnemySpriteId): HTMLImageElement | null {
@@ -92,8 +135,6 @@ export function getVfxSpriteSheet(vfx: Pixel32VfxKind): HTMLImageElement | null 
 export function getTileSprite(tile: Pixel32TileKind): HTMLImageElement | null {
   return getPixel32Image(`tiles/${tile}.png`);
 }
-
-export type VillagePropKind = 'village_inn' | 'village_house' | 'village_sign';
 
 export function getPropSprite(prop: TravelPropKind): HTMLImageElement | null {
   return getPixel32Image(`props/${prop}.png`);
@@ -154,31 +195,48 @@ export function getChapterGroundTile(chapterId: number, isTravel: boolean, isEnd
   }
 }
 
-/**
- * Eagerly warm up core VFX, active hero, wandering monsters, village buildings, and chapter tiles
- * so the 32-bit autonomous adventure loop renders with zero pop-in.
- */
 export function preloadCorePixel32Assets(
   classId: MageClassId,
   rank: ClassRank,
   enemySpriteId: Pixel32EnemySpriteId,
   chapterId: number,
-  activeProp?: TravelPropKind | null
+  activeProp?: TravelPropKind | null,
+  activePetId?: PetId | null
 ): void {
   getHeroSpriteSheet(classId, rank);
   getEnemySpriteSheet(enemySpriteId);
-  // Preload roadside wandering monsters + village buildings
-  const roamingEnemies: Pixel32EnemySpriteId[] = [
+  if (activePetId) getPetSpriteSheet(activePetId);
+
+  const allEnemies: Pixel32EnemySpriteId[] = [
     'monster_slime',
     'monster_goblin',
+    'monster_bat',
+    'monster_wolf',
+    'monster_mushroom',
+    'monster_ghost',
     'elite_skeleton',
+    'elite_golem',
+    'elite_orc',
+    'elite_mimic',
     'miniboss_knight',
+    'miniboss_vampire',
     'boss_lich',
+    'boss_dragon',
+    'boss_hydra',
+    'boss_demon',
   ];
-  for (const e of roamingEnemies) getEnemySpriteSheet(e);
-  getVillageSprite('village_inn');
-  getVillageSprite('village_house');
-  getVillageSprite('village_sign');
+  for (const e of allEnemies) getEnemySpriteSheet(e);
+
+  const villageSprites: VillagePropKind[] = [
+    'village_inn',
+    'village_inn_grand',
+    'village_house',
+    'village_sign',
+    'village_library',
+    'village_forge',
+    'village_garden',
+  ];
+  for (const v of villageSprites) getVillageSprite(v);
 
   getTileSprite(getChapterGroundTile(chapterId, true));
   getTileSprite(getChapterGroundTile(chapterId, false));

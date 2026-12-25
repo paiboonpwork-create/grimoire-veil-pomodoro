@@ -1,14 +1,24 @@
 import React, { useState } from 'react';
+import {
+  getEnhanceCost,
+  getEnhancementMultiplier,
+  getVillageBonuses,
+  MAX_ENHANCEMENT_LEVEL,
+  PETS_CATALOG,
+} from '../data/expansionData';
 import { ARMORY_ITEMS, POTIONS, TALENTS } from '../data/gameData';
 import { getClassDisplayInfo, getEquippedItems, isItemUnlocked } from '../engine/gameLogic';
 import { localizeArmoryItem, localizePotion, localizeTalent, tx } from '../i18n/translations';
-import type { AppLanguage, ArmoryItem, GameState, ItemSlot, PotionId, TalentId } from '../types/game';
+import type { AppLanguage, ArmoryItem, GameState, ItemSlot, PetId, PotionId, TalentId } from '../types/game';
+import { PetsPanel } from './ExpansionPanels';
 import { Icon } from './Icon';
 
 interface ArmoryViewProps {
   state: GameState;
   onEquipItem: (item: ArmoryItem) => void;
   onBuyItem: (item: ArmoryItem) => void;
+  onEnhanceItem: (item: ArmoryItem) => void;
+  onUnlockOrEquipPet: (petId: PetId) => void;
   onBuyPotion: (id: PotionId) => void;
   onDrinkInstantPotion: (id: PotionId) => void;
   onUpgradeTalent: (id: TalentId) => void;
@@ -24,29 +34,49 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
   state,
   onEquipItem,
   onBuyItem,
+  onEnhanceItem,
+  onUnlockOrEquipPet,
   onBuyPotion,
   onDrinkInstantPotion,
   onUpgradeTalent,
 }) => {
-  const [subTab, setSubTab] = useState<'gear' | 'potions' | 'talents'>('gear');
-  const [slotFilter, setSlotFilter] = useState<ItemSlot | 'all' | 'expedition'>('all');
+  const [subTab, setSubTab] = useState<'gear' | 'pets' | 'potions' | 'talents'>('gear');
+  const [slotFilter, setSlotFilter] = useState<ItemSlot | 'all' | 'expedition' | 'daily_dungeon'>('all');
 
   const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
   const classInfo = getClassDisplayInfo(state);
   const cls = classInfo.cls;
   const equippedList = getEquippedItems(state);
   const hasFullSet = equippedList.length === 3;
-  const totalXpBonus = Math.round((equippedList.reduce((acc, i) => acc + i.xpBonus, 0) + (hasFullSet ? 0.1 : 0)) * 100);
-  const totalDmgBonus = Math.round((equippedList.reduce((acc, i) => acc + i.dmgBonus, 0) + (hasFullSet ? 0.1 : 0)) * 100);
-  const totalShardBonus = Math.round((equippedList.reduce((acc, i) => acc + i.shardBonus, 0) + (hasFullSet ? 0.1 : 0)) * 100);
+  const enhMap = state.itemEnhancements || {};
+  const forgeDiscount = getVillageBonuses(state.villageLevels).forgeDiscount;
+
+  const totalXpBonus = Math.round(
+    (equippedList.reduce((acc, i) => acc + i.xpBonus * getEnhancementMultiplier(enhMap[i.id] || 0), 0) +
+      (hasFullSet ? 0.1 : 0)) *
+      100
+  );
+  const totalDmgBonus = Math.round(
+    (equippedList.reduce((acc, i) => acc + i.dmgBonus * getEnhancementMultiplier(enhMap[i.id] || 0), 0) +
+      (hasFullSet ? 0.1 : 0)) *
+      100
+  );
+  const totalShardBonus = Math.round(
+    (equippedList.reduce((acc, i) => acc + i.shardBonus * getEnhancementMultiplier(enhMap[i.id] || 0), 0) +
+      (hasFullSet ? 0.1 : 0)) *
+      100
+  );
 
   const expeditionItemCount = ARMORY_ITEMS.filter((i) => i.source === 'expedition').length;
+  const dailyDungeonItemCount = ARMORY_ITEMS.filter((i) => i.source === 'daily_dungeon').length;
   const filteredItems =
     slotFilter === 'all'
       ? ARMORY_ITEMS
       : slotFilter === 'expedition'
         ? ARMORY_ITEMS.filter((i) => i.source === 'expedition')
-        : ARMORY_ITEMS.filter((i) => i.slot === slotFilter);
+        : slotFilter === 'daily_dungeon'
+          ? ARMORY_ITEMS.filter((i) => i.source === 'daily_dungeon')
+          : ARMORY_ITEMS.filter((i) => i.slot === slotFilter);
 
   const getSlotLabel = (slotId: ItemSlot) => {
     const found = SLOT_META.find((s) => s.id === slotId);
@@ -59,27 +89,47 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
       <header style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
         <div>
           <p className="eyebrow">
-            {tx(lang, `ARCANE TREASURY · ${ARMORY_ITEMS.length} ศาสตราเวทย์`, `ARCANE TREASURY · ${ARMORY_ITEMS.length} RELICS`)}
+            {tx(lang, `ARCANE TREASURY · ${ARMORY_ITEMS.length} ศาสตรา & ช่างตีเหล็ก`, `ARCANE TREASURY · ${ARMORY_ITEMS.length} RELICS & FORGE`)}
           </p>
           <h1 className="font-display page-title">{tx(lang, 'คลังศาสตราเวทย์', 'Arcane Armory')}</h1>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5 }}>
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '5px 12px',
-              borderRadius: 999,
-              background: 'var(--chip-sky-bg)',
-              border: '1px solid var(--chip-sky-border)',
-              fontSize: 12,
-              fontWeight: 800,
-              color: 'var(--chip-sky-text)',
-            }}
-          >
-            <Icon name="gem" size={14} />
-            <span className="tabular-nums">{state.shards} Shards</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '4px 10px',
+                borderRadius: 999,
+                background: 'var(--chip-sky-bg)',
+                border: '1px solid var(--chip-sky-border)',
+                fontSize: 11.5,
+                fontWeight: 800,
+                color: 'var(--chip-sky-text)',
+              }}
+            >
+              <Icon name="gem" size={13} />
+              <span className="tabular-nums">{state.shards}</span>
+            </div>
+            <div
+              title={tx(lang, 'หินรูนสำหรับตีบวกอุปกรณ์ (+1 ถึง +10)', 'Rune Stones for Blacksmith Enhancement (+1 to +10)')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                padding: '4px 9px',
+                borderRadius: 999,
+                background: 'rgba(249, 115, 22, 0.14)',
+                border: '1px solid rgba(249, 115, 22, 0.35)',
+                fontSize: 11.5,
+                fontWeight: 800,
+                color: '#fb923c',
+              }}
+            >
+              <span>🪨</span>
+              <span className="tabular-nums">{state.runeStones || 0}</span>
+            </div>
           </div>
           {state.skillPoints > 0 && (
             <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-gold-accent)' }}>
@@ -89,30 +139,46 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
         </div>
       </header>
 
-      {/* Sub-Tabs */}
-      <div className="segmented-bar" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+      {/* Sub-Tabs (4 Tabs: Gear & Forge, Pets, Potions, Talents) */}
+      <div className="segmented-bar" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
         <button
           id="armoryTabGear"
           onClick={() => setSubTab('gear')}
           className={`segmented-btn ${subTab === 'gear' ? 'active' : ''}`}
+          style={{ fontSize: 11, padding: '7px 4px' }}
         >
           {tx(lang, `อุปกรณ์ (${ARMORY_ITEMS.length})`, `Gear (${ARMORY_ITEMS.length})`)}
+        </button>
+        <button
+          id="armoryTabPets"
+          onClick={() => setSubTab('pets')}
+          className={`segmented-btn ${subTab === 'pets' ? 'active' : ''}`}
+          style={{ fontSize: 11, padding: '7px 4px' }}
+        >
+          {tx(lang, `สัตว์เลี้ยง (${PETS_CATALOG.length})`, `Pets (${PETS_CATALOG.length})`)}
         </button>
         <button
           id="armoryTabPotions"
           onClick={() => setSubTab('potions')}
           className={`segmented-btn ${subTab === 'potions' ? 'active' : ''}`}
+          style={{ fontSize: 11, padding: '7px 4px' }}
         >
-          {tx(lang, `ร้านปรุงยา (${POTIONS.length})`, `Potions (${POTIONS.length})`)}
+          {tx(lang, `ยา (${POTIONS.length})`, `Potions`)}
         </button>
         <button
           id="armoryTabTalents"
           onClick={() => setSubTab('talents')}
           className={`segmented-btn ${subTab === 'talents' ? 'active' : ''}`}
+          style={{ fontSize: 11, padding: '7px 4px' }}
         >
-          {tx(lang, 'สกิลทรี', 'Talents')} {state.skillPoints > 0 ? `(${state.skillPoints})` : `(${TALENTS.length})`}
+          {tx(lang, 'สกิล', 'Talents')} {state.skillPoints > 0 ? `(${state.skillPoints})` : ''}
         </button>
       </div>
+
+      {/* PETS TAB */}
+      {subTab === 'pets' && (
+        <PetsPanel state={state} lang={lang} onUnlockOrEquipPet={onUnlockOrEquipPet} />
+      )}
 
       {/* GEAR TAB */}
       {subTab === 'gear' && (
@@ -226,7 +292,20 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
               }}
             >
               <Icon name="compass" size={12} />
-              <span>{tx(lang, `ดรอปเดินทาง (${expeditionItemCount})`, `Journey Drops (${expeditionItemCount})`)}</span>
+              <span>{tx(lang, `ดรอปเดินทาง (${expeditionItemCount})`, `Journey (${expeditionItemCount})`)}</span>
+            </button>
+            <button
+              onClick={() => setSlotFilter('daily_dungeon')}
+              className="btn-subtle"
+              style={{
+                padding: '6px 11px',
+                fontSize: 11,
+                background: slotFilter === 'daily_dungeon' ? 'rgba(168, 85, 247, 0.18)' : undefined,
+                borderColor: slotFilter === 'daily_dungeon' ? 'rgba(168, 85, 247, 0.45)' : undefined,
+                color: slotFilter === 'daily_dungeon' ? '#c084fc' : undefined,
+              }}
+            >
+              <span>🏰 {tx(lang, `ดันเจี้ยน (${dailyDungeonItemCount})`, `Dungeon (${dailyDungeonItemCount})`)}</span>
             </button>
           </div>
 
@@ -237,18 +316,54 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
               const canBuy = item.source === 'shop' && !owned && state.shards >= (item.cost || 0);
               const slotLabel = getSlotLabel(item.slot);
               const itemLoc = localizeArmoryItem(item, lang);
+              const plusLv = enhMap[item.id] || 0;
+              const enhCost = getEnhanceCost(plusLv, forgeDiscount);
+              const canEnhance =
+                owned &&
+                plusLv < MAX_ENHANCEMENT_LEVEL &&
+                state.shards >= enhCost.shards &&
+                (state.runeStones || 0) >= enhCost.runeStones;
+              const plusColor = plusLv >= 8 ? '#e879f9' : plusLv >= 5 ? '#fbbf24' : '#38bdf8';
 
               return (
                 <div
                   key={item.id}
                   className={`surface-card ${isEq ? 'surface-card-gold' : ''}`}
-                  style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 12 }}
+                  style={{ padding: 13, display: 'flex', alignItems: 'center', gap: 11 }}
                 >
                   <div
                     className={`surface-inset rarity-${item.rarity}`}
-                    style={{ width: 46, height: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                    style={{
+                      width: 46,
+                      height: 46,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                      position: 'relative',
+                      boxShadow: plusLv >= 5 ? `0 0 12px ${plusColor}55` : undefined,
+                    }}
                   >
                     <Icon name={item.icon} size={22} />
+                    {plusLv > 0 && (
+                      <span
+                        className="tabular-nums"
+                        style={{
+                          position: 'absolute',
+                          bottom: -4,
+                          right: -4,
+                          fontSize: 9,
+                          fontWeight: 900,
+                          padding: '0 4px',
+                          borderRadius: 6,
+                          background: '#181425',
+                          color: plusColor,
+                          border: `1px solid ${plusColor}`,
+                        }}
+                      >
+                        +{plusLv}
+                      </span>
+                    )}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -271,22 +386,45 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                           {tx(lang, 'ดรอปเดินทาง', 'Journey')}
                         </span>
                       )}
+                      {item.source === 'daily_dungeon' && (
+                        <span
+                          style={{
+                            fontSize: 9,
+                            fontWeight: 800,
+                            padding: '1px 6px',
+                            borderRadius: 999,
+                            background: 'rgba(168, 85, 247, 0.18)',
+                            border: '1px solid rgba(168, 85, 247, 0.4)',
+                            color: '#c084fc',
+                          }}
+                        >
+                          🏰 Daily
+                        </span>
+                      )}
                     </div>
-                    <div className="font-display" style={{ fontSize: 18, fontWeight: 700, marginTop: 2, lineHeight: 1.15 }}>
+                    <div className="font-display" style={{ fontSize: 17, fontWeight: 700, marginTop: 2, lineHeight: 1.15 }}>
                       {itemLoc.name}
+                      {plusLv > 0 && <span style={{ color: plusColor, marginLeft: 5 }}>+{plusLv}</span>}
                     </div>
-                    <div style={{ fontSize: 11, color: 'var(--text-gold-accent)', fontWeight: 700, marginTop: 3 }}>✦ {itemLoc.bonusText}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-gold-accent)', fontWeight: 700, marginTop: 3 }}>
+                      ✦ {itemLoc.bonusText}
+                      {plusLv > 0 && (
+                        <span style={{ color: plusColor, marginLeft: 5 }}>
+                          (×{getEnhancementMultiplier(plusLv).toFixed(2)})
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <div style={{ flexShrink: 0 }}>
+                  <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5 }}>
                     {isEq ? (
                       <span
                         style={{
-                          padding: '6px 10px',
+                          padding: '5px 10px',
                           borderRadius: 9,
                           background: 'var(--chip-gold-bg)',
                           border: '1px solid var(--chip-gold-border)',
                           color: 'var(--chip-gold-text)',
-                          fontSize: 11,
+                          fontSize: 10.5,
                           fontWeight: 700,
                         }}
                       >
@@ -296,11 +434,11 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                       <button
                         onClick={() => onEquipItem(item)}
                         style={{
-                          padding: '6px 12px',
+                          padding: '5px 12px',
                           borderRadius: 9,
                           background: 'var(--btn-equip-bg)',
                           color: 'var(--btn-equip-text)',
-                          fontSize: 11,
+                          fontSize: 10.5,
                           fontWeight: 700,
                         }}
                       >
@@ -327,14 +465,50 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: 4,
-                          fontSize: 10.5,
-                          color: item.source === 'expedition' ? 'var(--text-emerald-accent)' : 'var(--text-muted)',
+                          fontSize: 10,
+                          color:
+                            item.source === 'daily_dungeon'
+                              ? '#c084fc'
+                              : item.source === 'expedition'
+                                ? 'var(--text-emerald-accent)'
+                                : 'var(--text-muted)',
                           fontWeight: 700,
                         }}
                       >
                         <Icon name={item.source === 'expedition' ? 'compass' : 'lock'} size={12} />
                         {itemLoc.unlockLabel}
                       </span>
+                    )}
+
+                    {/* Blacksmith Enhancement (+1 -> +10) for owned items */}
+                    {owned && (
+                      <button
+                        disabled={!canEnhance}
+                        onClick={() => onEnhanceItem(item)}
+                        style={{
+                          padding: '4px 8px',
+                          borderRadius: 8,
+                          fontSize: 9.5,
+                          fontWeight: 800,
+                          background:
+                            plusLv >= MAX_ENHANCEMENT_LEVEL
+                              ? 'var(--chip-emerald-bg)'
+                              : canEnhance
+                                ? 'rgba(249, 115, 22, 0.2)'
+                                : 'var(--bg-inset)',
+                          border: `1px solid ${canEnhance ? 'rgba(249, 115, 22, 0.5)' : 'var(--border-subtle)'}`,
+                          color:
+                            plusLv >= MAX_ENHANCEMENT_LEVEL
+                              ? 'var(--chip-emerald-text)'
+                              : canEnhance
+                                ? '#fb923c'
+                                : 'var(--text-muted)',
+                        }}
+                      >
+                        {plusLv >= MAX_ENHANCEMENT_LEVEL
+                          ? '★ MAX +10'
+                          : `⚒️ +${plusLv + 1} (${enhCost.shards}✦ ${enhCost.runeStones}🪨)`}
+                      </button>
                     )}
                   </div>
                 </div>

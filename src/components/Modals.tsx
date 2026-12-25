@@ -491,6 +491,43 @@ export const ResultModal: React.FC<ResultModalProps> = ({
           </div>
         )}
 
+        {!isBreak && summary.dailyDungeonClear && (
+          <div
+            style={{
+              marginTop: 12,
+              padding: '10px 12px',
+              borderRadius: 12,
+              background: 'rgba(168, 85, 247, 0.16)',
+              border: '1px solid rgba(168, 85, 247, 0.45)',
+              color: '#e9d5ff',
+              fontSize: 11.5,
+              textAlign: 'left',
+            }}
+          >
+            <div style={{ fontWeight: 800, color: '#c084fc' }}>
+              🏰 {tx(lang, 'พิชิต Daily Dungeon สำเร็จ!', 'Daily Dungeon Cleared!')} (
+              {summary.dailyDungeonClear.tier.toUpperCase()})
+            </div>
+            <div style={{ marginTop: 3, color: 'var(--text-main)' }}>
+              {lang === 'en' ? summary.dailyDungeonClear.dungeonEnName : summary.dailyDungeonClear.dungeonThName} ·{' '}
+              <b>+{summary.dailyDungeonClear.bonusShards} Shards</b> ·{' '}
+              <b>+{summary.dailyDungeonClear.bonusRuneStones} 🪨</b>
+            </div>
+            {summary.dailyDungeonClear.droppedItem && (
+              <div style={{ marginTop: 3, fontWeight: 800, color: 'var(--text-gold-accent)' }}>
+                🎁 {tx(lang, 'ดรอปอุปกรณ์พิเศษ:', 'Exclusive Drop:')}{' '}
+                {lang === 'en' ? summary.dailyDungeonClear.droppedItem.name : summary.dailyDungeonClear.droppedItem.thName}
+              </div>
+            )}
+          </div>
+        )}
+
+        {!isBreak && (summary.runeStonesGained || 0) > 0 && !summary.dailyDungeonClear && (
+          <div style={{ marginTop: 10, fontSize: 11.5, fontWeight: 800, color: '#fb923c' }}>
+            🪨 {tx(lang, `ได้รับหินรูนตีบวก +${summary.runeStonesGained} ก้อน`, `Earned +${summary.runeStonesGained} Rune Stones`)}
+          </div>
+        )}
+
         {!isBreak && summary.rewards && (
           <>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, margin: '15px 0' }}>

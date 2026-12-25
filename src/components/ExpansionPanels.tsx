@@ -1,0 +1,719 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ACHIEVEMENTS_CATALOG,
+  DAILY_DUNGEON_TIERS,
+  getPetLevel,
+  getTodayDailyDungeon,
+  getVillageUpgradeCost,
+  PETS_CATALOG,
+  VILLAGE_BUILDINGS,
+} from '../data/expansionData';
+import { ARMORY_ITEMS } from '../data/gameData';
+import { getTodayStr } from '../engine/gameLogic';
+import { localizeArmoryItem, tx } from '../i18n/translations';
+import {
+  getEnemySpriteSheet,
+  getPetSpriteSheet,
+  getVillageSprite,
+  isLargeBossSprite,
+  type Pixel32EnemySpriteId,
+  type VillagePropKind,
+} from '../services/pixel32Assets';
+import type { AppLanguage, DailyDungeonTier, GameState, PetId, VillageBuildingId } from '../types/game';
+import { Icon } from './Icon';
+
+/** Crisp animated 32-bit Pet Companion preview canvas */
+export const PetSprite32Preview: React.FC<{ petId: PetId; size?: number; accent?: string }> = ({
+  petId,
+  size = 48,
+  accent,
+}) => {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    let raf = 0;
+    let tick = 0;
+    const loop = () => {
+      tick += 1;
+      const sheet = getPetSpriteSheet(petId);
+      ctx.clearRect(0, 0, 64, 64);
+      ctx.imageSmoothingEnabled = false;
+      if (sheet) {
+        const f = Math.floor(tick / 10) % 4;
+        ctx.drawImage(sheet, f * 32, 0, 32, 32, 0, 0, 64, 64);
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [petId]);
+
+  return (
+    <div
+      style={{
+        width: size,
+        height: size,
+        borderRadius: 12,
+        background: accent
+          ? `radial-gradient(circle at 50% 60%, ${accent}38 0%, rgba(16, 14, 28, 0.9) 80%)`
+          : 'rgba(18, 16, 30, 0.9)',
+        border: `1.5px solid ${accent || 'var(--border-subtle)'}`,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+        overflow: 'hidden',
+      }}
+    >
+      <canvas ref={ref} width={64} height={64} style={{ width: size, height: size, imageRendering: 'pixelated', display: 'block' }} />
+    </div>
+  );
+};
+
+/** Crisp 32-bit static Village Building sprite preview */
+const VillageSpritePreview: React.FC<{ kind: VillagePropKind; size?: number }> = ({ kind, size = 48 }) => {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    let raf = 0;
+    const draw = () => {
+      const img = getVillageSprite(kind);
+      ctx.clearRect(0, 0, 48, 48);
+      ctx.imageSmoothingEnabled = false;
+      if (img) {
+        ctx.drawImage(img, 0, 0, 48, 48, 0, 0, 48, 48);
+      } else {
+        raf = requestAnimationFrame(draw);
+      }
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [kind]);
+
+  return (
+    <div
+      style={{
+        width: size,
+        height: size,
+        borderRadius: 11,
+        background: 'rgba(18, 16, 30, 0.88)',
+        border: '1px solid var(--border-gold)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+        overflow: 'hidden',
+      }}
+    >
+      <canvas ref={ref} width={48} height={48} style={{ width: size, height: size, imageRendering: 'pixelated', display: 'block' }} />
+    </div>
+  );
+};
+
+/** Crisp animated 32-bit Daily Dungeon Boss preview */
+const BossSprite32Preview: React.FC<{ spriteId: Pixel32EnemySpriteId; size?: number; accent: string }> = ({
+  spriteId,
+  size = 58,
+  accent,
+}) => {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    let raf = 0;
+    let tick = 0;
+    const fs = isLargeBossSprite(spriteId) ? 48 : 32;
+    const loop = () => {
+      tick += 1;
+      const sheet = getEnemySpriteSheet(spriteId);
+      ctx.clearRect(0, 0, 64, 64);
+      ctx.imageSmoothingEnabled = false;
+      if (sheet) {
+        const f = Math.floor(tick / 9) % 6;
+        ctx.drawImage(sheet, f * fs, 0, fs, fs, 4, 4, 56, 56);
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [spriteId]);
+
+  return (
+    <div
+      style={{
+        width: size,
+        height: size,
+        borderRadius: 14,
+        background: `radial-gradient(circle at 50% 60%, ${accent}40 0%, rgba(15, 12, 26, 0.94) 80%)`,
+        border: `1.5px solid ${accent}`,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+      }}
+    >
+      <canvas ref={ref} width={64} height={64} style={{ width: size, height: size, imageRendering: 'pixelated', display: 'block' }} />
+    </div>
+  );
+};
+
+// =========================================================================
+// 1. PETS COMPANION PANEL (Used inside ArmoryView)
+// =========================================================================
+interface PetsPanelProps {
+  state: GameState;
+  lang: AppLanguage;
+  onUnlockOrEquipPet: (petId: PetId) => void;
+}
+
+export const PetsPanel: React.FC<PetsPanelProps> = ({ state, lang, onUnlockOrEquipPet }) => {
+  const owned = state.ownedPets || ['arcane_owl'];
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+      <div
+        className="surface-inset"
+        style={{
+          padding: '10px 12px',
+          fontSize: 11,
+          color: 'var(--text-secondary)',
+          lineHeight: 1.5,
+        }}
+      >
+        🐾{' '}
+        {tx(
+          lang,
+          'สัตว์เลี้ยงคู่ใจ 32-Bit จะเดิน/บินเคียงข้างจอมเวทย์บนฉากเดินทาง ช่วยยิงเวทย์เสริม ฟื้น HP และอัปเลเวลอัตโนมัติทุกครั้งที่โฟกัสหรือชนะมอน!',
+          '32-Bit Arcane Familiars travel beside your Mage, fire support bolts, heal HP after skirmishes, and level up automatically as you focus!'
+        )}
+      </div>
+
+      {PETS_CATALOG.map((pet) => {
+        const isOwned = owned.includes(pet.id);
+        const isActive = state.activePetId === pet.id;
+        const { level, curXp, nextXp } = getPetLevel(state.petXp?.[pet.id] || 0);
+        const xpPct = Math.min(100, Math.round((curXp / Math.max(1, nextXp)) * 100));
+        const canAfford = state.shards >= pet.cost;
+
+        return (
+          <div
+            key={pet.id}
+            className="surface-card"
+            style={{
+              padding: '10px 11px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              borderColor: isActive ? pet.accent : 'var(--border-subtle)',
+              background: isActive ? 'var(--selected-row-bg)' : 'var(--bg-surface)',
+            }}
+          >
+            <PetSprite32Preview petId={pet.id} size={50} accent={pet.accent} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text-main)' }}>
+                  {lang === 'en' ? pet.enName : pet.thName}
+                </span>
+                <span
+                  style={{
+                    fontSize: 9,
+                    fontWeight: 800,
+                    padding: '1px 6px',
+                    borderRadius: 99,
+                    background: `${pet.accent}22`,
+                    color: pet.accent,
+                  }}
+                >
+                  {isOwned ? `Lv.${level}` : pet.rarity}
+                </span>
+              </div>
+              <div style={{ fontSize: 10.5, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.35 }}>
+                {lang === 'en' ? pet.enSkill : pet.thSkill}
+              </div>
+              {isOwned && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 5 }}>
+                  <div className="progress-track" style={{ height: 4, flex: 1 }}>
+                    <div className="progress-fill" style={{ width: `${xpPct}%`, background: pet.accent }} />
+                  </div>
+                  <span className="tabular-nums" style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700 }}>
+                    {level >= 10 ? 'MAX' : `${curXp}/${nextXp} XP`}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <button
+              onClick={() => onUnlockOrEquipPet(pet.id)}
+              disabled={!isOwned && !canAfford}
+              style={{
+                padding: '7px 11px',
+                borderRadius: 10,
+                fontSize: 10.5,
+                fontWeight: 800,
+                flexShrink: 0,
+                background: isActive
+                  ? 'var(--chip-emerald-bg)'
+                  : isOwned
+                    ? 'var(--chip-gold-active-bg)'
+                    : canAfford
+                      ? 'var(--chip-gold-bg)'
+                      : 'var(--chip-muted-bg)',
+                color: isActive
+                  ? 'var(--chip-emerald-text)'
+                  : isOwned
+                    ? 'var(--chip-gold-active-text)'
+                    : canAfford
+                      ? 'var(--chip-gold-text)'
+                      : 'var(--text-muted)',
+                border: `1px solid ${isActive ? 'var(--chip-emerald-border)' : 'var(--border-subtle)'}`,
+              }}
+            >
+              {isActive
+                ? tx(lang, 'กำลังพาออกลุย', 'Active')
+                : isOwned
+                  ? tx(lang, 'เลือกใช้', 'Equip')
+                  : `✦ ${pet.cost}`}
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+// =========================================================================
+// 2. DAILY DUNGEON CARD (Used inside JourneyView)
+// =========================================================================
+interface DailyDungeonCardProps {
+  state: GameState;
+  lang: AppLanguage;
+  onArmDailyDungeon: (tier: DailyDungeonTier) => void;
+  onCancelDailyDungeon: () => void;
+}
+
+export const DailyDungeonCard: React.FC<DailyDungeonCardProps> = ({
+  state,
+  lang,
+  onArmDailyDungeon,
+  onCancelDailyDungeon,
+}) => {
+  const [selectedTier, setSelectedTier] = useState<DailyDungeonTier>(state.armedDailyDungeonTier || 'heroic');
+  const dungeon = getTodayDailyDungeon();
+  const today = getTodayStr();
+  const alreadyClearedToday = state.dailyDungeonClearedDate === today;
+  const tierMeta = DAILY_DUNGEON_TIERS[selectedTier];
+  const isArmed = state.armedDailyDungeonTier !== null;
+
+  const featuredItems = dungeon.featuredDropIds
+    .map((id) => ARMORY_ITEMS.find((it) => it.id === id))
+    .filter((it): it is NonNullable<typeof it> => Boolean(it));
+
+  return (
+    <section
+      className="surface-card"
+      style={{
+        padding: 13,
+        border: `1.5px solid ${dungeon.accent}88`,
+        background: 'var(--bg-surface)',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 11 }}>
+        <BossSprite32Preview spriteId={dungeon.bossSpriteId} size={62} accent={dungeon.accent} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+            <span className="eyebrow" style={{ color: dungeon.accent }}>
+              🏰 {tx(lang, 'DAILY DUNGEON · ภารกิจพิเศษประจำวัน', 'DAILY DUNGEON · SPECIAL MISSION')}
+            </span>
+            {alreadyClearedToday && (
+              <span
+                style={{
+                  fontSize: 9,
+                  fontWeight: 800,
+                  padding: '2px 7px',
+                  borderRadius: 99,
+                  background: 'var(--chip-emerald-bg)',
+                  color: 'var(--chip-emerald-text)',
+                }}
+              >
+                ✓ {tx(lang, 'พิชิตแล้ววันนี้', 'Cleared Today')}
+              </span>
+            )}
+          </div>
+          <h3 style={{ fontSize: 15, fontWeight: 800, margin: '3px 0 0', color: 'var(--text-main)' }}>
+            {lang === 'en' ? dungeon.enName : dungeon.thName}
+          </h3>
+          <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '3px 0 0', lineHeight: 1.4 }}>
+            {lang === 'en' ? dungeon.enDesc : dungeon.thDesc}
+          </p>
+        </div>
+      </div>
+
+      {/* Tier selector */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginTop: 10 }}>
+        {(['normal', 'heroic', 'mythic'] as DailyDungeonTier[]).map((t) => {
+          const m = DAILY_DUNGEON_TIERS[t];
+          const active = selectedTier === t;
+          return (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setSelectedTier(t)}
+              style={{
+                padding: '7px 6px',
+                borderRadius: 10,
+                textAlign: 'center',
+                background: active ? `${m.accent}22` : 'var(--bg-inset)',
+                border: `1.5px solid ${active ? m.accent : 'var(--border-subtle)'}`,
+              }}
+            >
+              <div style={{ fontSize: 10.5, fontWeight: 800, color: active ? m.accent : 'var(--text-main)' }}>
+                {lang === 'en' ? m.enLabel : m.thLabel}
+              </div>
+              <div className="tabular-nums" style={{ fontSize: 9.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+                +{m.shards}✦ · +{m.runeStones}🪨
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Featured drops */}
+      {featuredItems.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 9 }}>
+          {featuredItems.map((it) => {
+            const loc = localizeArmoryItem(it, lang);
+            const owned = state.ownedItems.includes(it.id);
+            return (
+              <span
+                key={it.id}
+                style={{
+                  fontSize: 9.5,
+                  fontWeight: 700,
+                  padding: '2px 7px',
+                  borderRadius: 99,
+                  background: owned ? 'var(--chip-emerald-bg)' : 'var(--bg-inset)',
+                  color: owned ? 'var(--chip-emerald-text)' : 'var(--text-secondary)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                {owned ? '✓ ' : '🎁 '}
+                {loc.name}
+              </span>
+            );
+          })}
+        </div>
+      )}
+
+      <div style={{ display: 'flex', gap: 8, marginTop: 11 }}>
+        {isArmed ? (
+          <button onClick={onCancelDailyDungeon} className="btn-subtle" style={{ flex: 1, padding: '9px 12px', fontSize: 11.5 }}>
+            {tx(lang, 'ยกเลิกการเข้าดันเจี้ยนรายวัน', 'Cancel Armed Dungeon')}
+          </button>
+        ) : (
+          <button
+            id="armDailyDungeonBtn"
+            onClick={() => onArmDailyDungeon(selectedTier)}
+            className="btn-gold"
+            style={{ flex: 1, padding: '10px 12px', fontSize: 12 }}
+          >
+            <Icon name="swords" size={15} />
+            <span>
+              {alreadyClearedToday
+                ? tx(lang, `ลงซ้ำระดับ ${tierMeta.thLabel} (+หินรูน)`, `Replay ${tierMeta.enLabel} (+Runes)`)
+                : tx(lang, `เข้าท้าทายระดับ ${tierMeta.thLabel} เลย!`, `Enter ${tierMeta.enLabel} Daily Dungeon!`)}
+            </span>
+          </button>
+        )}
+      </div>
+    </section>
+  );
+};
+
+// =========================================================================
+// 3. VILLAGE BUILDER PANEL (Used inside JourneyView)
+// =========================================================================
+interface VillageBuilderPanelProps {
+  state: GameState;
+  lang: AppLanguage;
+  onUpgradeBuilding: (id: VillageBuildingId) => void;
+  onClaimGardenPotions: () => void;
+}
+
+export const VillageBuilderPanel: React.FC<VillageBuilderPanelProps> = ({
+  state,
+  lang,
+  onUpgradeBuilding,
+  onClaimGardenPotions,
+}) => {
+  const levels = state.villageLevels || { inn: 1, library: 0, forge: 0, garden: 0 };
+  const today = getTodayStr();
+  const canClaimGarden = (levels.garden || 0) >= 1 && state.lastGardenClaimDate !== today;
+
+  return (
+    <section className="surface-card" style={{ padding: 13 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
+        <div>
+          <p className="eyebrow">🏡 {tx(lang, 'หมู่บ้านจอมเวทย์ · VILLAGE BUILDER', 'MAGE VILLAGE · TOWN UPGRADES')}</p>
+          <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '2px 0 0' }}>
+            {tx(
+              lang,
+              'อัปเกรดอาคารเพื่อรับบัฟถาวร และเห็นหมู่บ้านในฉาก 32-Bit เติบโตขึ้นจริง!',
+              'Upgrade town buildings for permanent buffs and watch your 32-bit village grow!'
+            )}
+          </p>
+        </div>
+        <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-gold-accent)', flexShrink: 0 }}>
+          ✦ {state.shards}
+        </span>
+      </div>
+
+      {canClaimGarden && (
+        <button
+          id="claimGardenPotionsBtn"
+          onClick={onClaimGardenPotions}
+          className="btn-gold"
+          style={{ width: '100%', padding: '8px 12px', fontSize: 11.5, marginBottom: 10 }}
+        >
+          <Icon name="flask-conical" size={14} />
+          <span>
+            {tx(
+              lang,
+              `เก็บโพชั่นฟรีประจำวันจากสวนสมุนไพร (+${Math.min(3, 1 + Math.floor((levels.garden || 1) / 2))} ขวด)`,
+              `Harvest Daily Free Potions (+${Math.min(3, 1 + Math.floor((levels.garden || 1) / 2))} bottles)`
+            )}
+          </span>
+        </button>
+      )}
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {VILLAGE_BUILDINGS.map((b) => {
+          const curLv = levels[b.id] || 0;
+          const isMax = curLv >= b.maxLevel;
+          const cost = getVillageUpgradeCost(b, curLv);
+          const canAfford = state.shards >= cost;
+          const spriteKey: VillagePropKind = b.id === 'inn' && curLv < 3 ? 'village_inn' : b.spriteKey;
+
+          return (
+            <div
+              key={b.id}
+              className="surface-inset"
+              style={{
+                padding: '9px 10px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+              }}
+            >
+              <VillageSpritePreview kind={spriteKey} size={46} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-main)' }}>
+                    {lang === 'en' ? b.enName : b.thName}
+                  </span>
+                  <span
+                    className="tabular-nums"
+                    style={{
+                      fontSize: 9.5,
+                      fontWeight: 800,
+                      padding: '1px 6px',
+                      borderRadius: 99,
+                      background: `${b.accent}22`,
+                      color: b.accent,
+                    }}
+                  >
+                    Lv.{curLv}/{b.maxLevel}
+                  </span>
+                </div>
+                <div style={{ fontSize: 10.5, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.35 }}>
+                  {lang === 'en' ? b.enDesc : b.thDesc}
+                </div>
+              </div>
+              <button
+                disabled={isMax || !canAfford}
+                onClick={() => onUpgradeBuilding(b.id)}
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: 9,
+                  fontSize: 10.5,
+                  fontWeight: 800,
+                  flexShrink: 0,
+                  background: isMax
+                    ? 'var(--chip-emerald-bg)'
+                    : canAfford
+                      ? 'var(--chip-gold-active-bg)'
+                      : 'var(--chip-muted-bg)',
+                  color: isMax
+                    ? 'var(--chip-emerald-text)'
+                    : canAfford
+                      ? 'var(--chip-gold-active-text)'
+                      : 'var(--text-muted)',
+                }}
+              >
+                {isMax ? 'MAX' : curLv === 0 ? tx(lang, `สร้าง ✦${cost}`, `Build ✦${cost}`) : `✦${cost}`}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+};
+
+// =========================================================================
+// 4. ACHIEVEMENTS & EQUIPABLE TITLES PANEL (Used inside ProfileView)
+// =========================================================================
+interface AchievementsTitlesPanelProps {
+  state: GameState;
+  lang: AppLanguage;
+  onClaimAchievement: (achId: string) => void;
+  onEquipTitle: (achId: string | null) => void;
+}
+
+export const AchievementsTitlesPanel: React.FC<AchievementsTitlesPanelProps> = ({
+  state,
+  lang,
+  onClaimAchievement,
+  onEquipTitle,
+}) => {
+  const claimed = state.claimedAchievements || [];
+  const claimedCount = claimed.length;
+
+  return (
+    <section className="surface-card" style={{ padding: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+        <div>
+          <p className="eyebrow">🏆 {tx(lang, 'ความสำเร็จ & ฉายาจอมเวทย์', 'ACHIEVEMENTS & TITLES')}</p>
+          <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '2px 0 0' }}>
+            {tx(
+              lang,
+              'ทำภารกิจรับ Shards + หินรูน และสวมใส่ฉายาพร้อมโบนัสถาวร!',
+              'Claim Shards + Rune Stones and equip Titles with permanent bonuses!'
+            )}
+          </p>
+        </div>
+        <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-gold-accent)' }}>
+          {claimedCount}/{ACHIEVEMENTS_CATALOG.length}
+        </span>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {ACHIEVEMENTS_CATALOG.map((ach) => {
+          const prog = ach.getProgress(state);
+          const done = prog >= ach.target;
+          const isClaimed = claimed.includes(ach.id);
+          const isEquipped = state.equippedTitleId === ach.id;
+          const pct = Math.min(100, Math.round((prog / ach.target) * 100));
+
+          return (
+            <div
+              key={ach.id}
+              className="surface-inset"
+              style={{
+                padding: '9px 10px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 9,
+                borderColor: isEquipped ? ach.accent : done && !isClaimed ? 'var(--chip-gold-border)' : 'var(--border-subtle)',
+                background: isEquipped ? 'var(--selected-row-bg)' : 'var(--bg-inset)',
+              }}
+            >
+              <div
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 10,
+                  background: `${ach.accent}22`,
+                  color: ach.accent,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Icon name={ach.icon} size={17} />
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text-main)' }}>
+                    {lang === 'en' ? ach.enTitle : ach.thTitle}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 9,
+                      fontWeight: 800,
+                      padding: '1px 6px',
+                      borderRadius: 99,
+                      background: 'rgba(168, 85, 247, 0.16)',
+                      color: '#c084fc',
+                    }}
+                  >
+                    「{lang === 'en' ? ach.enBadgeTitle : ach.thBadgeTitle}」
+                  </span>
+                </div>
+                <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>
+                  {lang === 'en' ? ach.enDesc : ach.thDesc} ·{' '}
+                  <strong style={{ color: 'var(--text-emerald-accent)' }}>
+                    {lang === 'en' ? ach.titleBonusTextEn : ach.titleBonusTextTh}
+                  </strong>
+                </div>
+                {!isClaimed && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
+                    <div className="progress-track" style={{ height: 4, flex: 1 }}>
+                      <div className="progress-fill" style={{ width: `${pct}%`, background: ach.accent }} />
+                    </div>
+                    <span className="tabular-nums" style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700 }}>
+                      {Math.min(prog, ach.target)}/{ach.target}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {isClaimed ? (
+                <button
+                  onClick={() => onEquipTitle(isEquipped ? null : ach.id)}
+                  style={{
+                    padding: '6px 9px',
+                    borderRadius: 9,
+                    fontSize: 10,
+                    fontWeight: 800,
+                    flexShrink: 0,
+                    background: isEquipped ? 'var(--chip-emerald-bg)' : 'var(--chip-gold-bg)',
+                    color: isEquipped ? 'var(--chip-emerald-text)' : 'var(--chip-gold-text)',
+                  }}
+                >
+                  {isEquipped ? tx(lang, 'กำลังใส่', 'Equipped') : tx(lang, 'ใส่ฉายา', 'Equip')}
+                </button>
+              ) : done ? (
+                <button
+                  onClick={() => onClaimAchievement(ach.id)}
+                  style={{
+                    padding: '6px 10px',
+                    borderRadius: 9,
+                    fontSize: 10,
+                    fontWeight: 800,
+                    flexShrink: 0,
+                    background: 'var(--chip-gold-active-bg)',
+                    color: 'var(--chip-gold-active-text)',
+                  }}
+                >
+                  {tx(lang, `รับ ✦${ach.rewardShards}`, `Claim ✦${ach.rewardShards}`)}
+                </button>
+              ) : (
+                <span className="tabular-nums" style={{ fontSize: 9.5, color: 'var(--text-muted)', fontWeight: 700, flexShrink: 0 }}>
+                  +{ach.rewardShards}✦ +{ach.rewardRuneStones}🪨
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+};
