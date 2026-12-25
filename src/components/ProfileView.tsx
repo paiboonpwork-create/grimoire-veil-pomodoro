@@ -1055,7 +1055,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600 }}>
               <Icon name="smartphone" size={15} style={{ color: 'var(--gold)' }} />
-              <span>{tx(lang, 'ป้องกันหน้าจอดับระหว่างโฟกัส (Wake Lock)', 'Keep Screen Awake (Wake Lock)')}</span>
+              <span>{tx(lang, 'เปิดหน้าจอค้างไว้ขณะใช้งาน (Keep Awake)', 'Keep Screen Awake While Active')}</span>
             </div>
             <button
               onClick={() => onUpdateProfile({ keepAwakeEnabled: !state.keepAwakeEnabled })}

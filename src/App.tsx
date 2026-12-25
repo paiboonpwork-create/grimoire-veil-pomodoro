@@ -439,7 +439,6 @@ export function App() {
 
     audioEngine.stopAmbient();
     setAmbientPreviewing(false);
-    void releaseWakeLock();
     void cancelScheduledTimerNotification();
 
     const mode = active.mode;
@@ -811,6 +810,37 @@ export function App() {
     };
   }, [completeCurrentTimer]);
 
+  // Keep Screen Awake sync (Native Android FLAG_KEEP_SCREEN_ON + Web Screen Wake Lock)
+  useEffect(() => {
+    const syncKeepAwake = () => {
+      if (stateRef.current.keepAwakeEnabled && document.visibilityState === 'visible') {
+        void acquireWakeLock();
+      } else {
+        void releaseWakeLock();
+      }
+    };
+
+    syncKeepAwake();
+    const onVis = () => syncKeepAwake();
+    document.addEventListener('visibilitychange', onVis);
+
+    let capHandle: { remove: () => Promise<void> } | null = null;
+    if (isNativePlatform()) {
+      void CapApp.addListener('appStateChange', ({ isActive }) => {
+        if (isActive && stateRef.current.keepAwakeEnabled) {
+          void acquireWakeLock();
+        }
+      }).then((h) => {
+        capHandle = h;
+      });
+    }
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      if (capHandle) void capHandle.remove();
+    };
+  }, [state.keepAwakeEnabled]);
+
   const timerRunning = !!state.activeTimer?.running;
   const timerPaused = !!state.activeTimer?.paused;
   const totalSeconds = state.activeTimer?.running
@@ -924,7 +954,6 @@ export function App() {
       const rem = active.endAtMs ? Math.max(1, Math.ceil((active.endAtMs - Date.now()) / 1000)) : remainingSeconds;
       audioEngine.stopAmbient();
       setAmbientPreviewing(false);
-      void releaseWakeLock();
       void cancelScheduledTimerNotification();
       setRemainingSeconds(rem);
       setState((prev) => ({
@@ -977,7 +1006,6 @@ export function App() {
         activeQuestRef.current = null;
         sessionOutcomesRef.current = [];
         sessionDistanceRef.current = 0;
-        void releaseWakeLock();
         void cancelScheduledTimerNotification();
         setState((prev) => {
           const next = { ...prev, activeTimer: null, armedSpellSlot: 'none' as SpellSlot, armedPotionId: null };
@@ -1842,6 +1870,13 @@ export function App() {
                 showToast(tx(nextLang, 'เปลี่ยนเป็นโหมดมืด (Obsidian Dark UI) แล้ว', 'Switched to Dark Mode (Obsidian)'), 'moon');
               } else if (patch.themeMode === 'light') {
                 showToast(tx(nextLang, 'เปลี่ยนเป็นโหมดสว่าง (Sunlit Academy) แล้ว', 'Switched to Light Mode (Sunlit)'), 'sun');
+              } else if (typeof patch.keepAwakeEnabled === 'boolean') {
+                showToast(
+                  patch.keepAwakeEnabled
+                    ? tx(nextLang, 'เปิดโหมดเปิดหน้าจอค้างไว้แล้ว (จอจะไม่ดับขณะเปิดแอพ)', 'Keep Screen Awake ON (screen stays on while active)')
+                    : tx(nextLang, 'ปิดโหมดเปิดหน้าจอค้างไว้แล้ว', 'Keep Screen Awake OFF'),
+                  'smartphone'
+                );
               } else {
                 showToast(tx(nextLang, 'บันทึกการตั้งค่าแล้ว', 'Settings saved'), 'check');
               }

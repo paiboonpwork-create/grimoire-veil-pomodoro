@@ -1,10 +1,17 @@
 import { App as CapApp } from '@capacitor/app';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { StatusBar, Style } from '@capacitor/status-bar';
 
 const TIMER_NOTIFICATION_ID = 42001;
+
+interface KeepAwakeNativePlugin {
+  keepAwake: () => Promise<{ keptAwake: boolean }>;
+  allowSleep: () => Promise<{ keptAwake: boolean }>;
+}
+
+const KeepAwakeNative = registerPlugin<KeepAwakeNativePlugin>('KeepAwake');
 
 interface WakeLockSentinelLike {
   released: boolean;
@@ -12,6 +19,7 @@ interface WakeLockSentinelLike {
 }
 
 let wakeLockSentinel: WakeLockSentinelLike | null = null;
+let nativeKeepAwakeActive = false;
 
 export function isNativePlatform(): boolean {
   try {
@@ -134,20 +142,48 @@ export function fireImmediateWebNotification(title: string, body: string): void 
 }
 
 export async function acquireWakeLock(): Promise<boolean> {
+  let acquired = false;
+
+  // 1. Native Android FLAG_KEEP_SCREEN_ON + WebView.setKeepScreenOn(true)
+  if (isNativePlatform()) {
+    try {
+      await KeepAwakeNative.keepAwake();
+      nativeKeepAwakeActive = true;
+      acquired = true;
+    } catch {
+      // fallback to web wakeLock below
+    }
+  }
+
+  // 2. Web Screen Wake Lock API (for PWA / mobile & desktop browsers)
   try {
     const nav = navigator as unknown as {
       wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinelLike> };
     };
-    if (!nav.wakeLock) return false;
-    if (wakeLockSentinel && !wakeLockSentinel.released) return true;
-    wakeLockSentinel = await nav.wakeLock.request('screen');
-    return true;
+    if (nav.wakeLock) {
+      if (wakeLockSentinel && !wakeLockSentinel.released) {
+        return true;
+      }
+      wakeLockSentinel = await nav.wakeLock.request('screen');
+      acquired = true;
+    }
   } catch {
-    return false;
+    // ignore when document is hidden or unsupported
   }
+
+  return acquired;
 }
 
 export async function releaseWakeLock(): Promise<void> {
+  if (isNativePlatform() && nativeKeepAwakeActive) {
+    try {
+      await KeepAwakeNative.allowSleep();
+    } catch {
+      // ignore
+    }
+    nativeKeepAwakeActive = false;
+  }
+
   try {
     if (wakeLockSentinel && !wakeLockSentinel.released) {
       await wakeLockSentinel.release();
