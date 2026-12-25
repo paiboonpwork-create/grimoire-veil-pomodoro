@@ -1734,8 +1734,9 @@ export function App() {
           />
         )}
 
-        {activeTab === 'focus' && (
+        <div style={{ display: activeTab === 'focus' ? 'block' : 'none' }} aria-hidden={activeTab !== 'focus'}>
           <FocusView
+            isVisible={activeTab === 'focus'}
             state={state}
             customTracks={customTracks}
             timerMode={timerMode}
@@ -1774,7 +1775,7 @@ export function App() {
             onTogglePause={handleTogglePause}
             onAbandon={handleAbandon}
           />
-        )}
+        </div>
 
         {activeTab === 'journey' && (
           <JourneyView

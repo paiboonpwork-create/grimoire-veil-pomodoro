@@ -335,9 +335,21 @@ export function localizeClass(cls: MageClass, lang: AppLanguage): MageClass {
 }
 
 // =========================================================================
-// 2. BGM TRACKS (14) & AMBIENT SOUNDS (40)
+// 2. BGM TRACKS (24) & AMBIENT SOUNDS (40)
 // =========================================================================
 const EN_BGM: Record<BuiltinBgmTrackId, { label: string; desc: string }> = {
+  // JRPG Lo-Fi Collection (10)
+  jrpg_crystal_prelude: { label: 'Crystal Screen (JRPG Prelude Lo-Fi)', desc: 'Shimmering concert harp, felt piano & dusty lo-fi beats inspired by classic title screens' },
+  jrpg_town_beginnings: { label: 'Village Morning (JRPG Town Lo-Fi)', desc: 'Fingerpicked nylon guitar & warm wooden flute nostalgic fantasy village chillhop' },
+  jrpg_twilight_memory: { label: 'Dusk Fantasy (JRPG Ballad Lo-Fi)', desc: 'Bittersweet solo felt piano & lush soft strings for tranquil evening focus' },
+  jrpg_chrono_wind: { label: "Wanderer's Map (Overworld Lo-Fi)", desc: 'Acoustic guitar, airy ocarina & cello overworld journey lo-fi study beats' },
+  jrpg_rainy_citadel: { label: 'Midnight Cafe (Rainy Citadel Lo-Fi)', desc: 'Lush Rhodes 9th jazz-hop chords & clean guitar in a rainy magical metropolis' },
+  jrpg_starlight_inn: { label: 'Midnight Inn (Save Room Lo-Fi)', desc: 'Delicate music box, fantasy harp & sleepy lo-fi pulse for calm late-night study' },
+  jrpg_sky_airship: { label: 'Skyship Drift (Airship Lo-Fi)', desc: 'Breezy uplifting acoustic guitar & flute chillhop for productive daytime momentum' },
+  jrpg_ancient_ruins: { label: 'Crystal Temple (Ancient Ruins Lo-Fi)', desc: 'Hypnotic plucked harp, kalimba & deep cello meditative fantasy soundscape' },
+  jrpg_guild_tavern: { label: 'Tavern Hearth (Guild Hall Lo-Fi)', desc: 'Cozy accordion, mandolin & swinging lo-fi brush drums in an afternoon guild tavern' },
+  jrpg_campfire_horizon: { label: 'Starlit Rest (Campfire Map Lo-Fi)', desc: 'Intimate fingerstyle acoustic guitar & flute resting under the starry world map' },
+  // Cafe Jazz, Lo-Fi & Waltz (14)
   sanctum: { label: 'Sanctum Cafe Jazz (Tavern Glow)', desc: 'Warm Rhodes electric piano, wooden flute & walking bass RPG cafe vibe' },
   hearthside_brew: { label: 'Hearthside Brew (Bonus)', desc: 'Cozy smooth cafe jazz chords for effortless long reading sessions' },
   tavern_hearth: { label: 'Seaside Espresso (Bossa Nova)', desc: 'Acoustic nylon-string bossa nova & light rim click seaside coffee vibe' },
@@ -363,7 +375,8 @@ export function localizeBgm(track: BgmTrackDef, lang: AppLanguage): BgmTrackDef 
 
 export function localizeBgmCategory(id: BgmCategoryId | 'all', thLabel: string, lang: AppLanguage): string {
   if (lang !== 'en') return thLabel;
-  if (id === 'all') return 'All (14)';
+  if (id === 'all') return 'All (24)';
+  if (id === 'jrpg') return 'JRPG Lo-Fi';
   if (id === 'cozy') return 'Cafe Jazz & Bossa';
   if (id === 'study') return 'Lo-Fi & Piano';
   return 'Groove & Waltz';

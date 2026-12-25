@@ -35,6 +35,7 @@ import { Icon } from './Icon';
 import { PixelBattleCanvas, type RoadsideRewardEvent } from './PixelBattleCanvas';
 
 interface FocusViewProps {
+  isVisible?: boolean;
   state: GameState;
   customTracks: CustomAudioTrack[];
   timerMode: TimerMode;
@@ -75,6 +76,7 @@ interface FocusViewProps {
 }
 
 export const FocusView: React.FC<FocusViewProps> = ({
+  isVisible = true,
   state,
   customTracks,
   timerMode,
@@ -289,6 +291,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
 
         {/* Unified 32-Bit Living RPG Adventure Canvas (Village Inn <-> Road Travel <-> 16 Monsters + Pets + Synced Weather) */}
         <PixelBattleCanvas
+          isVisible={isVisible}
           mageClass={cls}
           classRank={classInfo.rank}
           heroLevel={state.level}

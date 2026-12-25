@@ -2974,7 +2974,7 @@ export const FOCUS_CATEGORIES: { id: FocusCategoryId; label: string; en: string 
 ];
 
 export type AmbientCategoryId = 'noise' | 'brainwave' | 'nature' | 'places';
-export type BgmCategoryId = 'cozy' | 'study' | 'adventure';
+export type BgmCategoryId = 'jrpg' | 'cozy' | 'study' | 'adventure';
 
 export interface AmbientSoundDef {
   id: AmbientSoundId;
@@ -2994,7 +2994,8 @@ export interface BgmTrackDef {
 }
 
 export const BGM_CATEGORIES: { id: BgmCategoryId | 'all'; label: string }[] = [
-  { id: 'all', label: 'ทั้งหมด (14)' },
+  { id: 'all', label: 'ทั้งหมด (24)' },
+  { id: 'jrpg', label: 'JRPG Lo-Fi' },
   { id: 'cozy', label: 'Cafe Jazz & Bossa' },
   { id: 'study', label: 'Lo-Fi & เปียโนนุ่ม' },
   { id: 'adventure', label: 'Groove & วอลทซ์' },
@@ -3009,6 +3010,77 @@ export const AMBIENT_CATEGORIES: { id: AmbientCategoryId | 'all'; label: string 
 ];
 
 export const BGM_TRACKS: BgmTrackDef[] = [
+  // JRPG Lo-Fi Collection (10)
+  {
+    id: 'jrpg_crystal_prelude',
+    label: 'คริสตัลพรีลูด (Crystal Screen Lo-Fi)',
+    desc: 'พิณฮาร์ปและเปียโนนุ่มสไตล์หน้าจอ Crystal Prelude ผสมบีท Lo-Fi ชวนฝัน',
+    icon: 'gem',
+    category: 'jrpg',
+  },
+  {
+    id: 'jrpg_town_beginnings',
+    label: 'รุ่งอรุณหมู่บ้านเริ่มต้น (Village Morning Lo-Fi)',
+    desc: 'กีตาร์ไนลอนและขลุ่ยไม้สดใสสไตล์เมืองเริ่มต้น JRPG ยุคคลาสสิก',
+    icon: 'sun',
+    category: 'jrpg',
+  },
+  {
+    id: 'jrpg_twilight_memory',
+    label: 'ความทรงจำยามสนธยา (Dusk Fantasy Lo-Fi)',
+    desc: 'เปียโนเหงาอบอุ่นและเครื่องสายละมุนสไตล์บัลลาด JRPG ยามพลบค่ำ',
+    icon: 'moon',
+    category: 'jrpg',
+  },
+  {
+    id: 'jrpg_chrono_wind',
+    label: 'แผนที่นักเดินทาง (Wanderer\'s Map Lo-Fi)',
+    desc: 'โอคาริน่า กีตาร์โปร่ง และเชลโล่ กลิ่นอายการผจญภัยบนแผนที่โลกกว้าง',
+    icon: 'compass',
+    category: 'jrpg',
+  },
+  {
+    id: 'jrpg_rainy_citadel',
+    label: 'คาเฟ่เมืองเวทย์เที่ยงคืน (Midnight Cafe Lo-Fi)',
+    desc: 'คอร์ด Rhodes แจ๊สฮอป + กีตาร์นุ่มๆ สไตล์เมืองแฟนตาซียามฝนพรำ',
+    icon: 'coffee',
+    category: 'jrpg',
+  },
+  {
+    id: 'jrpg_starlight_inn',
+    label: 'โรงแรมแสงดาวจุดเซฟ (Midnight Inn Lo-Fi)',
+    desc: 'กล่องดนตรีและพิณนุ่มๆ ฟีลจุดเซฟเกมพักฟื้น HP ยามค่ำคืน',
+    icon: 'sparkles',
+    category: 'jrpg',
+  },
+  {
+    id: 'jrpg_sky_airship',
+    label: 'เรือเหาะล่องเหนือเมฆ (Skyship Drift Lo-Fi)',
+    desc: 'จังหวะ Chillhop โปร่งสบายพร้อมขลุ่ยและกีตาร์ เติมไฟโฟกัสช่วงกลางวัน',
+    icon: 'wind',
+    category: 'jrpg',
+  },
+  {
+    id: 'jrpg_ancient_ruins',
+    label: 'วิหารคริสตัลโบราณ (Crystal Temple Lo-Fi)',
+    desc: 'ฮาร์ป คาลิมบา และเชลโล่ทุ้มลึกสไตล์โบราณสถานเวทมนตร์สุดสงบ',
+    icon: 'castle',
+    category: 'jrpg',
+  },
+  {
+    id: 'jrpg_guild_tavern',
+    label: 'โรงเตี๊ยมกิลด์นักผจญภัย (Tavern Hearth Lo-Fi)',
+    desc: 'หีบเพลงชัก แมนโดลิน และเบสเดินนุ่มๆ บรรยากาศกิลด์อบอุ่นยามบ่าย',
+    icon: 'flame',
+    category: 'jrpg',
+  },
+  {
+    id: 'jrpg_campfire_horizon',
+    label: 'พักแรมใต้หมู่ดาว (Starlit Rest Lo-Fi)',
+    desc: 'กีตาร์ฟิงเกอร์สไตล์และขลุ่ยไม้ละมุน อารมณ์นั่งรอบกองไฟหลังจบเควส',
+    icon: 'tent',
+    category: 'jrpg',
+  },
   // Cafe Jazz & Bossa Nova (6)
   {
     id: 'sanctum',

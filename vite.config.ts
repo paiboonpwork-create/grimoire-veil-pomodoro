@@ -45,7 +45,19 @@ export default defineConfig({
             options: {
               cacheName: 'grimoire-bgm-audio',
               expiration: {
-                maxEntries: 20,
+                maxEntries: 40,
+                maxAgeSeconds: 60 * 60 * 24 * 90,
+              },
+              rangeRequests: true,
+            },
+          },
+          {
+            urlPattern: /\/audio\/ambient\/.*\.mp3$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'grimoire-ambient-audio',
+              expiration: {
+                maxEntries: 30,
                 maxAgeSeconds: 60 * 60 * 24 * 90,
               },
               rangeRequests: true,

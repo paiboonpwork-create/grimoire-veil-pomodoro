@@ -154,7 +154,7 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
         >
           <div>
             <p className="eyebrow">
-              ARCANE SOUNDSTUDIO · {14 + customBgmItems.length} BGM & {40 + customAmbientItems.length} NOISE
+              ARCANE SOUNDSTUDIO · {builtinBgmTracks.length + customBgmItems.length} BGM & {40 + customAmbientItems.length} NOISE
             </p>
             <h2 className="font-display" style={{ fontSize: 23, fontWeight: 700, margin: '2px 0 0' }}>
               {tx(lang, 'เพลงประกอบและคลื่นโฟกัส', 'Music & Focus Soundscapes')}
@@ -166,7 +166,7 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
         </div>
 
         <div style={{ padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14, flex: 1 }}>
-          {/* 1. RPG BGM (14 Studio Tracks + Custom MP3s) */}
+          {/* 1. RPG BGM (24 Studio Tracks + Custom MP3s) */}
           <section className="surface-inset" style={{ padding: 13, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
@@ -175,8 +175,8 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                   <div style={{ fontSize: 13, fontWeight: 700 }}>
                     {tx(
                       lang,
-                      `เพลง Cafe Jazz & Lo-Fi (${14 + customBgmItems.length} บทเพลง)`,
-                      `Cafe Jazz & Lo-Fi BGM (${14 + customBgmItems.length} Tracks)`
+                      `เพลง JRPG Lo-Fi & Cafe Jazz (${builtinBgmTracks.length + customBgmItems.length} บทเพลง)`,
+                      `JRPG Lo-Fi & Cafe Jazz BGM (${builtinBgmTracks.length + customBgmItems.length} Tracks)`
                     )}
                   </div>
                   <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
@@ -237,7 +237,11 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                 const active = bgmCat === c.id;
                 const label =
                   c.id === 'all'
-                    ? tx(lang, `ทั้งหมด (${14 + customBgmItems.length})`, `All (${14 + customBgmItems.length})`)
+                    ? tx(
+                        lang,
+                        `ทั้งหมด (${builtinBgmTracks.length + customBgmItems.length})`,
+                        `All (${builtinBgmTracks.length + customBgmItems.length})`
+                      )
                     : localizeBgmCategory(c.id, c.label, lang);
                 return (
                   <button

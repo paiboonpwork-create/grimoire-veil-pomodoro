@@ -1,7 +1,7 @@
 // =============================================================================
-// REAL STUDIO AUDIO BGM PLAYER (14 MP3 Tracks · Hardware-Decoded · Crossfade)
+// REAL STUDIO AUDIO BGM PLAYER (24 MP3 Tracks · Hardware-Decoded · Crossfade)
 // Replaces procedural Web Audio synth with clean HTML5 <audio> streaming for
-// zero-noise, studio-quality Cafe Jazz, Bossa Nova & Lo-Fi playback offline.
+// zero-noise, studio-quality JRPG Lo-Fi, Cafe Jazz & Bossa playback offline.
 // =============================================================================
 
 import { customAudioStore, isCustomBgmId, type CustomBgmId } from './customAudioStore';
@@ -21,6 +21,17 @@ export type BuiltinBgmTrackId =
   | 'clockwork_observatory'
   | 'boss_sanctum'
   | 'dragon_horizon'
+  // JRPG Lo-Fi Collection (10)
+  | 'jrpg_crystal_prelude'
+  | 'jrpg_town_beginnings'
+  | 'jrpg_twilight_memory'
+  | 'jrpg_chrono_wind'
+  | 'jrpg_rainy_citadel'
+  | 'jrpg_starlight_inn'
+  | 'jrpg_sky_airship'
+  | 'jrpg_ancient_ruins'
+  | 'jrpg_guild_tavern'
+  | 'jrpg_campfire_horizon'
   | 'off';
 
 export type BgmTrackId = BuiltinBgmTrackId | CustomBgmId;
@@ -40,6 +51,17 @@ const TRACK_FILES: Record<Exclude<BuiltinBgmTrackId, 'off'>, string> = {
   clockwork_observatory: 'clockwork_observatory.mp3',
   boss_sanctum: 'boss_sanctum.mp3',
   dragon_horizon: 'dragon_horizon.mp3',
+  // JRPG Lo-Fi Collection (10)
+  jrpg_crystal_prelude: 'jrpg_crystal_prelude.mp3',
+  jrpg_town_beginnings: 'jrpg_town_beginnings.mp3',
+  jrpg_twilight_memory: 'jrpg_twilight_memory.mp3',
+  jrpg_chrono_wind: 'jrpg_chrono_wind.mp3',
+  jrpg_rainy_citadel: 'jrpg_rainy_citadel.mp3',
+  jrpg_starlight_inn: 'jrpg_starlight_inn.mp3',
+  jrpg_sky_airship: 'jrpg_sky_airship.mp3',
+  jrpg_ancient_ruins: 'jrpg_ancient_ruins.mp3',
+  jrpg_guild_tavern: 'jrpg_guild_tavern.mp3',
+  jrpg_campfire_horizon: 'jrpg_campfire_horizon.mp3',
 };
 
 function resolveTrackUrl(track: Exclude<BuiltinBgmTrackId, 'off'>): string {

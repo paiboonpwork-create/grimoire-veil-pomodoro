@@ -53,6 +53,7 @@ export interface RoadsideRewardEvent {
 }
 
 interface PixelBattleCanvasProps {
+  isVisible?: boolean;
   mageClass: MageClass;
   classRank: ClassRank;
   heroLevel: number;
@@ -174,6 +175,7 @@ const ENEMY_X = 146;
 const ENEMY_FEET_Y = FLOOR_Y_32 + 2;
 
 export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
+  isVisible = true,
   mageClass,
   classRank,
   heroLevel,
@@ -203,19 +205,29 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const innBonusHp = Math.max(0, ((villageLevels?.inn || 1) - 1) * 22);
   const initialMaxHp = 100 + heroLevel * 16 + (classRank - 1) * 25 + innBonusHp;
+  const initialPhase: AdventurePhase = isBreak ? 'inn_rest' : timerRunning ? 'travel' : 'town_idle';
 
   const [hud, setHud] = useState<HudSnapshot>({
-    phase: isBreak ? 'inn_rest' : 'town_idle',
+    phase: initialPhase,
     heroHp: initialMaxHp,
     heroMaxHp: initialMaxHp,
     monsterNameTh: '',
     monsterNameEn: '',
     skirmishWins: 0,
-    logTh: isBreak ? '🛏️ พักผ่อนในโรงแรมหมู่บ้าน ฟื้นฟู HP & Mana...' : '🏡 พร้อมออกเดินทางจากหมู่บ้านเมื่อเริ่มโฟกัส',
-    logEn: isBreak ? '🛏️ Resting at the Village Inn, restoring HP & Mana...' : '🏡 Ready to depart the village when Focus begins',
+    logTh: isBreak
+      ? '🛏️ พักผ่อนในโรงแรมหมู่บ้าน ฟื้นฟู HP & Mana...'
+      : timerRunning
+        ? '🥾 กำลังออกเดินทางบนเส้นทางผจญภัย...'
+        : '🏡 พร้อมออกเดินทางจากหมู่บ้านเมื่อเริ่มโฟกัส',
+    logEn: isBreak
+      ? '🛏️ Resting at the Village Inn, restoring HP & Mana...'
+      : timerRunning
+        ? '🥾 Journeying along the adventure road...'
+        : '🏡 Ready to depart the village when Focus begins',
   });
 
   const propsRef = useRef({
+    isVisible,
     mageClass,
     classRank,
     heroLevel,
@@ -236,6 +248,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     onRoadsideReward,
   });
   propsRef.current = {
+    isVisible,
     mageClass,
     classRank,
     heroLevel,
@@ -301,7 +314,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       return 100 + propsRef.current.heroLevel * 16 + (propsRef.current.classRank - 1) * 25 + Math.max(0, (innLvl - 1) * 22);
     };
 
-    let phase: AdventurePhase = propsRef.current.isBreak ? 'inn_rest' : 'town_idle';
+    let phase: AdventurePhase = propsRef.current.isBreak
+      ? 'inn_rest'
+      : propsRef.current.timerRunning
+        ? 'travel'
+        : 'town_idle';
     let phaseTimer = 0;
     let travelFramesUntilEvent = 320;
     let villageAnchorX = 114;
@@ -474,8 +491,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     };
 
     const renderFrame = () => {
-      tick += 1;
       const {
+        isVisible: visible,
         mageClass: mc,
         classRank: rank,
         encounter: enc,
@@ -492,6 +509,14 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         activeQuestProp: curQuestProp,
         onRoadsideReward: rewardCb,
       } = propsRef.current;
+
+      // Save battery/CPU when another tab is open and no focus/break session is running
+      if (!visible && !running && !breakNow && !finisherTriggerRef.current && !lootTriggerRef.current) {
+        rafId = window.requestAnimationFrame(renderFrame);
+        return;
+      }
+
+      tick += 1;
 
       const isActive = running && !paused && !breakNow;
       const maxHp = calcHeroMaxHp();
@@ -521,6 +546,15 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           latestLogEn = '🚪 Departing the village onto the adventure road!';
           pushHud();
         }
+      } else if (running && !paused && !breakNow && phase === 'town_idle') {
+        // Defense-in-depth: never allow hero to remain stuck in town_idle while focus timer is running
+        prevRunning = true;
+        phase = 'town_depart';
+        phaseTimer = 0;
+        villageAnchorX = 114;
+        latestLogTh = '🚪 ออกจากหมู่บ้าน มุ่งหน้าสู่เส้นทางผจญภัย!';
+        latestLogEn = '🚪 Departing the village onto the adventure road!';
+        pushHud();
       } else if (!running && prevRunning) {
         prevRunning = false;
         if (!breakNow) {
@@ -805,53 +839,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       }
 
       // ──────────────────────────────────────────────────────────────────
-      // RENDER 32-BIT PIXELFORGE SCENE
+      // UPDATE PROJECTILE COMBAT & VFX LIFETIMES (runs even on other tabs!)
       // ──────────────────────────────────────────────────────────────────
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      if (shakeFrames > 0) {
-        const sx = Math.round((Math.random() - 0.5) * 3) * PIXEL_SCALE;
-        const sy = Math.round((Math.random() - 0.5) * 2) * PIXEL_SCALE;
-        ctx.translate(sx, sy);
-      }
-
-      const inTownBackdrop = phase === 'town_idle' || phase === 'inn_rest' || phase === 'village_stop' || phase === 'town_depart';
-      const chapterPal = drawSceneBackdrop32(ctx, enc.chapterId, mode, scrollX, tick, true, Boolean(enc.isEndless));
-
-      // Dynamic 32-Bit Pixel Weather synced to active White Noise / Ambient sound!
-      const weatherKind = resolveSyncedWeather32(Boolean(ambOn), ambSnd || 'off', enc.chapterId);
-      drawSyncedWeather32(ctx, weatherKind, tick, motes, isScrollingRoad, chapterPal.moteColor);
-
-      // Upgradable Village Skyline (Grand Inn + Library + Forge + Herb Garden!)
-      if (inTownBackdrop && villageAnchorX > -100 && villageAnchorX < LOGICAL_W + 100) {
-        drawVillageScene32(ctx, villageAnchorX, FLOOR_Y_32 + 2, tick, phase === 'inn_rest', vLevels);
-      }
-
-      // Roadside Quest Prop OR Scenic Landmark
-      if (phase === 'travel') {
-        if (curQuestProp) {
-          drawTravelProp32(ctx, curQuestProp, questPropX, FLOOR_Y_32 + 2, tick, true);
-        } else {
-          const scenicCycle = Math.floor(scrollX / 220);
-          const scenicOffset = 210 - (scrollX % 220);
-          if (scenicOffset > -20 && scenicOffset < LOGICAL_W + 20) {
-            const scenicKinds: TravelPropKind[] = [
-              'shrine',
-              'campfire_npc',
-              'fountain',
-              'archive',
-              'obelisk',
-              'fairy_tree',
-              'chest',
-              'anvil',
-            ];
-            drawTravelProp32(ctx, scenicKinds[scenicCycle % scenicKinds.length], scenicOffset, FLOOR_Y_32 + 2, tick, false);
-          }
-        }
-      }
-
-      // Footstep dust particles
-      if (heroAction === 'walk' && tick % 14 === 0) {
+      if (visible && heroAction === 'walk' && tick % 14 === 0) {
         const pal = getMagePalette64(mc.id);
         particles.push({
           x: HERO_X - 4,
@@ -865,38 +855,6 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         });
       }
 
-      // Draw Active Arcane Pet Companion trailing behind Hero!
-      if (petId) {
-        drawPet32(ctx, PET_X, HERO_FEET_Y, petId, tick);
-      }
-
-      // Draw 32-Bit Hero Sprite
-      ctx.save();
-      if (heroHitFlash > 0 && heroHitFlash % 2 === 0) {
-        ctx.filter = 'brightness(1.8) saturate(1.8)';
-      }
-      drawHero32(ctx, HERO_X, HERO_FEET_Y, mc.id, rank, heroAction, tick, spell);
-      ctx.restore();
-
-      if (phase === 'inn_rest') {
-        drawVfxFrame32(ctx, 'heal_aura', HERO_X, HERO_FEET_Y - 14, Math.floor(tick / 6) % 8, 30, 0.72);
-      }
-
-      if (shieldFlash > 0) {
-        drawVfxFrame32(ctx, 'heal_aura', HERO_X + 10, HERO_FEET_Y - 14, Math.floor((16 - shieldFlash) / 2), 28, 0.9);
-        lpx(ctx, HERO_X + 16, HERO_FEET_Y - 26, 2, 22, '#fbbf24');
-        lpx(ctx, HERO_X + 17, HERO_FEET_Y - 24, 1, 18, '#fef9c3');
-      }
-
-      if (phase === 'skirmish' && monsterHp > 0) {
-        const enemyAction: 'idle' | 'attack' | 'hurt' =
-          enemyHitFlash > 0 ? 'hurt' : enemyAttackFrames > 0 ? 'attack' : 'idle';
-        drawEnemy32(ctx, monsterX, ENEMY_FEET_Y, monsterSpriteId, enemyAction, enemyHitFlash, tick);
-        const barY = isLargeBossSprite(monsterSpriteId) ? ENEMY_FEET_Y - 52 : ENEMY_FEET_Y - 36;
-        drawMiniHealthBar32(ctx, monsterX, barY, 26, monsterHp / Math.max(1, monsterMaxHp), '#f43f5e');
-      }
-
-      // Update & Draw Projectiles
       for (let i = projectiles.length - 1; i >= 0; i--) {
         const p = projectiles[i];
         p.life -= 1;
@@ -904,7 +862,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         p.x += p.vx;
         p.y += p.vy;
 
-        if (tick % 2 === 0) {
+        if (visible && tick % 2 === 0) {
           particles.push({
             x: p.x,
             y: p.y,
@@ -917,21 +875,22 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           });
         }
 
-        const sz = p.isUltimate ? 26 : 20;
-        drawVfxFrame32(ctx, p.vfxKind, p.x, p.y, Math.floor(p.age / 2) % 8, sz, 1);
-
         if (p.fromEnemy && p.x <= HERO_X + 14) {
           const blocked = Math.random() < 0.28 + (rank - 1) * 0.05;
           if (blocked) {
             shieldFlash = 16;
-            spawnVfxBurst(HERO_X + 14, p.y, 'sparkle', 22, 18);
-            pops.push({ x: HERO_X + 2, y: HERO_FEET_Y - 34, text: 'GUARD', color: '#fef08a', life: 32 });
+            if (visible) {
+              spawnVfxBurst(HERO_X + 14, p.y, 'sparkle', 22, 18);
+              pops.push({ x: HERO_X + 2, y: HERO_FEET_Y - 34, text: 'GUARD', color: '#fef08a', life: 32 });
+            }
           } else {
             heroHitFlash = 12;
             shakeFrames = 4;
             heroHp = Math.max(0, heroHp - p.damage);
-            spawnVfxBurst(HERO_X + 4, p.y, 'hit_impact', 22, 18);
-            pops.push({ x: HERO_X - 4, y: HERO_FEET_Y - 34, text: `-${p.damage}`, color: '#fb7185', life: 36 });
+            if (visible) {
+              spawnVfxBurst(HERO_X + 4, p.y, 'hit_impact', 22, 18);
+              pops.push({ x: HERO_X - 4, y: HERO_FEET_Y - 34, text: `-${p.damage}`, color: '#fb7185', life: 36 });
+            }
             if (heroHp <= 0) {
               projectiles.splice(i, 1);
               enterInnRest(true);
@@ -945,57 +904,159 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           enemyHitFlash = p.isUltimate ? 14 : 10;
           if (p.isUltimate) shakeFrames = 6;
           monsterHp = Math.max(0, monsterHp - p.damage);
-          spawnVfxBurst(monsterX - 4, p.y, p.isUltimate ? 'explosion' : 'hit_impact', p.isUltimate ? 30 : 22, 20);
-          spawnParticles(monsterX - 4, p.y, p.color, p.coreColor, p.isUltimate ? 14 : 9);
-          pops.push({
-            x: monsterX - 10 + Math.random() * 10,
-            y: 36 + Math.random() * 6,
-            text: `-${p.damage}${p.isUltimate ? '!' : ''}`,
-            color: p.isUltimate ? '#fef08a' : p.coreColor,
-            life: 34,
-          });
+          if (visible) {
+            spawnVfxBurst(monsterX - 4, p.y, p.isUltimate ? 'explosion' : 'hit_impact', p.isUltimate ? 30 : 22, 20);
+            spawnParticles(monsterX - 4, p.y, p.color, p.coreColor, p.isUltimate ? 14 : 9);
+            pops.push({
+              x: monsterX - 10 + Math.random() * 10,
+              y: 36 + Math.random() * 6,
+              text: `-${p.damage}${p.isUltimate ? '!' : ''}`,
+              color: p.isUltimate ? '#fef08a' : p.coreColor,
+              life: 34,
+            });
+          }
           projectiles.splice(i, 1);
         } else if (p.life <= 0) {
           projectiles.splice(i, 1);
         }
       }
 
-      for (let i = bursts.length - 1; i >= 0; i--) {
-        const b = bursts[i];
-        const frameIdx = Math.min(7, Math.floor((b.age / b.maxAge) * 8));
-        drawVfxFrame32(ctx, b.vfxKind, b.x, b.y, frameIdx, b.size, 1);
-        b.age += 1;
-        if (b.age >= b.maxAge) bursts.splice(i, 1);
-      }
+      // ──────────────────────────────────────────────────────────────────
+      // RENDER 32-BIT PIXELFORGE SCENE (only when Focus tab is visible)
+      // ──────────────────────────────────────────────────────────────────
+      if (visible) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        if (shakeFrames > 0) {
+          const sx = Math.round((Math.random() - 0.5) * 3) * PIXEL_SCALE;
+          const sy = Math.round((Math.random() - 0.5) * 2) * PIXEL_SCALE;
+          ctx.translate(sx, sy);
+        }
 
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const pt = particles[i];
-        pt.x += pt.vx;
-        pt.y += pt.vy;
-        pt.life -= 1;
-        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
-        lpx(ctx, pt.x, pt.y, pt.size, pt.size, pt.color);
-        if (pt.life <= 0) particles.splice(i, 1);
-      }
-      ctx.globalAlpha = 1;
+        const inTownBackdrop = phase === 'town_idle' || phase === 'inn_rest' || phase === 'village_stop' || phase === 'town_depart';
+        const chapterPal = drawSceneBackdrop32(ctx, enc.chapterId, mode, scrollX, tick, true, Boolean(enc.isEndless));
 
-      ctx.font = 'bold 12px monospace';
-      for (let i = pops.length - 1; i >= 0; i--) {
-        const pop = pops[i];
-        pop.y -= 0.35;
-        pop.life -= 1;
-        const pxX = Math.round(pop.x * PIXEL_SCALE);
-        const pxY = Math.round(pop.y * PIXEL_SCALE);
-        ctx.globalAlpha = Math.min(1, pop.life / 16);
-        ctx.fillStyle = '#09070f';
-        ctx.fillText(pop.text, pxX + 2, pxY + 2);
-        ctx.fillStyle = pop.color;
-        ctx.fillText(pop.text, pxX, pxY);
-        if (pop.life <= 0) pops.splice(i, 1);
-      }
-      ctx.globalAlpha = 1;
+        // Dynamic 32-Bit Pixel Weather synced to active White Noise / Ambient sound!
+        const weatherKind = resolveSyncedWeather32(Boolean(ambOn), ambSnd || 'off', enc.chapterId);
+        drawSyncedWeather32(ctx, weatherKind, tick, motes, isScrollingRoad, chapterPal.moteColor);
 
-      ctx.restore();
+        // Upgradable Village Skyline (Grand Inn + Library + Forge + Herb Garden!)
+        if (inTownBackdrop && villageAnchorX > -100 && villageAnchorX < LOGICAL_W + 100) {
+          drawVillageScene32(ctx, villageAnchorX, FLOOR_Y_32 + 2, tick, phase === 'inn_rest', vLevels);
+        }
+
+        // Roadside Quest Prop OR Scenic Landmark
+        if (phase === 'travel') {
+          if (curQuestProp) {
+            drawTravelProp32(ctx, curQuestProp, questPropX, FLOOR_Y_32 + 2, tick, true);
+          } else {
+            const scenicCycle = Math.floor(scrollX / 220);
+            const scenicOffset = 210 - (scrollX % 220);
+            if (scenicOffset > -20 && scenicOffset < LOGICAL_W + 20) {
+              const scenicKinds: TravelPropKind[] = [
+                'shrine',
+                'campfire_npc',
+                'fountain',
+                'archive',
+                'obelisk',
+                'fairy_tree',
+                'chest',
+                'anvil',
+              ];
+              drawTravelProp32(ctx, scenicKinds[scenicCycle % scenicKinds.length], scenicOffset, FLOOR_Y_32 + 2, tick, false);
+            }
+          }
+        }
+
+        // Draw Active Arcane Pet Companion trailing behind Hero!
+        if (petId) {
+          drawPet32(ctx, PET_X, HERO_FEET_Y, petId, tick);
+        }
+
+        // Draw 32-Bit Hero Sprite
+        ctx.save();
+        if (heroHitFlash > 0 && heroHitFlash % 2 === 0) {
+          ctx.filter = 'brightness(1.8) saturate(1.8)';
+        }
+        drawHero32(ctx, HERO_X, HERO_FEET_Y, mc.id, rank, heroAction, tick, spell);
+        ctx.restore();
+
+        if (phase === 'inn_rest') {
+          drawVfxFrame32(ctx, 'heal_aura', HERO_X, HERO_FEET_Y - 14, Math.floor(tick / 6) % 8, 30, 0.72);
+        }
+
+        if (shieldFlash > 0) {
+          drawVfxFrame32(ctx, 'heal_aura', HERO_X + 10, HERO_FEET_Y - 14, Math.floor((16 - shieldFlash) / 2), 28, 0.9);
+          lpx(ctx, HERO_X + 16, HERO_FEET_Y - 26, 2, 22, '#fbbf24');
+          lpx(ctx, HERO_X + 17, HERO_FEET_Y - 24, 1, 18, '#fef9c3');
+        }
+
+        if (phase === 'skirmish' && monsterHp > 0) {
+          const enemyAction: 'idle' | 'attack' | 'hurt' =
+            enemyHitFlash > 0 ? 'hurt' : enemyAttackFrames > 0 ? 'attack' : 'idle';
+          drawEnemy32(ctx, monsterX, ENEMY_FEET_Y, monsterSpriteId, enemyAction, enemyHitFlash, tick);
+          const barY = isLargeBossSprite(monsterSpriteId) ? ENEMY_FEET_Y - 52 : ENEMY_FEET_Y - 36;
+          drawMiniHealthBar32(ctx, monsterX, barY, 26, monsterHp / Math.max(1, monsterMaxHp), '#f43f5e');
+        }
+
+        // Draw active projectiles
+        for (let i = 0; i < projectiles.length; i++) {
+          const p = projectiles[i];
+          const sz = p.isUltimate ? 26 : 20;
+          drawVfxFrame32(ctx, p.vfxKind, p.x, p.y, Math.floor(p.age / 2) % 8, sz, 1);
+        }
+
+        for (let i = bursts.length - 1; i >= 0; i--) {
+          const b = bursts[i];
+          const frameIdx = Math.min(7, Math.floor((b.age / b.maxAge) * 8));
+          drawVfxFrame32(ctx, b.vfxKind, b.x, b.y, frameIdx, b.size, 1);
+          b.age += 1;
+          if (b.age >= b.maxAge) bursts.splice(i, 1);
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx;
+          pt.y += pt.vy;
+          pt.life -= 1;
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          lpx(ctx, pt.x, pt.y, pt.size, pt.size, pt.color);
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.font = 'bold 12px monospace';
+        for (let i = pops.length - 1; i >= 0; i--) {
+          const pop = pops[i];
+          pop.y -= 0.35;
+          pop.life -= 1;
+          const pxX = Math.round(pop.x * PIXEL_SCALE);
+          const pxY = Math.round(pop.y * PIXEL_SCALE);
+          ctx.globalAlpha = Math.min(1, pop.life / 16);
+          ctx.fillStyle = '#09070f';
+          ctx.fillText(pop.text, pxX + 2, pxY + 2);
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, pxX, pxY);
+          if (pop.life <= 0) pops.splice(i, 1);
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+      } else {
+        // Decay any transient visual bursts/particles/pops cleanly while hidden
+        for (let i = bursts.length - 1; i >= 0; i--) {
+          bursts[i].age += 1;
+          if (bursts[i].age >= bursts[i].maxAge) bursts.splice(i, 1);
+        }
+        for (let i = particles.length - 1; i >= 0; i--) {
+          particles[i].life -= 1;
+          if (particles[i].life <= 0) particles.splice(i, 1);
+        }
+        for (let i = pops.length - 1; i >= 0; i--) {
+          pops[i].life -= 1;
+          if (pops[i].life <= 0) pops.splice(i, 1);
+        }
+      }
       rafId = window.requestAnimationFrame(renderFrame);
     };
 

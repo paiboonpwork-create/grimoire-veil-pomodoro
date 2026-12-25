@@ -4,7 +4,7 @@
 [![Latest Release](https://img.shields.io/github/v/release/paiboonpwork-create/grimoire-veil-pomodoro?include_prereleases&style=for-the-badge&label=Release)](https://github.com/paiboonpwork-create/grimoire-veil-pomodoro/releases/tag/latest-android-apk)
 [![Offline First](https://img.shields.io/badge/Offline--First-100%25%20PWA%20%2B%20Android-6366f1?style=for-the-badge)](#)
 
-เกม **RPG Pomodoro** แฟนตาซีจอมเวทย์สำหรับอ่านหนังสือ ทำงาน และฝึกสมาธิ ทำงานได้แบบ **Offline-First 100%** (PWA + Capacitor 8 Android) มาพร้อมกราฟิก **32-Bit Pixel Art (PixelForge)**, **ฉากเดินทางพร้อมเควสเด้งระหว่างโฟกัส**, เพลง **Lo-Fi / Cafe Jazz MP3 คุณภาพสตูดิโอ 14 เพลง**, เสียง **White Noise & บรรยากาศโฟกัส 40 แบบ**, รองรับ **นำเข้าไฟล์ MP3 ส่วนตัว**, สลับธีม **Light / Dark Mode** และรองรับ **ภาษาไทย / ภาษาอังกฤษ (TH / EN)**
+เกม **RPG Pomodoro** แฟนตาซีจอมเวทย์สำหรับอ่านหนังสือ ทำงาน และฝึกสมาธิ ทำงานได้แบบ **Offline-First 100%** (PWA + Capacitor 8 Android) มาพร้อมกราฟิก **32-Bit Pixel Art (PixelForge)**, **ฉากเดินทางพร้อมเควสเด้งระหว่างโฟกัส**, เพลง **JRPG Lo-Fi / Cafe Jazz MP3 คุณภาพสตูดิโอ 24 เพลง**, เสียง **White Noise & บรรยากาศโฟกัส 40 แบบ (รวมไฟล์เสียงบันทึกจริง 22 เสียงวนลูปไร้รอยต่อ)**, รองรับ **นำเข้าไฟล์ MP3 ส่วนตัว**, สลับธีม **Light / Dark Mode** และรองรับ **ภาษาไทย / ภาษาอังกฤษ (TH / EN)**
 
 ---
 
@@ -18,8 +18,8 @@
 
 ### กราฟิก 32-Bit Pixel Art & ฉากผจญภัยอัตโนมัติ (Living RPG Loop)
 - **เอนจิน 32-Bit Pixel Art (122 สไปรต์)** ออกแบบตามแนวทาง [PixelForge (`ervareza/agent-skill-pixel-art`)](https://github.com/ervareza/agent-skill-pixel-art) ด้วย Hue-Shifted Color Ramps, Selective Outlines (`selout`), ท้องฟ้า **4×4 Ordered Bayer Dithering**, พื้น **Seamless 32×32 Terrain Tiles 8 แบบ** และ Scaling แบบ Nearest-Neighbor คมชัดไร้อาการเบลอ
-- **ฉากผจญภัยเดียวไหลลื่นอัตโนมัติ**:
-  - **ออกจากหมู่บ้าน → เดินทางผจญภัย**: เดินออกนอกหมู่บ้านสำรวจเส้นทาง Parallax พร้อมพร็อปข้างทาง 12 ชนิด และ **20 เควสพิเศษเด้งขึ้นมาระหว่างโฟกัส**
+- **ฉากผจญภัยเดียวไหลลื่นอัตโนมัติ (เดินต่อแม้สลับแท็บ)**:
+  - **ออกจากหมู่บ้าน → เดินทางผจญภัย**: เดินออกนอกหมู่บ้านสำรวจเส้นทาง Parallax พร้อมพร็อปข้างทาง 12 ชนิด และ **20 เควสพิเศษเด้งขึ้นมาระหว่างโฟกัส** — สามารถสลับไปดูคลังอาวุธหรือแผนที่ได้โดยที่ตัวละครยังคงเดินและต่อสู้ต่อเนื่องเบื้องหลังแบบประหยัดแบตเตอรี่
   - **มอนสเตอร์ & บอสหลากหลาย 16 สายพันธุ์**: สไลม์เวทย์, ค้างคาวเงา, เห็ดสปอร์, ก็อบลิน, หมาป่าจันทรา, ภูตโคมไฟ, โครงกระดูกรูน, ออร์ค, หีบมิมีคทองคำ, โกเลมหินรูน, อัศวินทมิฬ, แวมไพร์ลอร์ด, ลีช และ **บอสใหญ่ `48×48` 3 ตัว** (มังกรโบราณ, ไฮดร้าสามเศียร, จอมมารแห่งรอยแยก) — ชนะได้รับ **XP, เลเวลอัปกลางทาง, Shards และหินรูน (`🪨`) จริง**
   - **แวะหมู่บ้าน & พักโรงแรม (Inn Rest)**: มีหลอดเลือดฮีโร่ (Hero HP) หากแพ้กลางทางจะวาร์ปกลับเมืองไปพักโรงแรม (`zZZ` + ออร่าฟื้นพลัง) จนเต็ม 100% แล้วออกไปลุยใหม่ทันที (และช่วง Pomodoro Break ก็พักในโรงแรมหมู่บ้านเช่นกัน)
 - **🌦️ สภาพอากาศ 32-Bit ซิงก์กับเสียง White Noise**: เปิดฝนตก/พายุฝน → ฝนตกและฟ้าแลบในฉาก, เปิดพายุหิมะ → หิมะโปรย, เปิดแคมป์ไฟ → สะเก็ดไฟลอยขึ้น, เปิดเสียงอวกาศ/คลื่นสมอง → ดาวตกพาดผ่านท้องฟ้า!
@@ -37,8 +37,10 @@
 - **คลังศาสตราเวทย์ 75 ชิ้น** (อาวุธ 25 · เกราะ 25 · เครื่องราง 25 — รวม 24 ชิ้นดรอปเดินทาง & 21 ชิ้นดรอป Daily Dungeon), **โพชั่น 12 ชนิด**, และ **พรสวรรค์ 10 สาย**
 
 ### ระบบเสียงโฟกัส & นำเข้า MP3 ส่วนตัว (ออฟไลน์ 100%)
-- **เพลงประกอบ BGM สตูดิโอ 14 เพลง** (Lo-Fi, Cafe Jazz, Bossa Nova, Fantasy Study) เล่นแบบ Hardware-Decoded Crossfade นุ่มลื่นไร้เสียงรบกวน
-- **เสียง White Noise & บรรยากาศโฟกัส 40 แบบ** แบ่ง 4 หมวดชัดเจนในกรอบสวยงาม (Color & Acoustic Noises 12 · Brainwaves 6 · Nature & Rain 12 · Cozy Places & Rhythm 10)
+- **เพลงประกอบ BGM สตูดิโอ 24 เพลง** — เพิ่มคอลเลกชัน **JRPG Lo-Fi 10 เพลง** ใหม่ล่าสุด พร้อม Cafe Jazz, Bossa Nova, Study Piano และ Waltz เล่นแบบ Hardware-Decoded Crossfade นุ่มลื่นไร้เสียงรบกวน
+- **เสียง White Noise & บรรยากาศโฟกัส 40 แบบ** แบ่ง 4 หมวดชัดเจนในกรอบสวยงาม:
+  - **ไฟล์เสียงบันทึกจริงระดับสตูดิโอ 22 เสียง** (Nature & Rain 12 + Cozy Places & Rhythm 10) ประมวลผลด้วย **Equal-Power Crossfade Loop 2.0 วินาที** + ปรับสมดุลความดังอัตโนมัติ วนลูปไร้รอยต่อ
+  - **คลื่นเสียงและคลื่นสมอง 18 แบบ** (Color & Acoustic Noises 12 · Binaural Brainwaves & 432Hz 6) สังเคราะห์บริสุทธิ์ด้วย Web Audio API
 - **นำเข้าไฟล์เสียง MP3 ส่วนตัว**: เพิ่มไฟล์ `.mp3` / `.m4a` / `.wav` / `.ogg` จากเครื่องเก็บแบบออฟไลน์ใน IndexedDB เพื่อใช้เป็นทั้ง **BGM** หรือ **White Noise** ได้ทันที
 
 ### ประสบการณ์ใช้งาน Pomodoro & Android
@@ -70,4 +72,4 @@ npm run android:open
 - **Frontend**: React 19, TypeScript, Vite 8, `vite-plugin-pwa` (Workbox Offline Cache)
 - **Mobile**: Capacitor 8 (`@capacitor/app`, `@capacitor/haptics`, `@capacitor/local-notifications`, `@capacitor/status-bar`)
 - **Graphics**: 32-Bit Pixel Art Canvas Engine + PixelForge Sprite Pipeline (122 PNG Sprite Sheets)
-- **Audio**: HTML5 Streaming BGM Engine + Web Audio API Procedural Ambient Engine + IndexedDB Custom Audio Store
+- **Audio**: HTML5 Streaming BGM Engine (24 Studio MP3s) + Seamless Crossfade Web Audio Field-Recording Engine (22 Real MP3s) + Procedural Noise/Binaural Engine (18) + IndexedDB Custom Audio Store
