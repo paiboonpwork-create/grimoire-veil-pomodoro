@@ -164,6 +164,12 @@ export function App() {
   activeQuestRef.current = activeJourneyQuest;
   const sessionOutcomesRef = useRef<JourneyQuestOutcome[]>([]);
   sessionOutcomesRef.current = sessionExpeditionOutcomes;
+  const sessionBossStateRef = useRef<{
+    status: 'none' | 'won' | 'lost';
+    defeatedEncounter: ReturnType<typeof getCurrentEncounter> | null;
+    chestDrop: ChestDropReward | null;
+    totalBossDamageDone: number;
+  }>({ status: 'none', defeatedEncounter: null, chestDrop: null, totalBossDamageDone: 0 });
   const sessionDistanceRef = useRef<number>(0);
   sessionDistanceRef.current = sessionDistanceM;
   const nextQuestCountdownRef = useRef<number>(0);
@@ -395,7 +401,23 @@ export function App() {
 
   const handleRoadsideReward = useCallback(
     (reward: RoadsideRewardEvent) => {
-      if (!reward.won) return;
+      const curLang: AppLanguage = stateRef.current.language === 'en' ? 'en' : 'th';
+
+      if (reward.kind === 'boss_hero_defeated') {
+        sessionBossStateRef.current.status = 'lost';
+        audioEngine.playHit(false);
+        void triggerHaptic('heavy');
+        showToast(
+          tx(
+            curLang,
+            `💀 พลาดท่าให้ ${reward.monsterNameTh}! เกิดใหม่ที่หมู่บ้านแล้ว — รอแก้มือรอบโฟกัสถัดไป`,
+            `💀 Defeated by ${reward.monsterNameEn}! Respawned at Village — retry next session`
+          ),
+          'skull'
+        );
+        return;
+      }
+
       if (reward.kind === 'magic_fountain') {
         const gain = Math.max(0, reward.manaGain || 0);
         if (gain > 0) {
@@ -407,9 +429,126 @@ export function App() {
         }
         return;
       }
+
+      if (reward.kind === 'roadside_loot') {
+        let leveledUpTo: number | null = null;
+        setState((prev) => {
+          const beforeLvl = prev.level;
+          const next: GameState = {
+            ...prev,
+            shards: prev.shards + (reward.shards || 0),
+            runeStones: (prev.runeStones || 0) + (reward.runeStones || 0),
+            mana: Math.min(prev.maxMana, prev.mana + (reward.manaGain || 0)),
+          };
+          if (reward.xp > 0) applyXpAndLevelUp(next, reward.xp);
+          if (next.level > beforeLvl) leveledUpTo = next.level;
+          return next;
+        });
+        audioEngine.playPotion();
+        if (leveledUpTo !== null) {
+          audioEngine.playLevelUp();
+          showToast(
+            tx(curLang, `🎉 เลเวลอัปกลางทาง! ถึง Lv.${leveledUpTo} แล้ว!`, `🎉 Level Up! Reached Lv.${leveledUpTo}!`),
+            'sparkles'
+          );
+        }
+        return;
+      }
+
+      if (reward.kind === 'boss_hit') {
+        if (sessionBossStateRef.current.status !== 'none') return;
+        const hitDmg = Math.max(1, reward.bossChipDmg || 0);
+        let defeatedNow: ReturnType<typeof getCurrentEncounter> | null = null;
+        let chestDropNow: ChestDropReward | null = null;
+        let leveledUpTo: number | null = null;
+
+        setState((prev) => {
+          if (sessionBossStateRef.current.status !== 'none') return prev;
+          const enc = getCurrentEncounter(prev);
+          const beforeLvl = prev.level;
+          const nextDamage = prev.currentBossDamage + hitDmg;
+          sessionBossStateRef.current.totalBossDamageDone += hitDmg;
+
+          if (nextDamage >= enc.maxHp) {
+            // Mid-Session Stage Boss Victory!
+            const next: GameState = {
+              ...prev,
+              defeatedBossIds: [...prev.defeatedBossIds],
+              bestiaryKills: { ...(prev.bestiaryKills || {}) },
+              potions: { ...prev.potions },
+              shards: prev.shards + enc.rewardShards,
+              runeStones: (prev.runeStones || 0) + 1,
+            };
+            next.bestiaryKills[enc.id] = (next.bestiaryKills[enc.id] || 0) + 1;
+
+            const drop = rollBossChestDrop(enc, curLang);
+            if (drop) {
+              next.totalChestsOpened += 1;
+              if (drop.bonusShards) next.shards += drop.bonusShards;
+              if (drop.potionId) next.potions[drop.potionId] = (next.potions[drop.potionId] || 0) + 1;
+            }
+
+            if (enc.isEndless) {
+              next.endlessFloor += 1;
+              next.endlessClearedCount += 1;
+              next.currentBossDamage = 0;
+            } else {
+              if (!next.defeatedBossIds.includes(enc.id)) {
+                next.defeatedBossIds.push(enc.id);
+              }
+              const totalEnc = getAllEncountersFlat().length;
+              if (next.currentEncounterIndex < totalEnc - 1) {
+                next.currentEncounterIndex += 1;
+                next.currentBossDamage = 0;
+                const nextEnc = getCurrentEncounter(next);
+                next.selectedChapterId = nextEnc.chapterId;
+              } else {
+                next.currentBossDamage = 0;
+                next.selectedChapterId = 99;
+              }
+            }
+
+            applyXpAndLevelUp(next, enc.rewardXp);
+            if (next.level > beforeLvl) leveledUpTo = next.level;
+
+            defeatedNow = enc;
+            chestDropNow = drop;
+            sessionBossStateRef.current.status = 'won';
+            sessionBossStateRef.current.defeatedEncounter = enc;
+            sessionBossStateRef.current.chestDrop = drop;
+            return next;
+          }
+
+          return {
+            ...prev,
+            currentBossDamage: nextDamage,
+          };
+        });
+
+        if (defeatedNow) {
+          const dEnc = defeatedNow as ReturnType<typeof getCurrentEncounter>;
+          const dName = localizeEncounter(dEnc, curLang).name;
+          audioEngine.playBossDefeat();
+          void triggerHaptic('success');
+          showToast(
+            tx(
+              curLang,
+              `🏆 พิชิต ${dName} สำเร็จ! +${dEnc.rewardXp} XP +${dEnc.rewardShards}✦ กำลังเดินกลับหมู่บ้าน!`,
+              `🏆 Defeated ${dName}! +${dEnc.rewardXp} XP +${dEnc.rewardShards}✦ Returning to village!`
+            ),
+            'crown'
+          );
+          void chestDropNow;
+        } else if (leveledUpTo !== null) {
+          audioEngine.playLevelUp();
+        }
+        return;
+      }
+
+      if (!reward.won) return;
+      // Roadside skirmish: awards XP, Shards, RuneStones & Pet XP — NEVER chips Stage Boss HP while traveling!
       let leveledUpTo: number | null = null;
       setState((prev) => {
-        const enc = getCurrentEncounter(prev);
         const beforeLvl = prev.level;
         const nextPetXp = { ...(prev.petXp || {}) };
         if (prev.activePetId) {
@@ -422,7 +561,6 @@ export function App() {
           mana: Math.min(prev.maxMana, prev.mana + (reward.manaGain || 0)),
           roadsideKills: (prev.roadsideKills || 0) + 1,
           petXp: nextPetXp,
-          currentBossDamage: Math.min(Math.max(0, enc.maxHp - 1), prev.currentBossDamage + reward.bossChipDmg),
         };
         if (reward.xp > 0) {
           applyXpAndLevelUp(next, reward.xp);
@@ -433,7 +571,6 @@ export function App() {
         return next;
       });
       if (leveledUpTo !== null) {
-        const curLang: AppLanguage = stateRef.current.language === 'en' ? 'en' : 'th';
         audioEngine.playLevelUp();
         void triggerHaptic('success');
         showToast(
@@ -592,49 +729,84 @@ export function App() {
     }
 
     // Combat Damage, Bestiary Kill Tracking & Treasure Chest Drops
-    let defeatedEnc = null;
+    const bossSession = sessionBossStateRef.current;
+    let defeatedEnc: ReturnType<typeof getCurrentEncounter> | null = null;
     let chestDrop: ChestDropReward | null = null;
-    next.currentBossDamage += rewards.damage;
+    let triggerEndFinisher = false;
 
-    if (next.currentBossDamage >= encounter.maxHp) {
-      defeatedEnc = encounter;
-      next.bestiaryKills[encounter.id] = (next.bestiaryKills[encounter.id] || 0) + 1;
-      next.shards += encounter.rewardShards;
-      rewards.xp += encounter.rewardXp;
-      rewards.shards += encounter.rewardShards;
+    if (bossSession.status === 'won') {
+      // Already defeated the Stage Boss live during this focus session!
+      defeatedEnc = bossSession.defeatedEncounter;
+      chestDrop = bossSession.chestDrop;
+      rewards.damage = Math.max(rewards.damage, bossSession.totalBossDamageDone);
+      rewards.notes.push(
+        tx(
+          curLang,
+          '🏆 ปราบบอสประจำด่านกลางรอบสำเร็จ และเดินกลับหมู่บ้านแล้ว!',
+          '🏆 Defeated the Stage Boss live mid-session and returned to village!'
+        )
+      );
+    } else if (bossSession.status === 'lost') {
+      // Hero was knocked out by the boss mid-session -> respawned at village, NO free boss damage at end!
+      rewards.damage = bossSession.totalBossDamageDone;
+      rewards.notes.push(
+        tx(
+          curLang,
+          '💀 พ่ายแพ้ต่อบอสกลางรอบ (เกิดใหม่ที่หมู่บ้านแล้ว · กดโฟกัสรอบถัดไปเพื่อท้าดวลแก้มือ!)',
+          '💀 Knocked out by the Stage Boss (respawned at Village · start next focus session to rematch!)'
+        )
+      );
+    } else {
+      // Still actively fighting or reached finish line -> apply remaining finisher damage to Stage Boss
+      const finisherDmg = Math.max(
+        Math.round(rewards.damage * 0.45),
+        rewards.damage - bossSession.totalBossDamageDone
+      );
+      next.currentBossDamage += finisherDmg;
+      triggerEndFinisher = true;
 
-      chestDrop = rollBossChestDrop(encounter, curLang);
-      if (chestDrop) {
-        next.totalChestsOpened += 1;
-        if (chestDrop.bonusShards) {
-          next.shards += chestDrop.bonusShards;
-          rewards.shards += chestDrop.bonusShards;
-        }
-        if (chestDrop.potionId) {
-          next.potions[chestDrop.potionId] = (next.potions[chestDrop.potionId] || 0) + 1;
-        }
-      }
+      if (next.currentBossDamage >= encounter.maxHp) {
+        defeatedEnc = encounter;
+        next.bestiaryKills[encounter.id] = (next.bestiaryKills[encounter.id] || 0) + 1;
+        next.shards += encounter.rewardShards;
+        rewards.xp += encounter.rewardXp;
+        rewards.shards += encounter.rewardShards;
 
-      if (encounter.isEndless) {
-        next.endlessFloor += 1;
-        next.endlessClearedCount += 1;
-        next.currentBossDamage = 0;
-      } else {
-        if (!next.defeatedBossIds.includes(encounter.id)) {
-          next.defeatedBossIds.push(encounter.id);
+        chestDrop = rollBossChestDrop(encounter, curLang);
+        if (chestDrop) {
+          next.totalChestsOpened += 1;
+          if (chestDrop.bonusShards) {
+            next.shards += chestDrop.bonusShards;
+            rewards.shards += chestDrop.bonusShards;
+          }
+          if (chestDrop.potionId) {
+            next.potions[chestDrop.potionId] = (next.potions[chestDrop.potionId] || 0) + 1;
+          }
         }
-        const totalEnc = getAllEncountersFlat().length;
-        if (next.currentEncounterIndex < totalEnc - 1) {
-          next.currentEncounterIndex += 1;
+
+        if (encounter.isEndless) {
+          next.endlessFloor += 1;
+          next.endlessClearedCount += 1;
           next.currentBossDamage = 0;
-          const nextEnc = getCurrentEncounter(next);
-          next.selectedChapterId = nextEnc.chapterId;
         } else {
-          next.currentBossDamage = 0;
-          next.selectedChapterId = 99;
+          if (!next.defeatedBossIds.includes(encounter.id)) {
+            next.defeatedBossIds.push(encounter.id);
+          }
+          const totalEnc = getAllEncountersFlat().length;
+          if (next.currentEncounterIndex < totalEnc - 1) {
+            next.currentEncounterIndex += 1;
+            next.currentBossDamage = 0;
+            const nextEnc = getCurrentEncounter(next);
+            next.selectedChapterId = nextEnc.chapterId;
+          } else {
+            next.currentBossDamage = 0;
+            next.selectedChapterId = 99;
+          }
         }
       }
     }
+
+    sessionBossStateRef.current = { status: 'none', defeatedEncounter: null, chestDrop: null, totalBossDamageDone: 0 };
 
     const { leveledUp, levelsGained } = applyXpAndLevelUp(next, rewards.xp);
 
@@ -655,7 +827,9 @@ export function App() {
     });
     if (next.recentSessions.length > 15) next.recentSessions.pop();
 
-    setLastHitEffect({ damage: rewards.damage, isCrit: rewards.isCrit, key: Date.now() });
+    if (triggerEndFinisher) {
+      setLastHitEffect({ damage: rewards.damage, isCrit: rewards.isCrit, key: Date.now() });
+    }
     if (defeatedEnc) {
       audioEngine.playBossDefeat();
       void triggerHaptic('success');
@@ -924,6 +1098,7 @@ export function App() {
     void triggerHaptic('medium');
 
     if (mode === 'focus') {
+      sessionBossStateRef.current = { status: 'none', defeatedEncounter: null, chestDrop: null, totalBossDamageDone: 0 };
       setAmbientPreviewing(false);
       setActiveJourneyQuest(null);
       setLatestExpeditionOutcome(null);

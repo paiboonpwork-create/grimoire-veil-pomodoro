@@ -97,7 +97,11 @@ export type TravelPropKind =
   | 'crystal_cave'
   | 'lighthouse'
   | 'portal_gate'
-  | 'magic_fountain';
+  | 'magic_fountain'
+  | 'watchtower'
+  | 'ancient_ruins'
+  | 'waterfall_cliff'
+  | 'lantern_arch';
 
 export type TabId = 'home' | 'focus' | 'journey' | 'armory' | 'profile';
 

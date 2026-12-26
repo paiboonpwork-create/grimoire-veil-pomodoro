@@ -35,6 +35,7 @@ import {
   drawVfxFrame32,
   drawVillageScene32,
   FLOOR_Y_32,
+  getSubZoneInfo32,
   LOGICAL_W,
   lpx,
   PIXEL_SCALE,
@@ -50,7 +51,7 @@ import {
 } from './spellChoreography32';
 
 export interface RoadsideRewardEvent {
-  kind?: 'skirmish' | 'magic_fountain';
+  kind?: 'skirmish' | 'magic_fountain' | 'roadside_loot' | 'boss_hit' | 'boss_hero_defeated';
   xp: number;
   shards: number;
   runeStones: number;
@@ -95,7 +96,17 @@ interface PixelBattleCanvasProps {
   onRoadsideReward?: (reward: RoadsideRewardEvent) => void;
 }
 
-type AdventurePhase = 'town_idle' | 'town_depart' | 'travel' | 'village_stop' | 'fountain_rest' | 'skirmish' | 'stage_boss' | 'inn_rest';
+type AdventurePhase =
+  | 'town_idle'
+  | 'town_depart'
+  | 'travel'
+  | 'village_stop'
+  | 'village_return'
+  | 'loot_stop'
+  | 'fountain_rest'
+  | 'skirmish'
+  | 'stage_boss'
+  | 'inn_rest';
 
 interface WanderingMonsterDef {
   spriteId: Pixel32EnemySpriteId;
@@ -183,6 +194,8 @@ interface HudSnapshot {
   monsterNameTh: string;
   monsterNameEn: string;
   skirmishWins: number;
+  subZoneTh: string;
+  subZoneEn: string;
   logTh: string;
   logEn: string;
 }
@@ -231,6 +244,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   const innBonusHp = Math.max(0, ((villageLevels?.inn || 1) - 1) * 22);
   const initialMaxHp = 100 + heroLevel * 16 + (classRank - 1) * 25 + innBonusHp;
   const initialPhase: AdventurePhase = isBreak ? 'inn_rest' : timerRunning ? 'travel' : 'town_idle';
+  const initZone = getSubZoneInfo32(encounter.chapterId, 0, Boolean(encounter.isEndless));
 
   const [hud, setHud] = useState<HudSnapshot>({
     phase: initialPhase,
@@ -239,6 +253,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     monsterNameTh: '',
     monsterNameEn: '',
     skirmishWins: 0,
+    subZoneTh: initZone.thName,
+    subZoneEn: initZone.enName,
     logTh: isBreak
       ? '🛏️ พักผ่อนในโรงแรมหมู่บ้าน ฟื้นฟู HP & Mana...'
       : timerRunning
@@ -378,8 +394,28 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let monsterShardReward = 3;
     let monsterRuneChance = 0.2;
     let monsterIsStageBoss = false;
+    let sessionBossOutcome: 'none' | 'won' | 'lost' = 'none';
     let finisherShowFrames = 0;
     let finisherSpriteId: Pixel32EnemySpriteId = 'c1_m1';
+
+    let lootPropKind: TravelPropKind = 'chest';
+    let lootPropX = LOGICAL_W + 24;
+    let lootTitleTh = 'หีบสมบัติโบราณ';
+    let lootTitleEn = 'Ancient Chest';
+
+    const LOOT_ASSETS: { prop: TravelPropKind; th: string; en: string; shards: number; xp: number; mp: number; runeChance: number }[] = [
+      { prop: 'chest', th: 'หีบสมบัติโบราณ', en: 'Ancient Chest', shards: 10, xp: 6, mp: 0, runeChance: 0.35 },
+      { prop: 'shrine', th: 'แท่นบูชาเวทย์มนตร์', en: 'Arcane Shrine', shards: 5, xp: 10, mp: 14, runeChance: 0.2 },
+      { prop: 'fairy_tree', th: 'ต้นไม้ภูตแสงดาว', en: 'Starlight Fairy Tree', shards: 8, xp: 8, mp: 18, runeChance: 0.25 },
+      { prop: 'crystal_cave', th: 'ถ้ำคริสตัลรูน', en: 'Runic Crystal Cave', shards: 12, xp: 5, mp: 0, runeChance: 0.55 },
+      { prop: 'fortune_tent', th: 'กระโจมโชคลาภ', en: 'Fortune Pavilion', shards: 11, xp: 9, mp: 8, runeChance: 0.3 },
+      { prop: 'merchant', th: 'พ่อค้าพเนจรใจดี', en: 'Kind Wayfarer Merchant', shards: 9, xp: 7, mp: 10, runeChance: 0.35 },
+      { prop: 'ancient_ruins', th: 'ซากวิหารโบราณ', en: 'Ancient Marble Ruins', shards: 11, xp: 11, mp: 10, runeChance: 0.45 },
+      { prop: 'waterfall_cliff', th: 'ผาน้ำตกศักดิ์สิทธิ์', en: 'Sacred Waterfall Cliff', shards: 7, xp: 8, mp: 22, runeChance: 0.25 },
+      { prop: 'lantern_arch', th: 'ซุ้มโคมไฟนำโชค', en: 'Fortune Lantern Arch', shards: 12, xp: 8, mp: 12, runeChance: 0.35 },
+    ];
+    let activeLootDef = LOOT_ASSETS[0];
+    let lastZoneIdx = -1;
 
     const getStageEncounterSpriteId = (enc: FlatEncounter): Pixel32EnemySpriteId => {
       const artKind: EnemyArtKind =
@@ -490,6 +526,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
 
     const pushHud = () => {
       const maxHp = calcHeroMaxHp();
+      const curZone = getSubZoneInfo32(
+        propsRef.current.encounter.chapterId,
+        scrollX,
+        Boolean(propsRef.current.encounter.isEndless)
+      );
       setHud({
         phase,
         heroHp: Math.max(0, Math.min(maxHp, Math.round(heroHp))),
@@ -497,6 +538,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         monsterNameTh,
         monsterNameEn,
         skirmishWins,
+        subZoneTh: curZone.thName,
+        subZoneEn: curZone.enName,
         logTh: latestLogTh,
         logEn: latestLogEn,
       });
@@ -535,25 +578,6 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     const pickRoadsideMonster = () => {
       const { encounter: enc, heroLevel: lvl, armedDailyDungeonTier: ddTier } = propsRef.current;
 
-      // 25% chance on normal trails to cross paths with the current Stage Encounter patrolling its territory!
-      if (!ddTier && Math.random() < 0.25) {
-        monsterSpriteId = getStageEncounterSpriteId(enc);
-        monsterNameTh = enc.thName;
-        monsterNameEn = enc.name;
-        monsterIsStageBoss = true;
-        const baseHp = 64 + lvl * 11;
-        monsterMaxHp = Math.round(baseHp * 1.15);
-        monsterHp = monsterMaxHp;
-        monsterTrailHp = monsterMaxHp;
-        monsterKnockbackX = 0;
-        enemySquashFrames = 0;
-        monsterAtk = Math.round(13 + lvl * 2.0);
-        monsterXpReward = 9 + Math.floor(lvl * 0.7);
-        monsterShardReward = 7 + Math.floor(lvl * 0.5);
-        monsterRuneChance = 0.35;
-        return;
-      }
-
       monsterIsStageBoss = false;
       let pool = WANDERING_POOL;
       if (ddTier) {
@@ -585,14 +609,18 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       monsterRuneChance = Math.min(1, pick.runeChance + (ddTier ? 0.25 : 0));
     };
 
-    const enterInnRest = (fromDefeat: boolean) => {
+    const enterInnRest = (fromDefeat: boolean, defeatedByBoss = false) => {
       phase = 'inn_rest';
       phaseTimer = 0;
       villageAnchorX = 114;
       projectiles.length = 0;
       activeCasts.length = 0;
       spawnVfxBurst(HERO_X, HERO_FEET_Y - 14, 'portal', 34, 24);
-      if (fromDefeat) {
+      if (defeatedByBoss) {
+        latestLogTh = `💀 ถูก ${monsterNameTh} ตบพ่ายแพ้! เกิดใหม่ที่หมู่บ้าน (รอท้าดวลใหม่รอบหน้า)`;
+        latestLogEn = `💀 Slain by ${monsterNameEn}! Respawned at Village (rematch next focus)`;
+        pops.push({ x: HERO_X - 10, y: HERO_FEET_Y - 34, text: 'RESPAWN', color: '#fb7185', life: 58 });
+      } else if (fromDefeat) {
         latestLogTh = '💫 พลาดท่ากลางทาง! ถอยกลับเมืองพักโรงแรมฟื้น HP...';
         latestLogEn = '💫 Defeated on the road! Retreating to Village Inn...';
         pops.push({ x: HERO_X - 8, y: HERO_FEET_Y - 34, text: 'INN REST', color: '#bae6fd', life: 54 });
@@ -737,6 +765,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       if (running && !prevRunning && !breakNow) {
         prevRunning = true;
         finisherShowFrames = 0;
+        sessionBossOutcome = 'none';
         if (phase === 'town_idle') {
           phase = 'town_depart';
           phaseTimer = 0;
@@ -749,6 +778,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         // Defense-in-depth: never allow hero to remain stuck in town_idle while focus timer is running
         prevRunning = true;
         finisherShowFrames = 0;
+        sessionBossOutcome = 'none';
         phase = 'town_depart';
         phaseTimer = 0;
         villageAnchorX = 114;
@@ -761,8 +791,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           phase = 'town_idle';
           villageAnchorX = 114;
           projectiles.length = 0;
-          latestLogTh = '🏡 กลับมารอหน้าหมู่บ้าน พร้อมออกลุยรอบถัดไป';
-          latestLogEn = '🏡 Back at the village gate, ready for the next session';
+          activeCasts.length = 0;
+          latestLogTh = '🏡 จบรอบโฟกัส! กลับเข้าสู่หมู่บ้านอย่างปลอดภัย';
+          latestLogEn = '🏡 Focus complete! Returned safely to the village';
           pushHud();
         }
       }
@@ -831,19 +862,21 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         }
       }
 
-      // Trigger real Stage Encounter Showdown on the map during the finale window of every focus session!
-      const bossFinaleThresholdSec = totSec <= 20 ? 6 : Math.max(25, Math.round(totSec * 0.2));
-      const inBossFinaleWindow =
+      // Trigger real Stage Boss Encounter ONCE per focus session (never again if already won or lost this session!)
+      const elapsedRatio = totSec > 0 ? (totSec - remSec) / totSec : 0;
+      const bossTriggerReady =
+        sessionBossOutcome === 'none' &&
         isActive &&
         totSec > 0 &&
         remSec > 0 &&
-        remSec <= bossFinaleThresholdSec &&
-        !curQuestProp;
+        !curQuestProp &&
+        (totSec <= 20 ? elapsedRatio >= 0.3 : elapsedRatio >= 0.45);
 
       if (
-        inBossFinaleWindow &&
+        bossTriggerReady &&
         phase !== 'stage_boss' &&
-        phase !== 'inn_rest'
+        phase !== 'inn_rest' &&
+        phase !== 'village_return'
       ) {
         phase = 'stage_boss';
         phaseTimer = 0;
@@ -857,13 +890,15 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         monsterX = LOGICAL_W + 24;
         monsterKnockbackX = 0;
         enemySquashFrames = 0;
-        monsterAtk = Math.round(11 + propsRef.current.heroLevel * 1.8);
+        // Stage boss attack scales with chapter & boss tier so real defeat is possible if under-leveled/low HP
+        const tierAtkBonus = enc.tier === 'boss' ? 1.35 : enc.tier === 'miniboss' ? 1.2 : enc.tier === 'elite' ? 1.1 : 1.0;
+        monsterAtk = Math.round((13 + enc.chapterId * 3.5 + propsRef.current.heroLevel * 1.6) * tierAtkBonus);
         attackCooldown = 28;
         petAttackCooldown = 68;
-        enemyCounterCooldown = 76;
+        enemyCounterCooldown = 70;
         projectiles.length = 0;
-        latestLogTh = `👹 พบอสูรประจำด่าน! ${enc.thName} ปรากฏตัวขวางทาง — ปะทะปิดฉาก!`;
-        latestLogEn = `👹 Stage Boss Appeared! ${enc.name} blocks the path — Final Showdown!`;
+        latestLogTh = `👹 พบอสูรประจำด่าน! ${enc.thName} ปรากฏตัวขวางทาง — เข้าต่อสู้!`;
+        latestLogEn = `👹 Stage Boss Appeared! ${enc.name} blocks the path — Battle!`;
         pushHud();
       }
 
@@ -935,6 +970,18 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 latestLogTh = '🏡 เจอหมู่บ้านข้างทาง! กำลังแวะพักเติมพลัง...';
                 latestLogEn = '🏡 Spotted a roadside village! Stopping to rest...';
                 pushHud();
+              } else if (sessionBossOutcome === 'won' && roll < 0.7) {
+                // Post-Boss Victory Patrol: discover roadside Treasure/Shrine/Merchant Loot Assets!
+                activeLootDef = LOOT_ASSETS[Math.floor(Math.random() * LOOT_ASSETS.length)];
+                lootPropKind = activeLootDef.prop;
+                lootTitleTh = activeLootDef.th;
+                lootTitleEn = activeLootDef.en;
+                lootPropX = LOGICAL_W + 22;
+                phase = 'loot_stop';
+                phaseTimer = 0;
+                latestLogTh = `🎁 พบ ${lootTitleTh} กลางทาง! กำลังแวะเก็บของรางวัล...`;
+                latestLogEn = `🎁 Discovered ${lootTitleEn} on the road! Collecting loot...`;
+                pushHud();
               } else if (roll < fountainChance) {
                 phase = 'fountain_rest';
                 phaseTimer = 0;
@@ -948,6 +995,18 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 villageAnchorX = LOGICAL_W + 64;
                 latestLogTh = '🏡 เจอหมู่บ้านข้างทาง! กำลังแวะพักเติมพลัง...';
                 latestLogEn = '🏡 Spotted a roadside village! Stopping to rest...';
+                pushHud();
+              } else if (sessionBossOutcome === 'won') {
+                // Peaceful patrol after winning: pick another loot asset instead of heavy combat
+                activeLootDef = LOOT_ASSETS[Math.floor(Math.random() * LOOT_ASSETS.length)];
+                lootPropKind = activeLootDef.prop;
+                lootTitleTh = activeLootDef.th;
+                lootTitleEn = activeLootDef.en;
+                lootPropX = LOGICAL_W + 22;
+                phase = 'loot_stop';
+                phaseTimer = 0;
+                latestLogTh = `🎁 พบ ${lootTitleTh} กลางทาง! กำลังแวะเก็บของรางวัล...`;
+                latestLogEn = `🎁 Discovered ${lootTitleEn} on the road! Collecting loot...`;
                 pushHud();
               } else {
                 pickRoadsideMonster();
@@ -965,6 +1024,91 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           }
         } else if (curQuestProp && questPropX > 138) {
           questPropX = Math.max(138, questPropX - 1.3);
+        }
+      } else if (phase === 'loot_stop') {
+        if (isActive) {
+          if (lootPropX > 118) {
+            isScrollingRoad = true;
+            heroAction = 'walk';
+            scrollX += 0.74;
+            lootPropX = Math.max(118, lootPropX - 1.15);
+          } else {
+            phaseTimer += 1;
+            heroAction = phaseTimer >= 16 && phaseTimer <= 75 ? 'cast' : 'idle';
+            if (phaseTimer === 24) {
+              const droppedRune = Math.random() < activeLootDef.runeChance ? 1 : 0;
+              spawnVfxBurst(lootPropX, FLOOR_Y_32 - 16, 'coin_spin', 28, 28);
+              spawnVfxBurst(lootPropX, FLOOR_Y_32 - 20, 'sparkle', 34, 26);
+              spawnParticles(lootPropX, FLOOR_Y_32 - 14, '#fbbf24', '#38bdf8', 16);
+              const popParts = [
+                activeLootDef.shards > 0 ? `+${activeLootDef.shards}✦` : '',
+                activeLootDef.xp > 0 ? `+${activeLootDef.xp}XP` : '',
+                activeLootDef.mp > 0 ? `+${activeLootDef.mp}MP` : '',
+                droppedRune ? '+1🪨' : '',
+              ]
+                .filter(Boolean)
+                .join(' ');
+              pops.push({ x: HERO_X + 6, y: HERO_FEET_Y - 36, text: popParts, color: '#fef08a', life: 56 });
+              latestLogTh = `🎁 เก็บของจาก ${lootTitleTh}! (${popParts})`;
+              latestLogEn = `🎁 Looted ${lootTitleEn}! (${popParts})`;
+              pushHud();
+              if (rewardCb) {
+                rewardCb({
+                  kind: 'roadside_loot',
+                  xp: activeLootDef.xp,
+                  shards: activeLootDef.shards,
+                  runeStones: droppedRune,
+                  manaGain: activeLootDef.mp,
+                  bossChipDmg: 0,
+                  monsterNameTh: lootTitleTh,
+                  monsterNameEn: lootTitleEn,
+                  won: true,
+                });
+              }
+            }
+            if (phaseTimer > 140) {
+              phase = 'travel';
+              phaseTimer = 0;
+              travelFramesUntilEvent = 220 + Math.floor(Math.random() * 140);
+              latestLogTh = '🥾 ออกเดินสำรวจหาสมบัติต่อ...';
+              latestLogEn = '🥾 Strolling along the road for more treasures...';
+              pushHud();
+            }
+          }
+        }
+      } else if (phase === 'village_return') {
+        if (isActive) {
+          if (villageAnchorX > 114) {
+            isScrollingRoad = true;
+            heroAction = 'walk';
+            scrollX += 0.78;
+            villageAnchorX = Math.max(114, villageAnchorX - 1.05);
+          } else {
+            phaseTimer += 1;
+            heroAction = 'idle';
+            if (phaseTimer === 20) {
+              heroHp = maxHp;
+              spawnVfxBurst(HERO_X, HERO_FEET_Y - 16, 'heal_aura', 34, 28);
+              spawnVfxBurst(HERO_X + 4, HERO_FEET_Y - 22, 'sparkle', 34, 26);
+              pops.push({ x: HERO_X - 8, y: HERO_FEET_Y - 36, text: 'VICTORY!', color: '#fef08a', life: 54 });
+              latestLogTh =
+                remSec > 12
+                  ? '🏡 กลับถึงหมู่บ้านฉลองชัยแล้ว! พักสักครู่แล้วออกเดินเก็บสมบัติต่อ'
+                  : '🏡 กลับถึงหมู่บ้านอย่างปลอดภัย รอครบเวลาโฟกัส!';
+              latestLogEn =
+                remSec > 12
+                  ? '🏡 Returned to village victorious! Heading out for loot shortly'
+                  : '🏡 Safely home in the village until focus ends!';
+              pushHud();
+            }
+            if (phaseTimer > 145 && remSec > 12) {
+              phase = 'town_depart';
+              phaseTimer = 0;
+              latestLogTh = '🎁 ยังมีเวลาเหลือ! ออกเดินสำรวจหาสมบัติและน้ำพุต่อ...';
+              latestLogEn = '🎁 Time to spare! Exploring the road for loot & fountains...';
+              pushHud();
+            }
+          }
         }
       } else if (phase === 'fountain_rest') {
         if (isActive) {
@@ -1084,10 +1228,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 pushHud();
                 if (rewardCb) {
                   rewardCb({
+                    kind: 'skirmish',
                     xp: monsterXpReward,
                     shards: monsterShardReward,
                     runeStones: droppedRune,
-                    bossChipDmg: Math.max(2, Math.round(monsterXpReward * 0.45)),
+                    bossChipDmg: 0,
                     monsterNameTh,
                     monsterNameEn,
                     won: true,
@@ -1151,18 +1296,42 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           }
         }
       } else if (phase === 'stage_boss') {
-        // Keep stage boss sprite & real remaining HP synced while battling toward the focus finisher!
-        monsterSpriteId = getStageEncounterSpriteId(enc);
-        monsterNameTh = enc.thName;
-        monsterNameEn = enc.name;
-        monsterIsStageBoss = true;
-        monsterMaxHp = Math.max(1, enc.maxHp);
-        monsterHp = Math.max(1, enc.maxHp - curBossDmg);
-
         if (isActive) {
           if (monsterX > ENEMY_X) {
             monsterX = Math.max(ENEMY_X, monsterX - 1.8);
             heroAction = 'idle';
+          } else if (monsterHp <= 0 || sessionBossOutcome === 'won') {
+            // Stage Boss Defeated Live! Celebrate -> walk back to village!
+            phaseTimer += 1;
+            heroAction = 'idle';
+            if (phaseTimer === 1) {
+              sessionBossOutcome = 'won';
+              skirmishWins += 1;
+              projectiles.length = 0;
+              activeCasts.length = 0;
+              triggerGameFeel('large');
+              spawnVfxBurst(monsterX, ENEMY_FEET_Y - 18, 'explosion', 44, 28);
+              spawnVfxBurst(monsterX, ENEMY_FEET_Y - 24, 'coin_spin', 30, 30);
+              spawnParticles(monsterX, ENEMY_FEET_Y - 16, '#fbbf24', '#38bdf8', 22);
+              pops.push({
+                x: monsterX - 24,
+                y: 26,
+                text: 'BOSS SLAIN!',
+                color: '#fef08a',
+                life: 64,
+                maxLife: 64,
+                isBig: true,
+              });
+              latestLogTh = `🏆 ปราบ ${monsterNameTh} สำเร็จ! กำลังเดินทางกลับหมู่บ้าน...`;
+              latestLogEn = `🏆 Defeated ${monsterNameEn}! Marching back to the village...`;
+              pushHud();
+            }
+            if (phaseTimer > 76) {
+              phase = 'village_return';
+              phaseTimer = 0;
+              villageAnchorX = LOGICAL_W + 64;
+              pushHud();
+            }
           } else {
             heroAction = castAnimFrames > 0 ? 'cast' : 'idle';
             attackCooldown -= 1;
@@ -1203,11 +1372,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 color: '#f43f5e',
                 coreColor: '#fef08a',
                 fromEnemy: true,
-                damage: Math.max(7, Math.round(monsterAtk * 0.7)),
+                damage: Math.max(9, Math.round(monsterAtk * (0.85 + Math.random() * 0.35))),
                 life: 60,
                 age: 0,
               });
-              enemyCounterCooldown = 86 + Math.floor(Math.random() * 28);
+              enemyCounterCooldown = 78 + Math.floor(Math.random() * 28);
             }
           }
         }
@@ -1291,16 +1460,30 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             } else {
               heroHitFlash = 12;
               triggerGameFeel('small');
-              // During final Stage Boss showdown, hold hero HP at 18% minimum so climax doesn't abruptly retreat
-              const hpFloor = phase === 'stage_boss' ? Math.max(10, Math.round(maxHp * 0.18)) : 0;
-              heroHp = Math.max(hpFloor, heroHp - p.damage);
+              heroHp = Math.max(0, heroHp - p.damage);
               if (visible) {
                 spawnVfxBurst(HERO_X + 4, p.y, 'hit_impact', 22, 18);
                 pops.push({ x: HERO_X - 4, y: HERO_FEET_Y - 34, vx: -0.2, vy: -0.75, gravity: 0.028, text: `-${p.damage}`, color: '#fb7185', life: 36, maxLife: 36 });
               }
               if (heroHp <= 0) {
+                const diedToBoss = phase === 'stage_boss';
                 projectiles.splice(i, 1);
-                enterInnRest(true);
+                if (diedToBoss) {
+                  sessionBossOutcome = 'lost';
+                  if (rewardCb) {
+                    rewardCb({
+                      kind: 'boss_hero_defeated',
+                      xp: 0,
+                      shards: 0,
+                      runeStones: 0,
+                      bossChipDmg: 0,
+                      monsterNameTh,
+                      monsterNameEn,
+                      won: false,
+                    });
+                  }
+                }
+                enterInnRest(true, diedToBoss);
                 break;
               } else {
                 pushHud();
@@ -1312,8 +1495,19 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             monsterKnockbackX = Math.min(8, monsterKnockbackX + (p.isUltimate ? 5 : 2.5));
             enemySquashFrames = 8;
             triggerGameFeel(p.isUltimate ? 'large' : 'small');
-            if (phase === 'skirmish') {
-              monsterHp = Math.max(0, monsterHp - p.damage);
+            const appliedDmg = phase === 'stage_boss' ? Math.max(2, Math.round(p.damage * 0.28)) : p.damage;
+            monsterHp = Math.max(0, monsterHp - appliedDmg);
+            if (phase === 'stage_boss' && rewardCb && sessionBossOutcome === 'none') {
+              rewardCb({
+                kind: 'boss_hit',
+                xp: 0,
+                shards: 0,
+                runeStones: 0,
+                bossChipDmg: appliedDmg,
+                monsterNameTh,
+                monsterNameEn,
+                won: true,
+              });
             }
             if (visible) {
               spawnVfxBurst(monsterX - 4, p.y, p.isUltimate ? 'explosion' : 'hit_impact', p.isUltimate ? 30 : 22, 20);
@@ -1324,7 +1518,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 vx: (Math.random() - 0.3) * 0.45,
                 vy: -0.85,
                 gravity: 0.032,
-                text: `-${p.damage}${p.isUltimate ? '!' : ''}`,
+                text: `-${appliedDmg}${p.isUltimate ? '!' : ''}`,
                 color: p.isUltimate ? '#fef08a' : p.coreColor,
                 life: 36,
                 maxLife: 36,
@@ -1351,8 +1545,19 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               monsterKnockbackX = Math.min(10, monsterKnockbackX + (c.tier >= 3 || c.isCrit ? 6.5 : 3.5));
               enemySquashFrames = c.tier >= 3 || c.isCrit ? 11 : 7;
               triggerGameFeel(c.tier >= 3 || c.isCrit ? 'large' : c.tier >= 2 ? 'medium' : 'small');
-              if (phase === 'skirmish') {
-                monsterHp = Math.max(0, monsterHp - c.damage);
+              const appliedDmg = phase === 'stage_boss' ? Math.max(5, Math.round(c.damage * 0.32)) : c.damage;
+              monsterHp = Math.max(0, monsterHp - appliedDmg);
+              if (phase === 'stage_boss' && rewardCb && sessionBossOutcome === 'none') {
+                rewardCb({
+                  kind: 'boss_hit',
+                  xp: 0,
+                  shards: 0,
+                  runeStones: 0,
+                  bossChipDmg: appliedDmg,
+                  monsterNameTh,
+                  monsterNameEn,
+                  won: true,
+                });
               }
               if (visible) {
                 spawnParticles(c.targetX - 2, ENEMY_FEET_Y - 14, c.color, c.coreColor, c.tier >= 3 ? 18 : c.isCrit ? 14 : 9);
@@ -1362,7 +1567,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                   vx: 0.2 + Math.random() * 0.35,
                   vy: c.isCrit || c.tier >= 3 ? -1.1 : -0.8,
                   gravity: 0.034,
-                  text: `-${c.damage}${c.isCrit ? '!' : ''}`,
+                  text: `-${appliedDmg}${c.isCrit ? '!' : ''}`,
                   color: c.tier >= 4 || c.isCrit ? '#fef08a' : c.coreColor,
                   life: 40,
                   maxLife: 40,
@@ -1390,7 +1595,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           ctx.translate(sx, sy);
         }
 
-        const inTownBackdrop = phase === 'town_idle' || phase === 'inn_rest' || phase === 'village_stop' || phase === 'town_depart';
+        const inTownBackdrop =
+          phase === 'town_idle' ||
+          phase === 'inn_rest' ||
+          phase === 'village_stop' ||
+          phase === 'village_return' ||
+          phase === 'town_depart';
         const chapterPal = drawSceneBackdrop32(ctx, enc.chapterId, mode, scrollX, tick, true, Boolean(enc.isEndless));
 
         // Dynamic 32-Bit Pixel Weather synced to active White Noise / Ambient sound!
@@ -1402,7 +1612,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           drawVillageScene32(ctx, villageAnchorX, FLOOR_Y_32 + 2, tick, phase === 'inn_rest', vLevels);
         }
 
-        // Roadside Quest Prop, Active Magic Fountain, OR Scenic Landmark
+        // Roadside Quest Prop, Active Magic Fountain, Post-Boss Loot Asset, OR Scenic Landmark
         if (phase === 'fountain_rest') {
           drawTravelProp32(ctx, 'magic_fountain', fountainX, FLOOR_Y_32 + 2, tick, false);
           if (fountainX <= 118 && phaseTimer >= 16 && phaseTimer <= 105) {
@@ -1412,31 +1622,44 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             lpx(ctx, HERO_X + 12, HERO_FEET_Y - 16, Math.max(6, fountainX - HERO_X - 20), 1, '#e0f2fe');
             ctx.restore();
           }
+        } else if (phase === 'loot_stop') {
+          drawTravelProp32(ctx, lootPropKind, lootPropX, FLOOR_Y_32 + 2, tick, phaseTimer < 24);
         } else if (phase === 'travel') {
+          const curZ = getSubZoneInfo32(enc.chapterId, scrollX, Boolean(enc.isEndless));
+          if (lastZoneIdx !== -1 && curZ.zoneIdx !== lastZoneIdx) {
+            latestLogTh = `🗺️ เข้าสู่โซนใหม่: ${curZ.thName}!`;
+            latestLogEn = `🗺️ Entering new area: ${curZ.enName}!`;
+            pushHud();
+          }
+          lastZoneIdx = curZ.zoneIdx;
+
           if (curQuestProp) {
             drawTravelProp32(ctx, curQuestProp, questPropX, FLOOR_Y_32 + 2, tick, true);
           } else {
-            const scenicCycle = Math.floor(scrollX / 175);
-            const scenicOffset = 205 - (scrollX % 175);
-            if (scenicOffset > -20 && scenicOffset < LOGICAL_W + 20) {
+            const scenicSpacing = 118;
+            const scenicCycle = Math.floor(scrollX / scenicSpacing);
+            const scenicOffset = 212 - (scrollX % scenicSpacing);
+            if (scenicOffset > -36 && scenicOffset < LOGICAL_W + 36) {
               const scenicKinds: TravelPropKind[] = [
-                'magic_fountain',
-                'observatory',
-                'windmill',
-                'stone_bridge',
-                'shrine',
-                'bell_tower',
-                'fortune_tent',
-                'campfire_npc',
-                'crystal_cave',
-                'fountain',
+                'watchtower',
+                'waterfall_cliff',
+                'lantern_arch',
+                'ancient_ruins',
                 'lighthouse',
-                'archive',
-                'portal_gate',
-                'obelisk',
+                'windmill',
+                'observatory',
                 'fairy_tree',
-                'chest',
-                'anvil',
+                'stone_bridge',
+                'bell_tower',
+                'crystal_cave',
+                'portal_gate',
+                'magic_fountain',
+                'fortune_tent',
+                'shrine',
+                'obelisk',
+                'campfire_npc',
+                'fountain',
+                'archive',
               ];
               drawTravelProp32(ctx, scenicKinds[scenicCycle % scenicKinds.length], scenicOffset, FLOOR_Y_32 + 2, tick, false);
             }
@@ -1650,6 +1873,10 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         return { label: tx(lang, `⚔️ ${hud.monsterNameTh}`, `⚔️ ${hud.monsterNameEn}`), bg: 'rgba(244, 63, 94, 0.16)', color: 'var(--text-crimson-accent)' };
       case 'fountain_rest':
         return { label: tx(lang, '⛲ น้ำพุเวทย์มนตร์', '⛲ Magic Fountain'), bg: 'rgba(56, 189, 248, 0.2)', color: 'var(--text-sky-accent, #38bdf8)' };
+      case 'village_return':
+        return { label: tx(lang, '🏡 กลับหมู่บ้าน', '🏡 Returning Home'), bg: 'var(--chip-gold-bg)', color: 'var(--chip-gold-text)' };
+      case 'loot_stop':
+        return { label: tx(lang, '🎁 เก็บสมบัติ', '🎁 Treasure Stop'), bg: 'var(--chip-gold-bg)', color: 'var(--chip-gold-text)' };
       case 'village_stop':
         return { label: tx(lang, '🏡 แวะหมู่บ้าน', '🏡 Village Stop'), bg: 'var(--chip-emerald-bg)', color: 'var(--chip-emerald-text)' };
       case 'town_depart':
@@ -1742,8 +1969,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           <div className="tabular-nums" style={{ fontSize: 10, fontWeight: 800, color: 'var(--text-gold-accent)' }}>
             {weatherIcon} ⚔️{hud.skirmishWins}
           </div>
-          <div style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 600 }}>
-            {tx(lang, `บทที่ ${encounter.chapterRoman}`, `Ch.${encounter.chapterRoman}`)}
+          <div style={{ fontSize: 8.5, color: 'var(--text-muted)', fontWeight: 600, maxWidth: 96, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {tx(lang, `บท ${encounter.chapterRoman} · ${hud.subZoneTh}`, `Ch.${encounter.chapterRoman} · ${hud.subZoneEn}`)}
           </div>
         </div>
       </div>

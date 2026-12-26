@@ -325,6 +325,13 @@ export function preloadCorePixel32Assets(
     'crystal_cave',
     'lighthouse',
     'portal_gate',
+    'watchtower',
+    'ancient_ruins',
+    'waterfall_cliff',
+    'lantern_arch',
+    'fairy_tree',
+    'shrine',
+    'obelisk',
   ];
   for (const p of scenicLandmarks) getPropSprite(p);
 
