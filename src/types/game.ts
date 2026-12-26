@@ -58,7 +58,15 @@ export type TalentId =
   | 'treasure_hunter'
   | 'expedition_stride'
   | 'alchemist_mastery'
-  | 'arcane_endurance';
+  | 'arcane_endurance'
+  | 'blood_pact'
+  | 'chaos_dice'
+  | 'echo_cast'
+  | 'night_owl_curse'
+  | 'mimic_whisper'
+  | 'reality_glitch';
+
+export type TalentBranchId = 'wrath' | 'arcana' | 'fortune' | 'apex';
 
 export type TimerMode = 'focus' | 'shortBreak' | 'longBreak';
 
@@ -224,6 +232,12 @@ export interface TalentDef {
   desc: string;
   maxRank: number;
   icon: string;
+  branch: TalentBranchId;
+  tier: 1 | 2 | 3 | 4 | 5 | 6;
+  requires?: TalentId[];
+  minTotalSp?: number;
+  isExotic?: boolean;
+  emoji?: string;
 }
 
 export interface FocusTask {

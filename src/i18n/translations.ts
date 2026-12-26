@@ -571,6 +571,12 @@ const EN_TALENT_DESC: Record<TalentId, string> = {
   expedition_stride: 'Triggers Journey Quests more often & adds +4% XP/Damage per rank on travel',
   alchemist_mastery: 'Boosts Potion buffs +15% & Journey Potion drop chance +8% per rank',
   arcane_endurance: 'For 25+ min sessions, grants +5% XP, Damage & Shards per rank',
+  blood_pact: 'Exotic: Sacrifices 20% Mana (up to 25 MP) on finish for +2.5/+4/+6 true DMG per MP!',
+  chaos_dice: 'Exotic: Rolls a 1–6 fate die on finish! 1 = +12 MP, 2–4 = +15% DMG/XP, 5–6 = Jackpot x1.45–1.85 DMG + Shards!',
+  echo_cast: 'Exotic: 20%/35%/50% chance to double-cast finish strike for +45% bonus DMG & +25% XP!',
+  night_owl_curse: 'Exotic: Reacts to real clock! Night (21–05h) +18%/32%/48% XP · Dawn (05–09h) +18%/32%/48% DMG & MP · Day +8–22% Shards.',
+  mimic_whisper: 'Exotic: Speak Mimic! 25%/45%/65% chance to DOUBLE Journey Quest rewards + +12–36% Rune Stone drop!',
+  reality_glitch: 'Mythic Keystone: Permanent +12% XP/DMG/Shards & 30% Paradox Rift chance (Guaranteed Crit +30 MP +25 Shards + Rune chance)!',
 };
 
 export function localizeTalent(tal: TalentDef, lang: AppLanguage): { name: string; desc: string } {

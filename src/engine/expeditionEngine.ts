@@ -1311,9 +1311,22 @@ export function resolveJourneyQuestChoice(
   }
 
   let bonusShards = randInt(effectiveChoice.bonusShardsRange[0], effectiveChoice.bonusShardsRange[1]) + treasureRank * 4;
-  const bonusXp = randInt(effectiveChoice.bonusXpRange[0], effectiveChoice.bonusXpRange[1]);
-  const bonusMana = randInt(effectiveChoice.bonusManaRange[0], effectiveChoice.bonusManaRange[1]);
+  let bonusXp = randInt(effectiveChoice.bonusXpRange[0], effectiveChoice.bonusXpRange[1]);
+  let bonusMana = randInt(effectiveChoice.bonusManaRange[0], effectiveChoice.bonusManaRange[1]);
   const bonusDamage = randInt(effectiveChoice.bonusDamageRange[0], effectiveChoice.bonusDamageRange[1]);
+
+  // Exotic Talent: Mimic Whisperer — chance to double Journey Quest Shards/XP/Mana
+  const mimicRank = state.talents.mimic_whisper || 0;
+  let mimicDoubled = false;
+  if (mimicRank > 0) {
+    const mimicChance = [0, 0.25, 0.45, 0.65][mimicRank] || 0.25;
+    if (Math.random() < mimicChance) {
+      bonusShards *= 2;
+      bonusXp *= 2;
+      bonusMana *= 2;
+      mimicDoubled = true;
+    }
+  }
 
   // If player rolled a gear drop when they ALREADY own every item, grant a generous Shard jackpot instead!
   if (!droppedItem && Math.random() < gearChance * 0.35 && ARMORY_ITEMS.every((i) => state.ownedItems.includes(i.id))) {
@@ -1321,6 +1334,9 @@ export function resolveJourneyQuestChoice(
   }
 
   const parts: string[] = [];
+  if (mimicDoubled) {
+    parts.push(tx(lang, '👾 ภาษาหีบปีศาจ! รางวัลเควสคูณ 2!', '👾 Mimic Whisperer! Quest rewards DOUBLED!'));
+  }
   if (droppedItem) {
     const loc = localizeArmoryItem(droppedItem, lang);
     parts.push(tx(lang, `🎁 ได้รับอุปกรณ์ [${droppedItem.rarity}] ${loc.name}!`, `🎁 Discovered [${droppedItem.rarity}] ${loc.name}!`));

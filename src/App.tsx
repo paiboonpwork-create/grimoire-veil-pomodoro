@@ -34,6 +34,8 @@ import {
   getMageClass,
   getSpellCost,
   getTodayStr,
+  getTotalSpentSkillPoints,
+  isTalentUnlocked,
   loadGameState,
   parseImportedSave,
   rollBossChestDrop,
@@ -1351,6 +1353,10 @@ export function App() {
   const handleUpgradeTalent = (id: TalentId) => {
     const def = TALENTS.find((t) => t.id === id);
     if (!def || state.skillPoints <= 0) return;
+    if (!isTalentUnlocked(def, state)) {
+      showToast(tx(lang, 'ต้องอัปเกรดสกิลขั้นก่อนหน้าในสายนี้ก่อน', 'Unlock the parent skill in this branch first'), 'lock');
+      return;
+    }
     const curRank = state.talents[id] || 0;
     if (curRank >= def.maxRank) return;
 
@@ -1369,6 +1375,32 @@ export function App() {
     void triggerHaptic('medium');
     const talName = localizeTalent(def, lang).name;
     showToast(tx(lang, `อัปเกรด ${talName} เป็น Lv.${curRank + 1}!`, `Upgraded ${talName} to Lv.${curRank + 1}!`), 'sparkles');
+  };
+
+  const handleResetTalents = () => {
+    const spent = getTotalSpentSkillPoints(state);
+    if (spent <= 0) return;
+    setState((prev) => {
+      const refund = getTotalSpentSkillPoints(prev);
+      const resetTalents = { ...prev.talents };
+      (Object.keys(resetTalents) as TalentId[]).forEach((k) => {
+        resetTalents[k] = 0;
+      });
+      const next: GameState = {
+        ...prev,
+        skillPoints: prev.skillPoints + refund,
+        talents: resetTalents,
+      };
+      next.maxMana = getEffectiveMaxMana(next);
+      next.mana = Math.min(next.maxMana, next.mana);
+      return next;
+    });
+    audioEngine.playPotion();
+    void triggerHaptic('light');
+    showToast(
+      tx(lang, `รีเซ็ตสกิลทรีสำเร็จ! คืน +${spent} SP ฟรี`, `Skill Tree reset! Refunded +${spent} SP`),
+      'rotate-ccw'
+    );
   };
 
   const handleAddTask = (title: string, categoryId: FocusCategoryId, targetPomodoros: number) => {
@@ -1863,6 +1895,7 @@ export function App() {
             onBuyPotion={handleBuyPotion}
             onDrinkInstantPotion={handleDrinkInstantPotion}
             onUpgradeTalent={handleUpgradeTalent}
+            onResetTalents={handleResetTalents}
           />
         )}
 

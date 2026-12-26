@@ -42,6 +42,7 @@ import type {
   PotionId,
   SessionRewardPreview,
   SpellSlot,
+  TalentDef,
 } from '../types/game';
 
 export const STORAGE_KEY_V3 = 'grimoire_veil_rpg_pomodoro_v3';
@@ -121,6 +122,29 @@ export function getEffectiveMaxMana(state: GameState): number {
   return 100 + (state.talents.mana_reservoir || 0) * 15 + masteryManaBonus + evoMana;
 }
 
+export function getTotalSpentSkillPoints(state: GameState): number {
+  return Object.values(state.talents || {}).reduce((sum, v) => sum + Math.max(0, Number(v) || 0), 0);
+}
+
+export function isTalentUnlocked(def: TalentDef, state: GameState): boolean {
+  // Always keep already-invested nodes unlocked for older saves
+  if ((state.talents?.[def.id] || 0) > 0) return true;
+  if (def.tier === 1 || (!def.requires?.length && !def.minTotalSp)) return true;
+
+  // Apex keystone (tier 6): unlocked if ANY Tier 5 node is learned OR total spent SP >= minTotalSp
+  if (def.branch === 'apex') {
+    const anyReq = (def.requires || []).some((reqId) => (state.talents?.[reqId] || 0) >= 1);
+    const enoughTotal = def.minTotalSp ? getTotalSpentSkillPoints(state) >= def.minTotalSp : false;
+    return anyReq || enoughTotal;
+  }
+
+  // Standard branch node: requires parent node >= 1
+  if (def.requires && def.requires.length > 0) {
+    return def.requires.every((reqId) => (state.talents?.[reqId] || 0) >= 1);
+  }
+  return true;
+}
+
 export function createInitialState(): GameState {
   return {
     schemaVersion: 5,
@@ -149,6 +173,12 @@ export function createInitialState(): GameState {
       expedition_stride: 0,
       alchemist_mastery: 0,
       arcane_endurance: 0,
+      blood_pact: 0,
+      chaos_dice: 0,
+      echo_cast: 0,
+      night_owl_curse: 0,
+      mimic_whisper: 0,
+      reality_glitch: 0,
     },
     totalMinutes: 0,
     totalSessions: 0,
@@ -1226,6 +1256,134 @@ export function calculateSessionRewards(
     }
   }
 
+  // Exotic Skill Tree Talents (Blood Pact, Twilight Owl, Temporal Echo, Chaos Dice, Mimic Whisper, Arcane Paradox)
+  const bloodPactRank = state.talents.blood_pact || 0;
+  if (bloodPactRank > 0 && state.mana > 0) {
+    const sacrificedMp = Math.min(25, Math.max(4, Math.round(state.mana * 0.2)));
+    const dmgPerMp = [0, 2.5, 4, 6][bloodPactRank] || 2.5;
+    const pactDmg = Math.round(sacrificedMp * dmgPerMp);
+    flatDmg += pactDmg;
+    bonusManaRestore -= sacrificedMp;
+    notes.push(
+      tx(
+        curLang,
+        `🩸 พันธสัญญาโลหิต: สละ ${sacrificedMp} MP → +${pactDmg} ดาเมจทะลุ!`,
+        `🩸 Blood-Mana Pact: Sacrificed ${sacrificedMp} MP → +${pactDmg} True DMG!`
+      )
+    );
+  }
+
+  const owlRank = state.talents.night_owl_curse || 0;
+  if (owlRank > 0) {
+    const hour = new Date().getHours();
+    const bigBoost = [0, 0.18, 0.32, 0.48][owlRank] || 0.18;
+    const dayBoost = [0, 0.08, 0.14, 0.22][owlRank] || 0.08;
+    if (hour >= 21 || hour < 5) {
+      xpMult += bigBoost;
+      notes.push(
+        tx(
+          curLang,
+          `🦉 คำสาปนกฮูกราตรี (21–05น.): +${Math.round(bigBoost * 100)}% XP!`,
+          `🦉 Twilight Owl (Night 21–05h): +${Math.round(bigBoost * 100)}% XP!`
+        )
+      );
+    } else if (hour >= 5 && hour < 9) {
+      dmgMult += bigBoost;
+      const dawnMp = owlRank * 6;
+      bonusManaRestore += dawnMp;
+      notes.push(
+        tx(
+          curLang,
+          `🌅 พลังรุ่งอรุณ (05–09น.): +${Math.round(bigBoost * 100)}% ดาเมจ & +${dawnMp} MP!`,
+          `🌅 Dawn Sage (05–09h): +${Math.round(bigBoost * 100)}% DMG & +${dawnMp} MP!`
+        )
+      );
+    } else {
+      shardMult += dayBoost;
+      notes.push(
+        tx(
+          curLang,
+          `☀️ รัศมีตะวัน (กลางวัน): +${Math.round(dayBoost * 100)}% Shards`,
+          `☀️ Sunlit Aura (Daytime): +${Math.round(dayBoost * 100)}% Shards`
+        )
+      );
+    }
+  }
+
+  const mimicRank = state.talents.mimic_whisper || 0;
+  if (mimicRank > 0) {
+    const extraRune = [0, 0.12, 0.24, 0.36][mimicRank] || 0.12;
+    bonusRuneChance = Math.min(1, bonusRuneChance + extraRune);
+  }
+
+  const echoRank = state.talents.echo_cast || 0;
+  if (echoRank > 0 && rollRandomCrit) {
+    const echoChance = [0, 0.2, 0.35, 0.5][echoRank] || 0.2;
+    if (Math.random() < echoChance) {
+      dmgMult += 0.45;
+      xpMult += 0.25;
+      notes.push(
+        tx(
+          curLang,
+          `⏳ เสียงสะท้อนกาลเวลาทำงาน! ยิงเวทย์เบิ้ลซ้ำ +45% ดาเมจ & +25% XP!`,
+          `⏳ Temporal Echo Procced! Double-Cast +45% DMG & +25% XP!`
+        )
+      );
+    }
+  }
+
+  const chaosRank = state.talents.chaos_dice || 0;
+  if (chaosRank > 0 && rollRandomCrit) {
+    let roll = 1 + Math.floor(Math.random() * 6);
+    if (chaosRank === 2 && roll === 1) roll = 1 + Math.floor(Math.random() * 6);
+    if (chaosRank >= 3) roll = Math.min(6, roll + 1);
+    if (roll === 1) {
+      bonusManaRestore += 12;
+      notes.push(
+        tx(curLang, `🎲 ลูกเต๋ากลียุค ออก [1]: แห้ว! แต่ได้ปลอบใจ +12 MP`, `🎲 Chaos Dice rolled [1]: Fumble! Consolation +12 MP`)
+      );
+    } else if (roll <= 4) {
+      dmgMult += 0.15;
+      xpMult += 0.15;
+      notes.push(
+        tx(curLang, `🎲 ลูกเต๋ากลียุค ออก [${roll}]: +15% ดาเมจ & XP!`, `🎲 Chaos Dice rolled [${roll}]: +15% DMG & XP!`)
+      );
+    } else {
+      const jackMult = [1, 1.45, 1.65, 1.85][chaosRank] || 1.45;
+      const jackShards = 10 + chaosRank * 5;
+      dmgMult *= jackMult;
+      flatShards += jackShards;
+      bonusRuneChance = Math.min(1, bonusRuneChance + 0.25);
+      notes.push(
+        tx(
+          curLang,
+          `🎲 ลูกเต๋ากลียุค ออก [${roll}] JACKPOT! ดาเมจ x${jackMult} +${jackShards} Shards!`,
+          `🎲 Chaos Dice rolled [${roll}] JACKPOT! DMG x${jackMult} +${jackShards} Shards!`
+        )
+      );
+    }
+  }
+
+  const paradoxRank = state.talents.reality_glitch || 0;
+  if (paradoxRank > 0) {
+    xpMult += 0.12;
+    dmgMult += 0.12;
+    shardMult += 0.12;
+    if (rollRandomCrit && Math.random() < 0.3) {
+      isCrit = true;
+      bonusManaRestore += 30;
+      flatShards += 25;
+      bonusRuneChance = Math.min(1, bonusRuneChance + 0.5);
+      notes.push(
+        tx(
+          curLang,
+          `🌀 รอยแยกแห่งมิติทำงาน! การันตีคริ +30 MP +25 Shards + ลุ้นหินรูน!`,
+          `🌀 Arcane Paradox Rift! Guaranteed Crit +30 MP +25 Shards + Rune Chance!`
+        )
+      );
+    }
+  }
+
   // Random Critical Roll on actual session completion
   const clampedCritChance = Math.min(0.95, critChance);
   if (!isCrit && rollRandomCrit && clampedCritChance > 0 && Math.random() < clampedCritChance) {
@@ -1244,7 +1402,7 @@ export function calculateSessionRewards(
     xp: Math.round(baseXp * xpMult) + flatXp,
     damage: Math.round(baseDmg * dmgMult) + flatDmg,
     shards: Math.round(baseShards * shardMult) + flatShards,
-    manaGain: 35 + bonusManaRestore,
+    manaGain: Math.max(5, 35 + bonusManaRestore),
     notes: localizedNotes,
     isCrit,
     critChance: Math.round(clampedCritChance * 100),
