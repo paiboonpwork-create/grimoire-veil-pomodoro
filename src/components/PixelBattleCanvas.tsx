@@ -433,6 +433,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let questPropX = LOGICAL_W + 24;
     let lastQuestProp: TravelPropKind | null = null;
     let fountainX = LOGICAL_W + 24;
+    const passingProps: { kind: TravelPropKind; x: number }[] = [];
+    let prevScrollX = 0;
 
     let castAnimFrames = 0;
     let heroHitFlash = 0;
@@ -903,9 +905,15 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       }
 
       if (curQuestProp && curQuestProp !== lastQuestProp) {
+        if (lastQuestProp && questPropX > -44 && questPropX < LOGICAL_W + 44) {
+          passingProps.push({ kind: lastQuestProp, x: questPropX });
+        }
         lastQuestProp = curQuestProp;
-        questPropX = LOGICAL_W + 22;
-      } else if (!curQuestProp) {
+        questPropX = LOGICAL_W + 34;
+      } else if (!curQuestProp && lastQuestProp) {
+        if (questPropX > -44 && questPropX < LOGICAL_W + 44) {
+          passingProps.push({ kind: lastQuestProp, x: questPropX });
+        }
         lastQuestProp = null;
       }
 
@@ -1067,6 +1075,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               }
             }
             if (phaseTimer > 140) {
+              passingProps.push({ kind: lootPropKind, x: lootPropX });
               phase = 'travel';
               phaseTimer = 0;
               travelFramesUntilEvent = 220 + Math.floor(Math.random() * 140);
@@ -1160,6 +1169,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               }
             }
             if (phaseTimer > 165) {
+              passingProps.push({ kind: 'magic_fountain', x: fountainX });
               phase = 'travel';
               phaseTimer = 0;
               travelFramesUntilEvent = 270 + Math.floor(Math.random() * 190);
@@ -1582,6 +1592,20 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         }
       }
 
+      // Advance any passed roadside props smoothly off the left edge of the screen!
+      const scrollDelta = Math.max(0, scrollX - prevScrollX);
+      prevScrollX = scrollX;
+      if (phase === 'town_idle' || phase === 'inn_rest') {
+        passingProps.length = 0;
+      } else if (scrollDelta > 0) {
+        for (let i = passingProps.length - 1; i >= 0; i--) {
+          passingProps[i].x -= scrollDelta;
+          if (passingProps[i].x < -46) {
+            passingProps.splice(i, 1);
+          }
+        }
+      }
+
       // ──────────────────────────────────────────────────────────────────
       // RENDER 32-BIT PIXELFORGE SCENE (only when Focus tab is visible)
       // ──────────────────────────────────────────────────────────────────
@@ -1607,12 +1631,78 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         const weatherKind = resolveSyncedWeather32(Boolean(ambOn), ambSnd || 'off', enc.chapterId);
         drawSyncedWeather32(ctx, weatherKind, tick, motes, isScrollingRoad, chapterPal.moteColor);
 
+        // Continuous World-Space Scenic Landmarks (scroll cleanly from right edge +234 all the way off left edge -42!)
+        const isOutdoorRoad =
+          phase === 'travel' ||
+          phase === 'skirmish' ||
+          phase === 'stage_boss' ||
+          phase === 'fountain_rest' ||
+          phase === 'loot_stop';
+        if (isOutdoorRoad && finisherShowFrames <= 0) {
+          const curZ = getSubZoneInfo32(enc.chapterId, scrollX, Boolean(enc.isEndless));
+          if (phase === 'travel' && lastZoneIdx !== -1 && curZ.zoneIdx !== lastZoneIdx) {
+            latestLogTh = `🗺️ เข้าสู่โซนใหม่: ${curZ.thName}!`;
+            latestLogEn = `🗺️ Entering new area: ${curZ.enName}!`;
+            pushHud();
+          }
+          lastZoneIdx = curZ.zoneIdx;
+
+          const scenicKinds: TravelPropKind[] = [
+            'watchtower',
+            'waterfall_cliff',
+            'lantern_arch',
+            'ancient_ruins',
+            'lighthouse',
+            'windmill',
+            'observatory',
+            'fairy_tree',
+            'stone_bridge',
+            'bell_tower',
+            'crystal_cave',
+            'portal_gate',
+            'magic_fountain',
+            'fortune_tent',
+            'shrine',
+            'obelisk',
+            'campfire_npc',
+            'fountain',
+            'archive',
+          ];
+          const scenicSpacing = 148;
+          const startIdx = Math.floor((scrollX - 52) / scenicSpacing);
+          const endIdx = Math.ceil((scrollX + LOGICAL_W + 52) / scenicSpacing);
+          for (let idx = startIdx; idx <= endIdx; idx++) {
+            if (idx < 0) continue;
+            const sx = Math.round(idx * scenicSpacing - scrollX + 196);
+            if (sx < -44 || sx > LOGICAL_W + 44) continue;
+            // Avoid overlapping directly on top of an interactive stopped prop/boss at x=116..148
+            const interactiveX =
+              phase === 'fountain_rest'
+                ? fountainX
+                : phase === 'loot_stop'
+                  ? lootPropX
+                  : curQuestProp
+                    ? questPropX
+                    : -999;
+            if (interactiveX > -100 && Math.abs(sx - interactiveX) < 34) continue;
+            drawTravelProp32(ctx, scenicKinds[idx % scenicKinds.length], sx, FLOOR_Y_32 + 2, tick, false);
+          }
+        }
+
         // Upgradable Village Skyline (Grand Inn + Library + Forge + Herb Garden!)
         if (inTownBackdrop && villageAnchorX > -100 && villageAnchorX < LOGICAL_W + 100 && finisherShowFrames <= 0) {
           drawVillageScene32(ctx, villageAnchorX, FLOOR_Y_32 + 2, tick, phase === 'inn_rest', vLevels);
         }
 
-        // Roadside Quest Prop, Active Magic Fountain, Post-Boss Loot Asset, OR Scenic Landmark
+        // Passed interactive props still scrolling cleanly off the left side of the screen
+        for (let i = 0; i < passingProps.length; i++) {
+          const pp = passingProps[i];
+          if (pp.x > -46 && pp.x < LOGICAL_W + 46) {
+            drawTravelProp32(ctx, pp.kind, pp.x, FLOOR_Y_32 + 2, tick, false);
+          }
+        }
+
+        // Active Interactive Prop (Magic Fountain / Loot Asset / Mid-Focus Quest Prop)
         if (phase === 'fountain_rest') {
           drawTravelProp32(ctx, 'magic_fountain', fountainX, FLOOR_Y_32 + 2, tick, false);
           if (fountainX <= 118 && phaseTimer >= 16 && phaseTimer <= 105) {
@@ -1624,46 +1714,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           }
         } else if (phase === 'loot_stop') {
           drawTravelProp32(ctx, lootPropKind, lootPropX, FLOOR_Y_32 + 2, tick, phaseTimer < 24);
-        } else if (phase === 'travel') {
-          const curZ = getSubZoneInfo32(enc.chapterId, scrollX, Boolean(enc.isEndless));
-          if (lastZoneIdx !== -1 && curZ.zoneIdx !== lastZoneIdx) {
-            latestLogTh = `🗺️ เข้าสู่โซนใหม่: ${curZ.thName}!`;
-            latestLogEn = `🗺️ Entering new area: ${curZ.enName}!`;
-            pushHud();
-          }
-          lastZoneIdx = curZ.zoneIdx;
-
-          if (curQuestProp) {
-            drawTravelProp32(ctx, curQuestProp, questPropX, FLOOR_Y_32 + 2, tick, true);
-          } else {
-            const scenicSpacing = 118;
-            const scenicCycle = Math.floor(scrollX / scenicSpacing);
-            const scenicOffset = 212 - (scrollX % scenicSpacing);
-            if (scenicOffset > -36 && scenicOffset < LOGICAL_W + 36) {
-              const scenicKinds: TravelPropKind[] = [
-                'watchtower',
-                'waterfall_cliff',
-                'lantern_arch',
-                'ancient_ruins',
-                'lighthouse',
-                'windmill',
-                'observatory',
-                'fairy_tree',
-                'stone_bridge',
-                'bell_tower',
-                'crystal_cave',
-                'portal_gate',
-                'magic_fountain',
-                'fortune_tent',
-                'shrine',
-                'obelisk',
-                'campfire_npc',
-                'fountain',
-                'archive',
-              ];
-              drawTravelProp32(ctx, scenicKinds[scenicCycle % scenicKinds.length], scenicOffset, FLOOR_Y_32 + 2, tick, false);
-            }
-          }
+        } else if (phase === 'travel' && curQuestProp) {
+          drawTravelProp32(ctx, curQuestProp, questPropX, FLOOR_Y_32 + 2, tick, true);
         }
 
         // Draw Active Arcane Pet Companion trailing behind Hero!
