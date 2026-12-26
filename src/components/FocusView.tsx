@@ -1,13 +1,17 @@
 import React, { useState } from 'react';
 import { getActivePetBonuses, getEquippedTitleDef, getTodayDailyDungeon } from '../data/expansionData';
 import { AMBIENT_SOUNDS, FOCUS_CATEGORIES, POTIONS, type AmbientCategoryId } from '../data/gameData';
+import { getRaidPhaseInfo } from '../data/raidEndlessData';
 import { getClassRankSkills, getRankActiveLabel, getRankPassiveLabel } from '../data/rankSkillsData';
 import {
   calculateSessionRewards,
   formatClock,
+  getActiveBossDamage,
+  getBreakManaRestore,
   getCategoryLabel,
   getClassDisplayInfo,
   getCurrentEncounter,
+  getEquippedItems,
   getSpellCost,
   getTierMeta,
 } from '../engine/gameLogic';
@@ -23,12 +27,14 @@ import type { AmbientSoundId } from '../services/audioEngine';
 import { formatAudioSize, isCustomAmbientId, type CustomAudioTrack } from '../services/customAudioStore';
 import type {
   ActiveJourneyQuest,
+  AdventureMode,
   AppLanguage,
   ArmoryItem,
   FocusCategoryId,
   GameState,
   JourneyQuestOutcome,
   PotionId,
+  RaidBossId,
   SpellSlot,
   TimerMode,
 } from '../types/game';
@@ -74,6 +80,7 @@ interface FocusViewProps {
   onStart: () => void;
   onTogglePause: () => void;
   onAbandon: () => void;
+  onSelectAdventureMode?: (mode: AdventureMode, raidBossId?: RaidBossId) => void;
 }
 
 export const FocusView: React.FC<FocusViewProps> = ({
@@ -115,6 +122,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
   onStart,
   onTogglePause,
   onAbandon,
+  onSelectAdventureMode,
 }) => {
   const customAmbientTracks = customTracks.filter((t) => t.kind === 'ambient');
   const initialSoundCat: AmbientCategoryId | 'custom' = isCustomAmbientId(state.ambientSound)
@@ -330,7 +338,60 @@ export const FocusView: React.FC<FocusViewProps> = ({
           </div>
         )}
 
-        {/* Unified 32-Bit Living RPG Adventure Canvas (Village Inn <-> Road Travel <-> 16 Monsters + Pets + Synced Weather) */}
+        {/* Active Raid Boss or Endless Tower Mode Banner */}
+        {!isBreak && (enc.isRaid || enc.isEndless) && (() => {
+          const activeDmg = getActiveBossDamage(state);
+          const raidPhase = enc.isRaid && enc.raidBossId ? getRaidPhaseInfo(activeDmg, enc.maxHp, enc.raidBossId, lang) : null;
+          const accentColor = enc.isRaid ? raidPhase?.color || '#f43f5e' : '#38bdf8';
+          return (
+            <div
+              style={{
+                marginBottom: 8,
+                padding: '7px 10px',
+                borderRadius: 12,
+                background: enc.isRaid ? 'rgba(244, 63, 94, 0.14)' : 'rgba(56, 189, 248, 0.14)',
+                border: `1px solid ${accentColor}66`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                textAlign: 'left',
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: accentColor, display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <span>
+                    {enc.isRaid
+                      ? tx(lang, `🔥 โหมดเรดบอส · ${raidPhase?.label || ''}`, `🔥 WORLD RAID · ${raidPhase?.label || ''}`)
+                      : tx(lang, `∞ หอคอยอนันต์ · ชั้น ${enc.endlessFloor}`, `∞ ENDLESS TOWER · FLOOR ${enc.endlessFloor}`)}
+                  </span>
+                </div>
+                <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {lang === 'en' ? enc.chapterEn : enc.chapterName} · {lang === 'en' ? enc.name : enc.thName}
+                </div>
+              </div>
+              {onSelectAdventureMode && !timerRunning && (
+                <button
+                  onClick={() => onSelectAdventureMode('campaign')}
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    padding: '4px 8px',
+                    borderRadius: 999,
+                    flexShrink: 0,
+                    background: 'var(--bg-surface)',
+                    border: '1px solid var(--border-subtle)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  {tx(lang, 'กลับเนื้อเรื่อง', 'Campaign')}
+                </button>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* Unified 32-Bit Living RPG Adventure Canvas (Village Inn <-> Road Travel <-> Campaign / Raid / Endless Tower!) */}
         <PixelBattleCanvas
           isVisible={isVisible}
           mageClass={cls}
@@ -338,7 +399,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
           heroLevel={state.level}
           heroMana={state.mana}
           heroMaxMana={state.maxMana}
-          heroAttackPower={Math.max(24, preview.damage)}
+          equippedGearCount={getEquippedItems(state).length}
+          heroAttackPower={Math.max(14, preview.damage)}
           encounter={enc}
           heroName={state.heroName}
           equippedTitleLabel={
@@ -350,7 +412,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
           ambientEnabled={state.ambientEnabled}
           ambientSound={state.ambientSound}
           armedDailyDungeonTier={state.armedDailyDungeonTier}
-          currentBossDamage={state.currentBossDamage}
+          currentBossDamage={getActiveBossDamage(state)}
           timerRunning={timerRunning}
           timerPaused={timerPaused}
           remainingSeconds={remainingSeconds}
@@ -586,8 +648,16 @@ export const FocusView: React.FC<FocusViewProps> = ({
             <div style={{ textAlign: 'left' }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--chip-emerald-text)' }}>
                 {timerMode === 'shortBreak'
-                  ? tx(lang, 'พักสายตาสั้น · ฟื้นฟู +20 MP', 'Short Break · Restores +20 MP')
-                  : tx(lang, 'พักยาวประจำรอบ · ฟื้นฟู +40 MP', 'Long Break · Restores +40 MP')}
+                  ? tx(
+                      lang,
+                      `พักสายตาสั้น · ฟื้นฟู +${getBreakManaRestore(state.maxMana, 'shortBreak')} MP`,
+                      `Short Break · Restores +${getBreakManaRestore(state.maxMana, 'shortBreak')} MP`
+                    )
+                  : tx(
+                      lang,
+                      `พักยาวประจำรอบ · ฟื้นฟู +${getBreakManaRestore(state.maxMana, 'longBreak')} MP`,
+                      `Long Break · Restores +${getBreakManaRestore(state.maxMana, 'longBreak')} MP`
+                    )}
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
                 {tx(

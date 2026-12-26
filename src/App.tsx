@@ -21,12 +21,15 @@ import {
   VILLAGE_BUILDINGS,
 } from './data/expansionData';
 import { AMBIENT_SOUNDS, ARMORY_ITEMS, BGM_TRACKS, DAILY_QUESTS_DEF, FOCUS_CATEGORIES, POTIONS, TALENTS } from './data/gameData';
+import { getRaidBossDef } from './data/raidEndlessData';
 import { getClassRankSkills, getRankActiveLabel } from './data/rankSkillsData';
 import {
   applyXpAndLevelUp,
   calculateSessionRewards,
   createInitialState,
+  getActiveBossDamage,
   getAllEncountersFlat,
+  getBreakManaRestore,
   getClassDisplayInfo,
   getClassRank,
   getCurrentEncounter,
@@ -81,6 +84,7 @@ import {
 } from './services/nativeBridge';
 import type {
   ActiveJourneyQuest,
+  AdventureMode,
   AppLanguage,
   ArmoryItem,
   ChestDropReward,
@@ -94,6 +98,7 @@ import type {
   MageClassId,
   PetId,
   PotionId,
+  RaidBossId,
   SessionResultSummary,
   SpellSlot,
   TabId,
@@ -461,25 +466,37 @@ export function App() {
         let defeatedNow: ReturnType<typeof getCurrentEncounter> | null = null;
         let chestDropNow: ChestDropReward | null = null;
         let leveledUpTo: number | null = null;
+        let runesAwardedNow = 1;
 
         setState((prev) => {
           if (sessionBossStateRef.current.status !== 'none') return prev;
           const enc = getCurrentEncounter(prev);
           const beforeLvl = prev.level;
-          const nextDamage = prev.currentBossDamage + hitDmg;
+          const prevDamage = getActiveBossDamage(prev);
+          const nextDamage = prevDamage + hitDmg;
           sessionBossStateRef.current.totalBossDamageDone += hitDmg;
 
           if (nextDamage >= enc.maxHp) {
-            // Mid-Session Stage Boss Victory!
+            // Mid-Session Stage / Tower / Raid Boss Victory!
+            const bonusRunes = enc.isRaid
+              ? enc.raidBonusRunes || 3
+              : enc.isEndless && (enc.endlessFloor || 1) % 5 === 0
+                ? 3
+                : 1;
+            runesAwardedNow = bonusRunes;
+
             const next: GameState = {
               ...prev,
               defeatedBossIds: [...prev.defeatedBossIds],
               bestiaryKills: { ...(prev.bestiaryKills || {}) },
+              raidBossDamage: { ...(prev.raidBossDamage || {}) },
+              raidBossClears: { ...(prev.raidBossClears || {}) },
               potions: { ...prev.potions },
               shards: prev.shards + enc.rewardShards,
-              runeStones: (prev.runeStones || 0) + 1,
+              runeStones: (prev.runeStones || 0) + bonusRunes,
             };
-            next.bestiaryKills[enc.id] = (next.bestiaryKills[enc.id] || 0) + 1;
+            const killKey = enc.spriteId || enc.id;
+            next.bestiaryKills[killKey] = (next.bestiaryKills[killKey] || 0) + 1;
 
             const drop = rollBossChestDrop(enc, curLang);
             if (drop) {
@@ -488,10 +505,14 @@ export function App() {
               if (drop.potionId) next.potions[drop.potionId] = (next.potions[drop.potionId] || 0) + 1;
             }
 
-            if (enc.isEndless) {
-              next.endlessFloor += 1;
-              next.endlessClearedCount += 1;
-              next.currentBossDamage = 0;
+            if (enc.isRaid && enc.raidBossId) {
+              next.raidBossDamage[enc.raidBossId] = 0;
+              next.raidBossClears[enc.raidBossId] = (next.raidBossClears[enc.raidBossId] || 0) + 1;
+              next.totalRaidsCleared = (next.totalRaidsCleared || 0) + 1;
+            } else if (enc.isEndless) {
+              next.endlessFloor = (next.endlessFloor || 1) + 1;
+              next.endlessClearedCount = (next.endlessClearedCount || 0) + 1;
+              next.endlessBossDamage = 0;
             } else {
               if (!next.defeatedBossIds.includes(enc.id)) {
                 next.defeatedBossIds.push(enc.id);
@@ -519,6 +540,21 @@ export function App() {
             return next;
           }
 
+          if (enc.isRaid && enc.raidBossId) {
+            return {
+              ...prev,
+              raidBossDamage: {
+                ...(prev.raidBossDamage || {}),
+                [enc.raidBossId]: nextDamage,
+              },
+            };
+          }
+          if (enc.isEndless) {
+            return {
+              ...prev,
+              endlessBossDamage: nextDamage,
+            };
+          }
           return {
             ...prev,
             currentBossDamage: nextDamage,
@@ -533,8 +569,8 @@ export function App() {
           showToast(
             tx(
               curLang,
-              `🏆 พิชิต ${dName} สำเร็จ! +${dEnc.rewardXp} XP +${dEnc.rewardShards}✦ กำลังเดินกลับหมู่บ้าน!`,
-              `🏆 Defeated ${dName}! +${dEnc.rewardXp} XP +${dEnc.rewardShards}✦ Returning to village!`
+              `🏆 พิชิต ${dName} สำเร็จ! +${dEnc.rewardXp} XP +${dEnc.rewardShards}✦ +${runesAwardedNow}🪨`,
+              `🏆 Defeated ${dName}! +${dEnc.rewardXp} XP +${dEnc.rewardShards}✦ +${runesAwardedNow}🪨`
             ),
             'crown'
           );
@@ -608,7 +644,7 @@ export function App() {
     };
 
     if (mode !== 'focus') {
-      const manaRestore = mode === 'longBreak' ? 40 : 20;
+      const manaRestore = getBreakManaRestore(next.maxMana, mode);
       next.mana = Math.min(next.maxMana, next.mana + manaRestore);
       audioEngine.playBreakChime();
       void triggerHaptic('success');
@@ -757,20 +793,48 @@ export function App() {
         )
       );
     } else {
-      // Still actively fighting or reached finish line -> apply remaining finisher damage to Stage Boss
+      // Still actively fighting or reached finish line -> apply remaining finisher damage to active Campaign / Tower / Raid Boss
       const finisherDmg = Math.max(
-        Math.round(rewards.damage * 0.45),
+        Math.round(rewards.damage * 0.25),
         rewards.damage - bossSession.totalBossDamageDone
       );
-      next.currentBossDamage += finisherDmg;
+      next.raidBossDamage = { ...(next.raidBossDamage || {}) };
+      next.raidBossClears = { ...(next.raidBossClears || {}) };
+
+      const prevModeDmg = getActiveBossDamage(next);
+      const nextModeDmg = prevModeDmg + finisherDmg;
+      if (encounter.isRaid && encounter.raidBossId) {
+        next.raidBossDamage[encounter.raidBossId] = nextModeDmg;
+      } else if (encounter.isEndless) {
+        next.endlessBossDamage = nextModeDmg;
+      } else {
+        next.currentBossDamage = nextModeDmg;
+      }
       triggerEndFinisher = true;
 
-      if (next.currentBossDamage >= encounter.maxHp) {
+      if (nextModeDmg >= encounter.maxHp) {
         defeatedEnc = encounter;
-        next.bestiaryKills[encounter.id] = (next.bestiaryKills[encounter.id] || 0) + 1;
+        const killKey = encounter.spriteId || encounter.id;
+        next.bestiaryKills[killKey] = (next.bestiaryKills[killKey] || 0) + 1;
         next.shards += encounter.rewardShards;
         rewards.xp += encounter.rewardXp;
         rewards.shards += encounter.rewardShards;
+
+        const bonusRunes = encounter.isRaid
+          ? encounter.raidBonusRunes || 3
+          : encounter.isEndless && (encounter.endlessFloor || 1) % 5 === 0
+            ? 3
+            : 0;
+        if (bonusRunes > 0) {
+          next.runeStones = (next.runeStones || 0) + bonusRunes;
+          rewards.notes.push(
+            tx(
+              curLang,
+              `🪨 รางวัลพิเศษปราบบอส: +${bonusRunes} หินรูน!`,
+              `🪨 Boss Milestone Bounty: +${bonusRunes} Rune Stones!`
+            )
+          );
+        }
 
         chestDrop = rollBossChestDrop(encounter, curLang);
         if (chestDrop) {
@@ -784,10 +848,14 @@ export function App() {
           }
         }
 
-        if (encounter.isEndless) {
-          next.endlessFloor += 1;
-          next.endlessClearedCount += 1;
-          next.currentBossDamage = 0;
+        if (encounter.isRaid && encounter.raidBossId) {
+          next.raidBossDamage[encounter.raidBossId] = 0;
+          next.raidBossClears[encounter.raidBossId] = (next.raidBossClears[encounter.raidBossId] || 0) + 1;
+          next.totalRaidsCleared = (next.totalRaidsCleared || 0) + 1;
+        } else if (encounter.isEndless) {
+          next.endlessFloor = (next.endlessFloor || 1) + 1;
+          next.endlessClearedCount = (next.endlessClearedCount || 0) + 1;
+          next.endlessBossDamage = 0;
         } else {
           if (!next.defeatedBossIds.includes(encounter.id)) {
             next.defeatedBossIds.push(encounter.id);
@@ -1837,6 +1905,44 @@ export function App() {
     void triggerHaptic('light');
   };
 
+  const handleSelectAdventureMode = (
+    mode: AdventureMode,
+    raidBossId?: RaidBossId,
+    jumpToFocus = false
+  ) => {
+    if (timerRunning) {
+      showToast(
+        tx(lang, 'กรุณาจบรอบโฟกัสก่อนเปลี่ยนโหมดการต่อสู้', 'Finish your active focus session before switching battle modes'),
+        'clock'
+      );
+      return;
+    }
+    setState((prev) => ({
+      ...prev,
+      adventureMode: mode,
+      activeRaidBossId: raidBossId || prev.activeRaidBossId || 'raid_abyssal_kraken',
+      selectedChapterId: mode === 'endless' ? 99 : prev.selectedChapterId === 99 ? 1 : prev.selectedChapterId,
+    }));
+    if (mode === 'raid') {
+      const def = getRaidBossDef(raidBossId || state.activeRaidBossId || 'raid_abyssal_kraken');
+      showToast(
+        tx(lang, `🔥 เข้าสู่สมรภูมิเรด: ${def.thName}!`, `🔥 Entering World Raid: ${def.name}!`),
+        'flame'
+      );
+    } else if (mode === 'endless') {
+      showToast(
+        tx(lang, `∞ เข้าสู่หอคอยอนันต์ ชั้น ${state.endlessFloor || 1}!`, `∞ Entering Endless Tower Floor ${state.endlessFloor || 1}!`),
+        'infinity'
+      );
+    } else {
+      showToast(tx(lang, '🗺️ กลับสู่โหมดเนื้อเรื่องหลักแล้ว', '🗺️ Switched back to Main Campaign'), 'compass');
+    }
+    void triggerHaptic('light');
+    if (jumpToFocus) {
+      navigateToTab('focus');
+    }
+  };
+
   const handlePromoteClass = () => {
     const info = getClassDisplayInfo(state);
     if (!info.canEvolve || !info.nextEvo) {
@@ -2045,6 +2151,7 @@ export function App() {
             onStart={() => startTimerForMode(timerMode)}
             onTogglePause={handleTogglePause}
             onAbandon={handleAbandon}
+            onSelectAdventureMode={handleSelectAdventureMode}
           />
         </div>
 
@@ -2052,6 +2159,7 @@ export function App() {
           <JourneyView
             state={state}
             onSelectChapter={(chId) => setState((prev) => ({ ...prev, selectedChapterId: chId }))}
+            onSelectAdventureMode={handleSelectAdventureMode}
             onGoFocus={() => navigateToTab('focus')}
             onArmDailyDungeon={handleArmDailyDungeon}
             onCancelDailyDungeon={handleCancelDailyDungeon}

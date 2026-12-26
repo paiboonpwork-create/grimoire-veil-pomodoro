@@ -1,4 +1,14 @@
-import type { ClassRank, MageClassId, PetId, SpellSlot, ThemeMode, TravelPropKind, VillageBuildingId } from '../types/game';
+import type {
+  ClassRank,
+  EndlessRealmTheme,
+  MageClassId,
+  PetId,
+  RaidArenaTheme,
+  SpellSlot,
+  ThemeMode,
+  TravelPropKind,
+  VillageBuildingId,
+} from '../types/game';
 import {
   getChapterGroundTile,
   getEnemySpriteSheet,
@@ -43,19 +53,142 @@ interface ChapterPalette32 {
   celestial: string;
 }
 
-export function getChapterPalette32(chapterId: number, mode: ThemeMode, isEndless?: boolean): ChapterPalette32 {
+export function getChapterPalette32(
+  chapterId: number,
+  mode: ThemeMode,
+  isEndless?: boolean,
+  raidArenaTheme?: RaidArenaTheme,
+  endlessRealmTheme?: EndlessRealmTheme
+): ChapterPalette32 {
   const isDark = mode === 'dark';
+
+  // 5 Dedicated Colossal World Raid Arena Atmospheres!
+  if (raidArenaTheme) {
+    if (raidArenaTheme === 'abyssal_trench') {
+      return {
+        skyBands: ['#021017', '#052230', '#0a3a4a', '#105466'],
+        farHill: '#072a36',
+        midHill: '#0c3b4a',
+        landmark: '#06202b',
+        landmarkGlow: '#22d3ee',
+        groundTint: '#082c38',
+        trimTop: '#67e8f9',
+        trimShadow: '#02121a',
+        moteColor: '#a5f3fc',
+        celestial: '#67e8f9',
+      };
+    }
+    if (raidArenaTheme === 'magma_caldera') {
+      return {
+        skyBands: ['#140504', '#2b0b07', '#4a140b', '#7c2410'],
+        farHill: '#260a07',
+        midHill: '#38100a',
+        landmark: '#1a0705',
+        landmarkGlow: '#fb923c',
+        groundTint: '#2b0d08',
+        trimTop: '#fb923c',
+        trimShadow: '#120403',
+        moteColor: '#fde047',
+        celestial: '#fca5a5',
+      };
+    }
+    if (raidArenaTheme === 'eclipse_cathedral') {
+      return {
+        skyBands: ['#12040a', '#260a14', '#4a141c', '#7c2d12'],
+        farHill: '#240b14',
+        midHill: '#36111c',
+        landmark: '#17070c',
+        landmarkGlow: '#f59e0b',
+        groundTint: '#240f17',
+        trimTop: '#fbbf24',
+        trimShadow: '#0f0408',
+        moteColor: '#fde68a',
+        celestial: '#f59e0b',
+      };
+    }
+    if (raidArenaTheme === 'chrono_vault') {
+      return {
+        skyBands: ['#090d1c', '#151c36', '#262d52', '#423859'],
+        farHill: '#1a203d',
+        midHill: '#26294a',
+        landmark: '#14152b',
+        landmarkGlow: '#38bdf8',
+        groundTint: '#241e2e',
+        trimTop: '#fbbf24',
+        trimShadow: '#0c0d1a',
+        moteColor: '#7dd3fc',
+        celestial: '#fde047',
+      };
+    }
+    // void_horizon — Event Horizon Void Citadel
+    return {
+      skyBands: ['#070212', '#150629', '#2b0b47', '#4c1147'],
+      farHill: '#17072b',
+      midHill: '#260b42',
+      landmark: '#110421',
+      landmarkGlow: '#f43f5e',
+      groundTint: '#1c0930',
+      trimTop: '#e879f9',
+      trimShadow: '#080212',
+      moteColor: '#f5d0fe',
+      celestial: '#f43f5e',
+    };
+  }
+
+  // 3 Rotating Endless Tower Realms!
   if (isEndless) {
+    if (endlessRealmTheme === 'chrono_rift') {
+      return {
+        skyBands: ['#0f051f', '#220b42', '#3d146b', '#5e1f7a'],
+        farHill: '#200b3d',
+        midHill: '#301057',
+        landmark: '#16072b',
+        landmarkGlow: '#e879f9',
+        groundTint: '#220c3d',
+        trimTop: '#f0abfc',
+        trimShadow: '#0d041c',
+        moteColor: '#f5d0fe',
+        celestial: '#e879f9',
+      };
+    }
+    if (endlessRealmTheme === 'celestial_summit') {
+      return isDark
+        ? {
+            skyBands: ['#111438', '#1e2761', '#31458c', '#63689c'],
+            farHill: '#24316e',
+            midHill: '#33458a',
+            landmark: '#1b2454',
+            landmarkGlow: '#fde047',
+            groundTint: '#293366',
+            trimTop: '#fef08a',
+            trimShadow: '#101533',
+            moteColor: '#fef9c3',
+            celestial: '#fef08a',
+          }
+        : {
+            skyBands: ['#1e3a8a', '#3b82f6', '#93c5fd', '#fef3c7'],
+            farHill: '#4f6db8',
+            midHill: '#3b569c',
+            landmark: '#1e3a8a',
+            landmarkGlow: '#fde047',
+            groundTint: '#3e4c7a',
+            trimTop: '#fef08a',
+            trimShadow: '#1e2959',
+            moteColor: '#fffbeb',
+            celestial: '#fef9c3',
+          };
+    }
+    // astral_spire (default Endless realm)
     return isDark
       ? {
-          skyBands: ['#090717', '#161133', '#251b52', '#3a2875'],
-          farHill: '#171236',
-          midHill: '#211948',
-          landmark: '#2d235e',
-          landmarkGlow: '#67e8f9',
-          groundTint: '#1b1433',
+          skyBands: ['#06081a', '#0f1638', '#1b285c', '#2b3f7a'],
+          farHill: '#121b42',
+          midHill: '#1b2859',
+          landmark: '#0d1433',
+          landmarkGlow: '#38bdf8',
+          groundTint: '#141d42',
           trimTop: '#67e8f9',
-          trimShadow: '#100c24',
+          trimShadow: '#080c21',
           moteColor: '#a5f3fc',
           celestial: '#c4b5fd',
         }
@@ -64,7 +197,7 @@ export function getChapterPalette32(chapterId: number, mode: ThemeMode, isEndles
           farHill: '#312e81',
           midHill: '#4338ca',
           landmark: '#1e1b4b',
-          landmarkGlow: '#fef08a',
+          landmarkGlow: '#67e8f9',
           groundTint: '#312e81',
           trimTop: '#e0e7ff',
           trimShadow: '#1e1b4b',
@@ -265,27 +398,106 @@ function drawBayerSky32(ctx: CanvasRenderingContext2D, bands: [string, string, s
   }
 }
 
-/** Draw distant pixel moon/sun + twinkling pixel stars or crisp pixel clouds. */
+/** Draw distant pixel moon/sun + bespoke Raid/Endless celestial spectacles (Black Sun Eclipse, Event Horizon, Underwater Light Rays, Aurora). */
 function drawSkyDetails32(
   ctx: CanvasRenderingContext2D,
   pal: ChapterPalette32,
   mode: ThemeMode,
   scrollX: number,
-  tick: number
+  tick: number,
+  raidArenaTheme?: RaidArenaTheme,
+  endlessRealmTheme?: EndlessRealmTheme
 ): void {
-  // Celestial disc (crescent moon in dark, radiant sun in light)
-  const cx = mode === 'dark' ? 156 : 154;
-  const cy = 15;
-  lpx(ctx, cx - 5, cy - 3, 10, 6, pal.celestial);
-  lpx(ctx, cx - 3, cy - 5, 6, 10, pal.celestial);
-  lpx(ctx, cx - 4, cy - 4, 8, 8, pal.celestial);
-  if (mode === 'dark') {
-    // Bite shadow out for crescent moon
-    lpx(ctx, cx - 2, cy - 4, 6, 7, pal.skyBands[0]);
-    lpx(ctx, cx - 1, cy - 5, 5, 6, pal.skyBands[0]);
+  if (raidArenaTheme === 'abyssal_trench') {
+    // Underwater bioluminescent light shafts & rising pixel bubbles!
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    for (let i = 0; i < 4; i++) {
+      const rx = 24 + i * 44 + Math.round(Math.sin(tick * 0.03 + i) * 3);
+      lpx(ctx, rx, 0, 10, FLOOR_Y_32 - 6, '#67e8f9');
+      lpx(ctx, rx + 3, 0, 4, FLOOR_Y_32 - 2, '#e0f2fe');
+    }
+    ctx.restore();
+    for (let b = 0; b < 14; b++) {
+      const bx = ((b * 17 + Math.round(Math.sin(tick * 0.08 + b) * 3)) % LOGICAL_W + LOGICAL_W) % LOGICAL_W;
+      const by = FLOOR_Y_32 - 4 - ((Math.floor(tick * 0.55) + b * 9) % (FLOOR_Y_32 - 8));
+      lpx(ctx, bx, by, b % 3 === 0 ? 2 : 1, b % 3 === 0 ? 2 : 1, '#a5f3fc');
+    }
+    return;
   }
 
-  if (mode === 'dark') {
+  if (raidArenaTheme === 'eclipse_cathedral') {
+    // Giant Black Sun Solar Eclipse with blazing golden corona!
+    const ex = 132;
+    const ey = 21;
+    const pulse = (tick % 32) < 16 ? 1 : 0;
+    lpx(ctx, ex - 10 - pulse, ey - 10 - pulse, 20 + pulse * 2, 20 + pulse * 2, '#f59e0b');
+    lpx(ctx, ex - 12, ey - 6, 24, 12, '#fde047');
+    lpx(ctx, ex - 6, ey - 12, 12, 24, '#fde047');
+    lpx(ctx, ex - 8, ey - 8, 16, 16, '#090306');
+    // Falling golden ash motes
+    for (let a = 0; a < 12; a++) {
+      const ax = ((a * 19 - Math.floor(tick * 0.25)) % LOGICAL_W + LOGICAL_W) % LOGICAL_W;
+      const ay = (a * 11 + Math.floor(tick * 0.35)) % (FLOOR_Y_32 - 6);
+      lpx(ctx, ax, ay, 1, 1, a % 2 === 0 ? '#fde047' : '#fb923c');
+    }
+    return;
+  }
+
+  if (raidArenaTheme === 'void_horizon') {
+    // Pulsing Cosmic Black Hole & Event Horizon Accretion Ring!
+    const vx = 130;
+    const vy = 22;
+    lpx(ctx, vx - 18, vy - 2, 36, 4, '#a855f7');
+    lpx(ctx, vx - 14, vy - 1, 28, 2, '#f43f5e');
+    lpx(ctx, vx - 9, vy - 9, 18, 18, '#e879f9');
+    lpx(ctx, vx - 7, vy - 7, 14, 14, '#05010a');
+    // Occasional pixel void lightning crack
+    if (tick % 48 < 5) {
+      const lx = 34 + ((Math.floor(tick / 48) * 53) % 120);
+      lpx(ctx, lx, 2, 2, 16, '#f0abfc');
+      lpx(ctx, lx + 2, 16, 2, 14, '#f43f5e');
+      lpx(ctx, lx, 28, 2, 14, '#ffffff');
+    }
+  }
+
+  if (raidArenaTheme === 'magma_caldera') {
+    // Rising volcanic embers across crimson sky
+    for (let e = 0; e < 16; e++) {
+      const ex = ((e * 13 + Math.round(Math.sin(tick * 0.06 + e) * 4)) % LOGICAL_W + LOGICAL_W) % LOGICAL_W;
+      const ey = FLOOR_Y_32 - 4 - ((Math.floor(tick * 0.65) + e * 7) % (FLOOR_Y_32 - 6));
+      lpx(ctx, ex, ey, e % 4 === 0 ? 2 : 1, 1, e % 3 === 0 ? '#fef08a' : '#fb923c');
+    }
+  }
+
+  if (endlessRealmTheme === 'chrono_rift') {
+    // Diagonal dimensional rift cracks glowing magenta/cyan in the sky!
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    for (let r = 0; r < 3; r++) {
+      const rx = 28 + r * 58;
+      lpx(ctx, rx, 8 + r * 3, 2, 10, '#e879f9');
+      lpx(ctx, rx + 2, 16 + r * 3, 2, 9, '#67e8f9');
+      lpx(ctx, rx + 4, 23 + r * 3, 1, 7, '#ffffff');
+    }
+    ctx.restore();
+  }
+
+  // Celestial disc (crescent moon in dark/raid/endless, radiant sun in light)
+  const useDarkSky = mode === 'dark' || Boolean(raidArenaTheme) || endlessRealmTheme === 'chrono_rift';
+  const cx = useDarkSky ? 156 : 154;
+  const cy = 15;
+  if (raidArenaTheme !== 'void_horizon') {
+    lpx(ctx, cx - 5, cy - 3, 10, 6, pal.celestial);
+    lpx(ctx, cx - 3, cy - 5, 6, 10, pal.celestial);
+    lpx(ctx, cx - 4, cy - 4, 8, 8, pal.celestial);
+    if (useDarkSky) {
+      lpx(ctx, cx - 2, cy - 4, 6, 7, pal.skyBands[0]);
+      lpx(ctx, cx - 1, cy - 5, 5, 6, pal.skyBands[0]);
+    }
+  }
+
+  if (useDarkSky) {
     // Twinkling pixel stars
     const stars = [
       [14, 9], [31, 18], [52, 7], [68, 22], [87, 11], [104, 16],
@@ -348,13 +560,31 @@ const CHAPTER_SUBZONES: Record<number, [SubZoneInfo32, SubZoneInfo32, SubZoneInf
   ],
 };
 
-export function getSubZoneInfo32(chapterId: number, scrollX: number, isEndless?: boolean): SubZoneInfo32 {
-  const ch = isEndless ? 5 : Math.max(1, Math.min(5, chapterId || 1));
+export function getSubZoneInfo32(
+  chapterId: number,
+  scrollX: number,
+  isEndless?: boolean,
+  raidArenaTheme?: RaidArenaTheme,
+  endlessRealmTheme?: EndlessRealmTheme
+): SubZoneInfo32 {
+  if (raidArenaTheme) {
+    if (raidArenaTheme === 'abyssal_trench') return { zoneIdx: 0, thName: 'วิหารใต้บาดาลเรืองแสง', enName: 'Abyssal Trench' };
+    if (raidArenaTheme === 'magma_caldera') return { zoneIdx: 1, thName: 'ปากปล่องภูเขาไฟเดือด', enName: 'Molten Caldera' };
+    if (raidArenaTheme === 'eclipse_cathedral') return { zoneIdx: 2, thName: 'มหาวิหารคราสสุริยัน', enName: 'Eclipse Cathedral' };
+    if (raidArenaTheme === 'chrono_vault') return { zoneIdx: 1, thName: 'คลังเฟืองกาลเวลาดารา', enName: 'Chrono Vault' };
+    return { zoneIdx: 2, thName: 'ปราการขอบฟ้าเหตุการณ์', enName: 'Event Horizon' };
+  }
+  if (isEndless) {
+    if (endlessRealmTheme === 'chrono_rift') return { zoneIdx: 1, thName: 'รอยแยกมิติสุญญากาศ', enName: 'Chrono-Void Rift' };
+    if (endlessRealmTheme === 'celestial_summit') return { zoneIdx: 2, thName: 'บัลลังก์เมฆาดารา', enName: 'Celestial Summit' };
+    return { zoneIdx: 0, thName: 'หอคอยดาราอนันต์', enName: 'Astral Observatory' };
+  }
+  const ch = Math.max(1, Math.min(5, chapterId || 1));
   const idx = (Math.floor(Math.max(0, scrollX) / 260) % 3) as 0 | 1 | 2;
   return CHAPTER_SUBZONES[ch][idx];
 }
 
-/** Draw multi-layer parallax hills, 15 chapter sub-zone horizons & roadside scenery (trees, lamps, ruins, castles). */
+/** Draw multi-layer parallax hills, 15 chapter sub-zones, 3 Endless Tower Realms & 5 Raid Arenas! */
 function drawParallaxHorizon32(
   ctx: CanvasRenderingContext2D,
   chapterId: number,
@@ -362,57 +592,75 @@ function drawParallaxHorizon32(
   scrollX: number,
   tick: number,
   isTravel: boolean,
-  isEndless?: boolean
+  isEndless?: boolean,
+  raidArenaTheme?: RaidArenaTheme,
+  endlessRealmTheme?: EndlessRealmTheme
 ): void {
   const farScroll = isTravel ? scrollX * 0.14 : 0;
   const midScroll = isTravel ? scrollX * 0.34 : 0;
-  const zoneIdx = getSubZoneInfo32(chapterId, scrollX, isEndless).zoneIdx;
+  const zoneIdx = getSubZoneInfo32(chapterId, scrollX, isEndless, raidArenaTheme, endlessRealmTheme).zoneIdx;
 
-  // Optional Zone 2 water shimmer / lava / aurora band near horizon
-  if ((chapterId === 1 || chapterId === 3) && zoneIdx === 2) {
+  // Special atmospheric bands (Magma Horizon / Abyssal Seafloor / Aurora / Cloud Sea)
+  if (raidArenaTheme === 'magma_caldera') {
+    lpx(ctx, 0, FLOOR_Y_32 - 9, LOGICAL_W, 9, '#7c2d12');
+    for (let sx = 0; sx < LOGICAL_W; sx += 12) {
+      const rx = ((sx - Math.floor(midScroll * 0.5)) % LOGICAL_W + LOGICAL_W) % LOGICAL_W;
+      lpx(ctx, rx, FLOOR_Y_32 - 6 + (sx % 3), 6, 2, (tick + sx) % 18 < 9 ? '#fb923c' : '#fde047');
+    }
+  } else if (raidArenaTheme === 'abyssal_trench') {
+    lpx(ctx, 0, FLOOR_Y_32 - 12, LOGICAL_W, 12, '#083344');
+    for (let sx = 0; sx < LOGICAL_W; sx += 14) {
+      const rx = ((sx - Math.floor(midScroll * 0.45)) % LOGICAL_W + LOGICAL_W) % LOGICAL_W;
+      lpx(ctx, rx, FLOOR_Y_32 - 8 + (sx % 4), 5, 1, '#22d3ee');
+    }
+  } else if (endlessRealmTheme === 'celestial_summit') {
+    // Golden cloud sea billowing below the floating marble summit!
+    for (let cx = 0; cx < LOGICAL_W; cx += 12) {
+      const rx = ((cx - Math.floor(midScroll * 0.4)) % LOGICAL_W + LOGICAL_W) % LOGICAL_W;
+      const ch = 6 + ((cx / 12) % 3) * 2;
+      lpx(ctx, rx, FLOOR_Y_32 - ch, 14, ch, '#fef3c7');
+      lpx(ctx, rx + 2, FLOOR_Y_32 - ch - 2, 10, 3, '#ffffff');
+    }
+  } else if ((chapterId === 1 || chapterId === 3) && !raidArenaTheme && !isEndless && zoneIdx === 2) {
     lpx(ctx, 0, FLOOR_Y_32 - 11, LOGICAL_W, 11, chapterId === 3 ? '#1e1b4b' : '#1d4ed8');
     for (let sx = 0; sx < LOGICAL_W; sx += 16) {
       const rx = ((sx - Math.floor(midScroll * 0.6)) % LOGICAL_W + LOGICAL_W) % LOGICAL_W;
       const shimmerW = 4 + ((sx + Math.floor(tick / 12)) % 4);
       lpx(ctx, rx, FLOOR_Y_32 - 8 + (sx % 4), shimmerW, 1, pal.landmarkGlow);
     }
-  } else if (chapterId === 2 && zoneIdx === 1) {
-    // Glowing magma fissure horizon
+  } else if (chapterId === 2 && !raidArenaTheme && !isEndless && zoneIdx === 1) {
     lpx(ctx, 0, FLOOR_Y_32 - 7, LOGICAL_W, 7, '#7c2d12');
     for (let sx = 0; sx < LOGICAL_W; sx += 14) {
       const rx = ((sx - Math.floor(midScroll * 0.5)) % LOGICAL_W + LOGICAL_W) % LOGICAL_W;
       lpx(ctx, rx, FLOOR_Y_32 - 5 + (sx % 3), 5, 1, '#fb923c');
     }
-  } else if ((chapterId === 5 || isEndless) && zoneIdx === 0) {
-    // Subtle shimmering aurora ribbon in sky
+  } else if ((chapterId === 5 || (isEndless && endlessRealmTheme === 'astral_spire')) && !raidArenaTheme) {
     ctx.save();
-    ctx.globalAlpha = 0.24;
+    ctx.globalAlpha = 0.28;
     for (let ax = 0; ax < LOGICAL_W; ax += 4) {
-      const ay = 20 + Math.round(Math.sin(ax * 0.06 + tick * 0.04) * 4);
-      lpx(ctx, ax, ay, 4, 6, ax % 8 === 0 ? '#38bdf8' : '#a855f7');
+      const ay = 18 + Math.round(Math.sin(ax * 0.06 + tick * 0.04) * 5);
+      lpx(ctx, ax, ay, 4, 7, ax % 8 === 0 ? '#38bdf8' : '#a855f7');
     }
     ctx.restore();
   }
 
-  // Far mountain ridge (varies profile per sub-zone!)
+  // Far mountain ridge
   for (let x = 0; x < LOGICAL_W; x += 2) {
     const wx = x + farScroll;
-    const ridgeBase = zoneIdx === 1 ? 18 : zoneIdx === 2 ? 22 : 14;
+    const ridgeBase = raidArenaTheme ? 20 : zoneIdx === 1 ? 18 : zoneIdx === 2 ? 22 : 14;
     const h =
       ridgeBase +
       Math.round(Math.sin(wx * 0.045 + zoneIdx) * 7 + Math.cos(wx * 0.095) * 4);
     lpx(ctx, x, FLOOR_Y_32 - h, 2, h, pal.farHill);
-    // Snow caps on Ch.5 / Highland peaks
-    if ((chapterId === 5 || (chapterId === 1 && zoneIdx === 2)) && h > 23) {
+    if (!raidArenaTheme && !isEndless && (chapterId === 5 || (chapterId === 1 && zoneIdx === 2)) && h > 23) {
       lpx(ctx, x, FLOOR_Y_32 - h, 2, 3, '#e0f2fe');
     }
   }
 
-  // Midground rolling hills OR dense pine forest silhouette in Zone 1!
+  // Midground rolling hills
   for (let x = 0; x < LOGICAL_W; x += 2) {
     const wx = x + midScroll;
-    if (zoneIdx === 1 && (chapterId === 1 || chapterId === 3 || chapterId === 5)) {
-      // Jagged distant evergreen pine tree skyline!
+    if (!raidArenaTheme && !isEndless && zoneIdx === 1 && (chapterId === 1 || chapterId === 3 || chapterId === 5)) {
       const treeH = 12 + Math.round(Math.abs(Math.sin(wx * 0.24)) * 11 + Math.cos(wx * 0.09) * 4);
       lpx(ctx, x, FLOOR_Y_32 - treeH, 2, treeH, pal.midHill);
     } else {
@@ -423,43 +671,122 @@ function drawParallaxHorizon32(
     }
   }
 
-  // Chapter + Sub-Zone signature horizon silhouettes (repeating every 76 logical px)
+  // Signature horizon architecture (Raid Arenas, Endless Realms, and Chapters 1-5)
   const spacing = 76;
   const startIdx = Math.floor(midScroll / spacing) - 1;
   for (let idx = startIdx; idx <= startIdx + 4; idx++) {
     const lx = Math.round(idx * spacing - midScroll + 36);
     if (lx < -36 || lx > LOGICAL_W + 36) continue;
 
+    if (raidArenaTheme === 'abyssal_trench') {
+      // Sunken Atlantis temple columns + swaying giant abyssal tentacles in distance!
+      lpx(ctx, lx, FLOOR_Y_32 - 32, 6, 32, pal.landmark);
+      lpx(ctx, lx - 2, FLOOR_Y_32 - 34, 10, 3, pal.landmark);
+      lpx(ctx, lx + 2, FLOOR_Y_32 - 26, 2, 14, pal.landmarkGlow);
+      const sway = Math.round(Math.sin(tick * 0.07 + idx) * 2);
+      lpx(ctx, lx + 18 + sway, FLOOR_Y_32 - 24, 4, 24, pal.landmark);
+      lpx(ctx, lx + 19 + sway, FLOOR_Y_32 - 30, 3, 6, pal.landmarkGlow);
+      continue;
+    }
+
+    if (raidArenaTheme === 'magma_caldera') {
+      // Erupting obsidian basalt spires with dripping molten lava veins!
+      lpx(ctx, lx - 6, FLOOR_Y_32 - 18, 24, 18, pal.landmark);
+      lpx(ctx, lx - 2, FLOOR_Y_32 - 30, 16, 12, pal.landmark);
+      lpx(ctx, lx + 2, FLOOR_Y_32 - 40, 8, 10, pal.landmark);
+      lpx(ctx, lx + 4, FLOOR_Y_32 - 42, 4, 4, '#fde047');
+      lpx(ctx, lx + 5, FLOOR_Y_32 - 38, 2, 24, '#fb923c');
+      continue;
+    }
+
+    if (raidArenaTheme === 'eclipse_cathedral') {
+      // Towering shattered Gothic Cathedral arches & glowing stained-glass windows!
+      lpx(ctx, lx, FLOOR_Y_32 - 36, 5, 36, pal.landmark);
+      lpx(ctx, lx + 18, FLOOR_Y_32 - 36, 5, 36, pal.landmark);
+      lpx(ctx, lx + 3, FLOOR_Y_32 - 42, 17, 6, pal.landmark);
+      lpx(ctx, lx + 8, FLOOR_Y_32 - 47, 7, 5, pal.landmark);
+      lpx(ctx, lx + 9, FLOOR_Y_32 - 32, 5, 10, pal.landmarkGlow);
+      lpx(ctx, lx + 10, FLOOR_Y_32 - 30, 3, 6, '#f43f5e');
+      continue;
+    }
+
+    if (raidArenaTheme === 'chrono_vault') {
+      // Giant animated turning pixel clockwork gears & brass spire!
+      const toothShift = Math.floor(tick / 10) % 2;
+      lpx(ctx, lx + 4, FLOOR_Y_32 - 32, 18, 18, pal.landmark);
+      lpx(ctx, lx + 8, FLOOR_Y_32 - 28, 10, 10, pal.farHill);
+      lpx(ctx, lx + 12, FLOOR_Y_32 - 24, 2, 2, pal.landmarkGlow);
+      // Animated gear teeth
+      lpx(ctx, lx + 11 + toothShift, FLOOR_Y_32 - 35, 4, 3, '#fbbf24');
+      lpx(ctx, lx + 11 - toothShift, FLOOR_Y_32 - 14, 4, 3, '#fbbf24');
+      lpx(ctx, lx + 1, FLOOR_Y_32 - 24 + toothShift, 3, 4, '#fbbf24');
+      lpx(ctx, lx + 22, FLOOR_Y_32 - 24 - toothShift, 3, 4, '#fbbf24');
+      lpx(ctx, lx - 6, FLOOR_Y_32 - 38, 4, 38, pal.landmark);
+      continue;
+    }
+
+    if (raidArenaTheme === 'void_horizon') {
+      // Floating shattered obsidian citadel shards levitating over the void!
+      const floatY = Math.round(Math.sin(tick * 0.06 + idx * 1.4) * 3);
+      lpx(ctx, lx, FLOOR_Y_32 - 36 + floatY, 9, 24, pal.landmark);
+      lpx(ctx, lx + 2, FLOOR_Y_32 - 43 + floatY, 5, 7, pal.landmark);
+      lpx(ctx, lx + 4, FLOOR_Y_32 - 32 + floatY, 2, 11, pal.landmarkGlow);
+      lpx(ctx, lx + 16, FLOOR_Y_32 - 24 - floatY, 7, 16, pal.landmark);
+      lpx(ctx, lx + 18, FLOOR_Y_32 - 20 - floatY, 2, 6, '#e879f9');
+      continue;
+    }
+
+    if (isEndless) {
+      if (endlessRealmTheme === 'celestial_summit') {
+        // Floating white-gold celestial marble colonnade & beacon!
+        const floatY = Math.round(Math.sin(tick * 0.05 + idx) * 2);
+        lpx(ctx, lx, FLOOR_Y_32 - 34 + floatY, 5, 28, '#cbd5e1');
+        lpx(ctx, lx + 16, FLOOR_Y_32 - 34 + floatY, 5, 28, '#cbd5e1');
+        lpx(ctx, lx - 3, FLOOR_Y_32 - 38 + floatY, 27, 4, '#fbbf24');
+        lpx(ctx, lx + 8, FLOOR_Y_32 - 28 + floatY, 5, 5, '#fef08a');
+      } else if (endlessRealmTheme === 'chrono_rift') {
+        // Shattered floating violet monoliths & glowing hourglass rune!
+        const floatY = Math.round(Math.sin(tick * 0.07 + idx) * 3);
+        lpx(ctx, lx + 2, FLOOR_Y_32 - 36 + floatY, 10, 22, pal.landmark);
+        lpx(ctx, lx + 5, FLOOR_Y_32 - 31 + floatY, 4, 4, '#e879f9');
+        lpx(ctx, lx + 6, FLOOR_Y_32 - 27 + floatY, 2, 2, '#67e8f9');
+        lpx(ctx, lx + 5, FLOOR_Y_32 - 25 + floatY, 4, 4, '#e879f9');
+      } else {
+        // Astral Observatory Spire: Floating crystal obelisk + constellation beam!
+        const floatY = Math.round(Math.sin(tick * 0.06 + idx) * 2);
+        lpx(ctx, lx, FLOOR_Y_32 - 32 + floatY, 8, 24, pal.landmark);
+        lpx(ctx, lx + 2, FLOOR_Y_32 - 38 + floatY, 4, 6, pal.landmark);
+        lpx(ctx, lx + 3, FLOOR_Y_32 - 28 + floatY, 2, 11, pal.landmarkGlow);
+        lpx(ctx, lx + 15, FLOOR_Y_32 - 22, 5, 16, pal.landmark);
+        lpx(ctx, lx + 17, FLOOR_Y_32 - 19, 1, 6, pal.landmarkGlow);
+      }
+      continue;
+    }
+
     if (chapterId === 1) {
       if (zoneIdx === 0) {
-        // Academy Outskirts: Gothic spire + arched academy wall
         lpx(ctx, lx, FLOOR_Y_32 - 28, 12, 28, pal.landmark);
         lpx(ctx, lx + 2, FLOOR_Y_32 - 35, 8, 7, pal.landmark);
         lpx(ctx, lx + 4, FLOOR_Y_32 - 40, 4, 5, pal.landmark);
         lpx(ctx, lx + 5, FLOOR_Y_32 - 43, 2, 3, pal.landmarkGlow);
         lpx(ctx, lx + 3, FLOOR_Y_32 - 22, 2, 4, pal.landmarkGlow);
         lpx(ctx, lx + 7, FLOOR_Y_32 - 22, 2, 4, pal.landmarkGlow);
-        // Connecting arched aqueduct wall
         lpx(ctx, lx + 12, FLOOR_Y_32 - 14, 18, 4, pal.landmark);
         lpx(ctx, lx + 18, FLOOR_Y_32 - 10, 4, 10, pal.landmark);
         lpx(ctx, lx + 27, FLOOR_Y_32 - 10, 4, 10, pal.landmark);
       } else if (zoneIdx === 1) {
-        // Misty Pinewood: Giant layered ancient cedar trees + glowing lantern post
         lpx(ctx, lx + 4, FLOOR_Y_32 - 12, 4, 12, pal.trimShadow);
         lpx(ctx, lx - 3, FLOOR_Y_32 - 20, 18, 9, pal.landmark);
         lpx(ctx, lx - 1, FLOOR_Y_32 - 28, 14, 9, pal.landmark);
         lpx(ctx, lx + 2, FLOOR_Y_32 - 35, 8, 8, pal.landmark);
         lpx(ctx, lx + 5, FLOOR_Y_32 - 39, 2, 4, pal.landmark);
-        // Distant hanging firefly glow
         lpx(ctx, lx + 18, FLOOR_Y_32 - 16 - (tick % 16 < 8 ? 1 : 0), 2, 2, pal.landmarkGlow);
       } else {
-        // Highland Castle Valley: Towering distant royal fortress with twin turrets & flags!
         lpx(ctx, lx - 4, FLOOR_Y_32 - 24, 28, 24, pal.landmark);
         lpx(ctx, lx - 6, FLOOR_Y_32 - 34, 8, 34, pal.landmark);
         lpx(ctx, lx + 18, FLOOR_Y_32 - 34, 8, 34, pal.landmark);
         lpx(ctx, lx + 6, FLOOR_Y_32 - 42, 8, 18, pal.landmark);
         lpx(ctx, lx + 8, FLOOR_Y_32 - 46, 4, 4, pal.landmark);
-        // Fluttering banner & warm castle windows
         lpx(ctx, lx + 10, FLOOR_Y_32 - 49, 5, 2, '#f43f5e');
         lpx(ctx, lx - 3, FLOOR_Y_32 - 28, 2, 4, pal.landmarkGlow);
         lpx(ctx, lx + 21, FLOOR_Y_32 - 28, 2, 4, pal.landmarkGlow);
@@ -468,28 +795,24 @@ function drawParallaxHorizon32(
       }
     } else if (chapterId === 2) {
       if (zoneIdx === 2) {
-        // Clockwork Foundry: Giant silhouettes of gears & smokestacks
         lpx(ctx, lx, FLOOR_Y_32 - 32, 6, 32, pal.landmark);
         lpx(ctx, lx + 1, FLOOR_Y_32 - 36, 4, 4, pal.landmarkGlow);
         lpx(ctx, lx + 12, FLOOR_Y_32 - 26, 14, 14, pal.landmark);
         lpx(ctx, lx + 15, FLOOR_Y_32 - 23, 8, 8, pal.farHill);
         lpx(ctx, lx + 18, FLOOR_Y_32 - 20, 2, 2, pal.landmarkGlow);
       } else {
-        // Volcanic jagged crag with ember fissure
         lpx(ctx, lx - 6, FLOOR_Y_32 - 16, 24, 16, pal.landmark);
         lpx(ctx, lx - 2, FLOOR_Y_32 - 26, 16, 10, pal.landmark);
         lpx(ctx, lx + 2, FLOOR_Y_32 - 34, 8, 8, pal.landmark);
         lpx(ctx, lx + 5, FLOOR_Y_32 - 31, 2, 16, pal.landmarkGlow);
       }
-    } else if (isEndless || chapterId === 3) {
+    } else if (chapterId === 3) {
       if (zoneIdx === 1) {
-        // Silent Ruin Cloister arches
         lpx(ctx, lx, FLOOR_Y_32 - 26, 4, 26, pal.landmark);
         lpx(ctx, lx + 14, FLOOR_Y_32 - 26, 4, 26, pal.landmark);
         lpx(ctx, lx - 2, FLOOR_Y_32 - 29, 22, 4, pal.landmark);
         lpx(ctx, lx + 7, FLOOR_Y_32 - 22, 4, 4, pal.landmarkGlow);
       } else {
-        // Floating Starlight Crystal Obelisk
         const floatY = Math.round(Math.sin(tick * 0.06 + idx) * 2);
         lpx(ctx, lx, FLOOR_Y_32 - 30 + floatY, 8, 22, pal.landmark);
         lpx(ctx, lx + 2, FLOOR_Y_32 - 35 + floatY, 4, 5, pal.landmark);
@@ -498,7 +821,6 @@ function drawParallaxHorizon32(
         lpx(ctx, lx + 17, FLOOR_Y_32 - 19, 1, 5, pal.landmarkGlow);
       }
     } else if (chapterId === 4) {
-      // Sun-Forged Golden Spire Archway / Eclipse Monolith
       lpx(ctx, lx, FLOOR_Y_32 - 30, 5, 30, pal.landmark);
       lpx(ctx, lx + 14, FLOOR_Y_32 - 30, 5, 30, pal.landmark);
       lpx(ctx, lx - 3, FLOOR_Y_32 - 33, 25, 4, pal.landmark);
@@ -507,7 +829,6 @@ function drawParallaxHorizon32(
         lpx(ctx, lx + 8, FLOOR_Y_32 - 42, 3, 9, pal.landmarkGlow);
       }
     } else {
-      // Ch.5 Frost Citadel / Obsidian Fortress
       lpx(ctx, lx, FLOOR_Y_32 - 30, 12, 30, pal.landmark);
       lpx(ctx, lx + 2, FLOOR_Y_32 - 38, 8, 8, pal.landmark);
       lpx(ctx, lx + 4, FLOOR_Y_32 - 44, 4, 6, pal.landmark);
@@ -518,9 +839,15 @@ function drawParallaxHorizon32(
   }
 }
 
+export interface SceneryExclusionZone32 {
+  cx: number;
+  halfW: number;
+}
+
 /**
  * Draw continuous roadside mid-foreground scenery (trees, glowing street lamps, wooden fences,
- * mossy rocks, bushes, torches, crystals) scrolling right along the path so the world feels lush & alive!
+ * mossy rocks, bushes, torches, crystals) locked to 1.0x ground scroll speed and strictly
+ * respecting exclusion zones so trees/lamps NEVER overlap villages, fountains, caves, or arches!
  */
 function drawRoadsideScenery32(
   ctx: CanvasRenderingContext2D,
@@ -529,20 +856,58 @@ function drawRoadsideScenery32(
   scrollX: number,
   tick: number,
   isTravel: boolean,
-  isEndless?: boolean
+  isEndless?: boolean,
+  exclusionZones: SceneryExclusionZone32[] = [],
+  raidArenaTheme?: RaidArenaTheme,
+  endlessRealmTheme?: EndlessRealmTheme
 ): void {
-  const roadScroll = isTravel ? scrollX * 0.72 : 0;
-  const zoneIdx = getSubZoneInfo32(chapterId, scrollX, isEndless).zoneIdx;
-  const spacing = 46;
-  const startIdx = Math.floor(roadScroll / spacing) - 1;
+  const roadScroll = isTravel ? scrollX : 0;
+  const zoneIdx = getSubZoneInfo32(chapterId, scrollX, isEndless, raidArenaTheme, endlessRealmTheme).zoneIdx;
+  const spacing = 54;
+  const startIdx = Math.floor((roadScroll - 28) / spacing);
+  const endIdx = Math.ceil((roadScroll + LOGICAL_W + 28) / spacing);
 
-  for (let idx = startIdx; idx <= startIdx + 6; idx++) {
+  for (let idx = startIdx; idx <= endIdx; idx++) {
     const sx = Math.round(idx * spacing - roadScroll + 16);
     if (sx < -24 || sx > LOGICAL_W + 24) continue;
+
+    // Never draw a roadside tree, lamp, fence, or rock on top of any landmark, fountain, village, or prop!
+    const itemCx = sx + 7;
+    const itemHalfW = 11;
+    let overlaps = false;
+    for (let z = 0; z < exclusionZones.length; z++) {
+      if (Math.abs(itemCx - exclusionZones[z].cx) < exclusionZones[z].halfW + itemHalfW) {
+        overlaps = true;
+        break;
+      }
+    }
+    if (overlaps) continue;
+
     const variant = ((idx % 4) + 4) % 4;
 
+    // Thematic Raid & Endless roadside props (crystal obelisks, lava braziers, coral, runic lamps!)
+    if (raidArenaTheme || isEndless) {
+      if (variant === 0 || variant === 2) {
+        // Glowing crystal / coral / obsidian spire cluster
+        lpx(ctx, sx + 2, FLOOR_Y_32 - 14, 4, 14, pal.landmark);
+        lpx(ctx, sx + 3, FLOOR_Y_32 - 12, 2, 10, pal.landmarkGlow);
+        lpx(ctx, sx + 8, FLOOR_Y_32 - 9, 3, 9, pal.trimTop);
+      } else if (variant === 1) {
+        // Ornate Arcane Brazier / Runic Beacon
+        lpx(ctx, sx + 4, FLOOR_Y_32 - 16, 4, 16, pal.landmark);
+        lpx(ctx, sx + 2, FLOOR_Y_32 - 18, 8, 3, pal.midHill);
+        const flameH = (tick + idx * 5) % 14 < 7 ? 5 : 7;
+        lpx(ctx, sx + 4, FLOOR_Y_32 - 18 - flameH, 4, flameH, pal.landmarkGlow);
+        lpx(ctx, sx + 5, FLOOR_Y_32 - 18 - Math.max(2, flameH - 2), 2, 3, '#ffffff');
+      } else {
+        // Cracked runic pedestal
+        lpx(ctx, sx + 1, FLOOR_Y_32 - 8, 10, 8, pal.landmark);
+        lpx(ctx, sx + 3, FLOOR_Y_32 - 6, 6, 2, pal.landmarkGlow);
+      }
+      continue;
+    }
+
     if (variant === 0) {
-      // Tall roadside Tree (Pine / Crystal Tree / Charred Ash Tree / Snow Pine)
       const trunkCol = chapterId === 2 ? '#292524' : '#451a03';
       const leafDark =
         chapterId === 2
@@ -577,7 +942,6 @@ function drawRoadsideScenery32(
         lpx(ctx, sx + 3, FLOOR_Y_32 - 31, 8, 2, '#f0f9ff');
       }
     } else if (variant === 1) {
-      // Ornate Roadside Street Lamp / Brazier / Rune Pillar
       lpx(ctx, sx + 4, FLOOR_Y_32 - 22, 2, 22, '#334155');
       lpx(ctx, sx + 2, FLOOR_Y_32 - 2, 6, 2, '#475569');
       lpx(ctx, sx + 4, FLOOR_Y_32 - 22, 6, 2, '#475569');
@@ -588,13 +952,10 @@ function drawRoadsideScenery32(
       lpx(ctx, sx + 6, FLOOR_Y_32 - 22, 7, 8, pal.landmarkGlow);
       ctx.restore();
     } else if (variant === 2) {
-      // Wooden fence + flowering bush / crystal cluster
-      if (chapterId === 3 || chapterId === 5 || isEndless) {
-        // Glowing roadside crystal shard cluster
+      if (chapterId === 3 || chapterId === 5) {
         lpx(ctx, sx + 2, FLOOR_Y_32 - 11, 4, 11, pal.landmarkGlow);
         lpx(ctx, sx + 7, FLOOR_Y_32 - 7, 3, 7, pal.trimTop);
       } else {
-        // Rustic wooden fence posts & rails + green shrub
         lpx(ctx, sx, FLOOR_Y_32 - 9, 2, 9, '#78350f');
         lpx(ctx, sx + 10, FLOOR_Y_32 - 9, 2, 9, '#78350f');
         lpx(ctx, sx - 1, FLOOR_Y_32 - 7, 14, 2, '#92400e');
@@ -603,12 +964,10 @@ function drawRoadsideScenery32(
         lpx(ctx, sx + 5, FLOOR_Y_32 - 4, 2, 2, pal.landmarkGlow);
       }
     } else {
-      // Mossy roadside boulder + milestone rune / mushroom
       lpx(ctx, sx + 1, FLOOR_Y_32 - 7, 10, 7, '#475569');
       lpx(ctx, sx + 3, FLOOR_Y_32 - 9, 6, 3, '#64748b');
       lpx(ctx, sx + 2, FLOOR_Y_32 - 7, 5, 2, chapterId === 5 ? '#e0f2fe' : '#22c55e');
       if (zoneIdx === 1) {
-        // Glowing roadside mushroom
         lpx(ctx, sx + 13, FLOOR_Y_32 - 4, 2, 4, '#fef3c7');
         lpx(ctx, sx + 11, FLOOR_Y_32 - 6, 6, 3, '#e879f9');
       }
@@ -626,19 +985,20 @@ function drawTiledGround32(
   pal: ChapterPalette32,
   scrollX: number,
   isTravel: boolean,
-  isEndless?: boolean
+  isEndless?: boolean,
+  raidArenaTheme?: RaidArenaTheme,
+  endlessRealmTheme?: EndlessRealmTheme
 ): void {
-  const tileKind = getChapterGroundTile(chapterId, isTravel, isEndless);
+  const tileKind = getChapterGroundTile(chapterId, isTravel, isEndless, raidArenaTheme, endlessRealmTheme);
   const tileImg = getTileSprite(tileKind);
   const groundY = FLOOR_Y_32 * PIXEL_SCALE;
   const groundH = CANVAS_H_32 - groundY;
 
-  // Base fallback fill
   ctx.fillStyle = pal.groundTint;
   ctx.fillRect(0, groundY, CANVAS_W_32, groundH);
 
   if (tileImg) {
-    const tileDrawSize = 32 * PIXEL_SCALE; // 64px physical = crisp 2x of 32x32 tile
+    const tileDrawSize = 32 * PIXEL_SCALE;
     const offsetLogical = isTravel ? Math.floor(scrollX) % 32 : 0;
     const startX = -offsetLogical * PIXEL_SCALE;
     ctx.save();
@@ -649,18 +1009,16 @@ function drawTiledGround32(
     for (let x = startX; x < CANVAS_W_32 + tileDrawSize; x += tileDrawSize) {
       ctx.drawImage(tileImg, x, groundY, tileDrawSize, tileDrawSize);
     }
-    // Subtle dark grounding wash on lower half for UI readability
     ctx.fillStyle = 'rgba(12, 10, 22, 0.24)';
     ctx.fillRect(0, groundY + 26, CANVAS_W_32, groundH - 26);
     ctx.restore();
   }
 
-  // Crisp 32-bit horizon bevel rim & shadow line
   lpx(ctx, 0, FLOOR_Y_32 - 1, LOGICAL_W, 1, pal.trimShadow);
   lpx(ctx, 0, FLOOR_Y_32, LOGICAL_W, 1, pal.trimTop);
 }
 
-/** Full 32-bit scene backdrop (Bayer sky + celestial + 15 sub-zone horizons + roadside scenery + tiled ground). */
+/** Full 32-bit scene backdrop (Bayer sky + celestial + 15 sub-zones / 3 Endless Realms / 5 Raid Arenas + non-overlapping scenery + tiled ground). */
 export function drawSceneBackdrop32(
   ctx: CanvasRenderingContext2D,
   chapterId: number,
@@ -668,14 +1026,17 @@ export function drawSceneBackdrop32(
   scrollX: number,
   tick: number,
   isTravel: boolean,
-  isEndless?: boolean
+  isEndless?: boolean,
+  exclusionZones: SceneryExclusionZone32[] = [],
+  raidArenaTheme?: RaidArenaTheme,
+  endlessRealmTheme?: EndlessRealmTheme
 ): ChapterPalette32 {
-  const pal = getChapterPalette32(chapterId, mode, isEndless);
+  const pal = getChapterPalette32(chapterId, mode, isEndless, raidArenaTheme, endlessRealmTheme);
   drawBayerSky32(ctx, pal.skyBands);
-  drawSkyDetails32(ctx, pal, mode, scrollX, tick);
-  drawParallaxHorizon32(ctx, chapterId, pal, scrollX, tick, isTravel, isEndless);
-  drawRoadsideScenery32(ctx, chapterId, pal, scrollX, tick, isTravel, isEndless);
-  drawTiledGround32(ctx, chapterId, pal, scrollX, isTravel, isEndless);
+  drawSkyDetails32(ctx, pal, mode, scrollX, tick, raidArenaTheme, endlessRealmTheme);
+  drawParallaxHorizon32(ctx, chapterId, pal, scrollX, tick, isTravel, isEndless, raidArenaTheme, endlessRealmTheme);
+  drawRoadsideScenery32(ctx, chapterId, pal, scrollX, tick, isTravel, isEndless, exclusionZones, raidArenaTheme, endlessRealmTheme);
+  drawTiledGround32(ctx, chapterId, pal, scrollX, isTravel, isEndless, raidArenaTheme, endlessRealmTheme);
   return pal;
 }
 

@@ -13,6 +13,12 @@ import {
   POTIONS,
 } from '../data/gameData';
 import {
+  ENDLESS_REALM_META,
+  ENDLESS_TOWER_ROSTER,
+  getEndlessRealmForFloor,
+  getRaidEncounter,
+} from '../data/raidEndlessData';
+import {
   getClassRankSkills,
   getRankActiveLabel,
   getRankPassiveLabel,
@@ -26,6 +32,7 @@ import {
   tx,
 } from '../i18n/translations';
 import type {
+  AdventureMode,
   AppLanguage,
   ArmoryItem,
   ChestDropReward,
@@ -40,6 +47,7 @@ import type {
   MageClass,
   MageClassId,
   PotionId,
+  RaidBossId,
   SessionRewardPreview,
   SpellSlot,
   TalentDef,
@@ -106,8 +114,10 @@ export function getClassDisplayInfo(state: GameState, classId: MageClassId = sta
 }
 
 export function getEffectiveMaxMana(state: GameState): number {
+  const safeLevel = Math.max(1, Math.floor(Number(state.level) || 1));
+  const levelManaBonus = (safeLevel - 1) * 5;
   const masteryManaBonus =
-    state.level >= 3
+    safeLevel >= 3
       ? state.classId === 'necromancer'
         ? 20
         : state.classId === 'astromancer'
@@ -119,7 +129,26 @@ export function getEffectiveMaxMana(state: GameState): number {
   const cls = getMageClass(state.classId);
   const evo = getActiveEvolution(cls, getClassRank(state));
   const evoMana = evo ? evo.manaBonus : 0;
-  return 100 + (state.talents.mana_reservoir || 0) * 15 + masteryManaBonus + evoMana;
+  return 100 + levelManaBonus + (state.talents.mana_reservoir || 0) * 15 + masteryManaBonus + evoMana;
+}
+
+export function getHeroMaxHp(
+  level: number,
+  classRank: ClassRank,
+  innLevel = 1,
+  equippedGearCount = 0
+): number {
+  const safeLvl = Math.max(1, Math.floor(level || 1));
+  const safeInn = Math.max(1, Math.floor(innLevel || 1));
+  const safeGear = Math.max(0, Math.min(3, Math.floor(equippedGearCount || 0)));
+  return 110 + (safeLvl - 1) * 18 + (classRank - 1) * 35 + (safeInn - 1) * 26 + safeGear * 14;
+}
+
+export function getBreakManaRestore(maxMana: number, mode: 'shortBreak' | 'longBreak'): number {
+  const safeMax = Math.max(100, Math.round(maxMana || 100));
+  return mode === 'longBreak'
+    ? Math.max(48, Math.round(safeMax * 0.55))
+    : Math.max(22, Math.round(safeMax * 0.28));
 }
 
 export function getTotalSpentSkillPoints(state: GameState): number {
@@ -192,6 +221,7 @@ export function createInitialState(): GameState {
     lastFocusDayDate: null,
     claimedQuests: {},
     selectedChapterId: 1,
+    adventureMode: 'campaign',
     currentEncounterIndex: 0,
     currentBossDamage: 0,
     defeatedBossIds: [],
@@ -199,6 +229,11 @@ export function createInitialState(): GameState {
     totalChestsOpened: 0,
     endlessFloor: 1,
     endlessClearedCount: 0,
+    endlessBossDamage: 0,
+    activeRaidBossId: 'raid_abyssal_kraken',
+    raidBossDamage: {},
+    raidBossClears: {},
+    totalRaidsCleared: 0,
     ownedItems: ['silent_greaves'],
     equippedSlots: {
       weapon: null,
@@ -334,6 +369,22 @@ function normalizeAndMigrate(rawObj: Record<string, unknown>): GameState {
     bestiaryKills: {
       ...((rawObj.bestiaryKills as Record<string, number>) || {}),
     },
+    adventureMode:
+      rawObj.adventureMode === 'endless' || rawObj.adventureMode === 'raid'
+        ? (rawObj.adventureMode as AdventureMode)
+        : 'campaign',
+    endlessBossDamage: Math.max(0, Number(rawObj.endlessBossDamage || 0)),
+    activeRaidBossId:
+      typeof rawObj.activeRaidBossId === 'string' && rawObj.activeRaidBossId.startsWith('raid_')
+        ? (rawObj.activeRaidBossId as RaidBossId)
+        : 'raid_abyssal_kraken',
+    raidBossDamage: {
+      ...((rawObj.raidBossDamage as Partial<Record<RaidBossId, number>>) || {}),
+    },
+    raidBossClears: {
+      ...((rawObj.raidBossClears as Partial<Record<RaidBossId, number>>) || {}),
+    },
+    totalRaidsCleared: Math.max(0, Number(rawObj.totalRaidsCleared || 0)),
   };
 
   if (!Array.isArray(merged.classesTried) || merged.classesTried.length === 0) {
@@ -390,9 +441,9 @@ function normalizeAndMigrate(rawObj: Record<string, unknown>): GameState {
   }
 
   merged.reduceMotion = Boolean(rawObj.reduceMotion);
+  merged.level = Math.max(1, Math.floor(Number(merged.level) || 1));
   merged.maxMana = getEffectiveMaxMana(merged);
   merged.mana = Math.max(0, Math.min(merged.mana, merged.maxMana));
-  merged.level = Math.max(1, Math.floor(Number(merged.level) || 1));
   merged.shards = Math.max(0, Math.floor(Number(merged.shards) || 0));
   merged.schemaVersion = CURRENT_SAVE_SCHEMA_VERSION;
   return merged;
@@ -524,48 +575,68 @@ export function getAllEncountersFlat(): FlatEncounter[] {
 const ENDLESS_WEAKNESSES: FocusCategoryId[] = ['study', 'exam', 'reading', 'work', 'notes', 'open'];
 
 export function getEndlessEncounter(floor: number): FlatEncounter {
-  const isBoss = floor % 5 === 0;
-  const isMiniBoss = !isBoss && floor % 3 === 0;
-  const tier: EnemyTier = isBoss ? 'boss' : isMiniBoss ? 'miniboss' : floor % 2 === 0 ? 'elite' : 'monster';
-  const artKind: EnemyArtKind = isBoss ? (floor % 10 === 0 ? 'dragon' : 'boss') : isMiniBoss ? 'miniboss' : tier === 'elite' ? 'elite' : 'monster';
-  const baseHp = 420 + floor * 90;
-  const hpMult = isBoss ? 1.85 : isMiniBoss ? 1.35 : 1;
+  const safeFloor = Math.max(1, Math.floor(floor || 1));
+  const isBoss = safeFloor % 5 === 0;
+  const isMiniBoss = !isBoss && safeFloor % 3 === 0;
+  const tier: EnemyTier = isBoss ? 'boss' : isMiniBoss ? 'miniboss' : safeFloor % 2 === 0 ? 'elite' : 'monster';
 
-  const titles = [
-    ['Astral Phantom', 'ภูตแห่งดาราอนันต์'],
-    ['Void Sentinel', 'อัศวินเกราะสุญญากาศ'],
-    ['Rift Wraith', 'วิญญาณรอยแยกกาลเวลา'],
-    ['Obsidian Archon', 'อาร์คอนแห่งศิลาทมิฬ'],
-    ['Celestial Wyrm Echo', 'เงามังกรดารานิรันดร์'],
-  ];
-  const pair = titles[(floor - 1) % titles.length];
+  // Pick from our 7 brand-new Endless Tower exclusive monsters & bosses!
+  let monsterDef = ENDLESS_TOWER_ROSTER[0];
+  if (isBoss) {
+    // Floor 10, 20, 30... -> Nebula Celestial Archon; Floor 5, 15, 25... -> Aether Crystal Wyrm
+    monsterDef =
+      safeFloor % 10 === 0
+        ? ENDLESS_TOWER_ROSTER.find((m) => m.spriteId === 'et_nebula_archon') || ENDLESS_TOWER_ROSTER[6]
+        : ENDLESS_TOWER_ROSTER.find((m) => m.spriteId === 'et_aether_wyrm') || ENDLESS_TOWER_ROSTER[5];
+  } else if (isMiniBoss) {
+    const minis = ENDLESS_TOWER_ROSTER.filter((m) => m.tier === 'miniboss');
+    monsterDef = minis[Math.floor(safeFloor / 3) % minis.length] || ENDLESS_TOWER_ROSTER[3];
+  } else {
+    const regulars = ENDLESS_TOWER_ROSTER.filter((m) => m.tier === 'monster' || m.tier === 'elite');
+    monsterDef = regulars[(safeFloor - 1) % regulars.length] || ENDLESS_TOWER_ROSTER[0];
+  }
+
+  const realmTheme = getEndlessRealmForFloor(safeFloor);
+  const realmMeta = ENDLESS_REALM_META[realmTheme];
+
+  // Approachable starting HP (Floor 1 = 165 HP) that climbs steadily into epic endgame heights!
+  const baseHp = 115 + safeFloor * 55 + Math.floor(Math.pow(safeFloor, 1.32) * 8);
+  const hpMult = isBoss ? 1.75 : isMiniBoss ? 1.35 : tier === 'elite' ? 1.15 : 1.0;
 
   return {
-    id: `endless_f${floor}`,
+    id: `endless_f${safeFloor}`,
+    spriteId: monsterDef.spriteId,
     tier,
-    artKind,
-    name: `${pair[0]} · Floor ${floor}`,
-    thName: `${pair[1]} (ชั้น ${floor})`,
-    subtitle: `ENDLESS ASCENSION · FLOOR ${floor}`,
-    lore: 'หอคอยไร้ที่สิ้นสุดสำหรับมหาจอมเวทย์ผู้พิชิตทั้ง 5 บทแล้ว ศัตรูจะแข็งแกร่งขึ้นทุกชั้นพร้อมรางวัลที่ทวีคูณ',
-    weaknessCategory: ENDLESS_WEAKNESSES[(floor - 1) % ENDLESS_WEAKNESSES.length],
+    artKind: monsterDef.artKind,
+    name: `${monsterDef.name} · Floor ${safeFloor}`,
+    thName: `${monsterDef.thName} (ชั้น ${safeFloor})`,
+    subtitle: `ENDLESS TOWER · FLOOR ${safeFloor}`,
+    lore: monsterDef.thLore,
+    weaknessCategory: monsterDef.weaknessCategory || ENDLESS_WEAKNESSES[(safeFloor - 1) % ENDLESS_WEAKNESSES.length],
     maxHp: Math.round(baseHp * hpMult),
-    rewardShards: Math.round(55 + floor * 14),
-    rewardXp: Math.round(170 + floor * 38),
+    rewardShards: Math.round(35 + safeFloor * 14 + (isBoss ? 45 : 0)),
+    rewardXp: Math.round(110 + safeFloor * 34 + (isBoss ? 120 : 0)),
     chapterId: 99,
     chapterRoman: '∞',
-    chapterName: 'หอคอยอนันต์',
-    chapterEn: 'ENDLESS ASCENSION',
-    chapterTint: `hue-rotate(${(floor * 43) % 360}deg) saturate(1.18)`,
-    indexInChapter: ((floor - 1) % 5) + 1,
+    chapterName: realmMeta.thName,
+    chapterEn: realmMeta.enName,
+    chapterTint: 'none',
+    indexInChapter: ((safeFloor - 1) % 5) + 1,
     totalInChapter: 5,
-    flatIndex: getAllEncountersFlat().length + floor - 1,
+    flatIndex: getAllEncountersFlat().length + safeFloor - 1,
     isEndless: true,
-    endlessFloor: floor,
+    endlessFloor: safeFloor,
+    endlessRealmTheme: realmTheme,
   };
 }
 
 export function getCurrentEncounter(state: GameState): FlatEncounter {
+  if (state.adventureMode === 'raid') {
+    return getRaidEncounter(state.activeRaidBossId || 'raid_abyssal_kraken');
+  }
+  if (state.adventureMode === 'endless') {
+    return getEndlessEncounter(state.endlessFloor || 1);
+  }
   const all = getAllEncountersFlat();
   if (state.defeatedBossIds.length >= all.length) {
     return getEndlessEncounter(state.endlessFloor || 1);
@@ -574,22 +645,46 @@ export function getCurrentEncounter(state: GameState): FlatEncounter {
   return all[idx];
 }
 
+export function getActiveBossDamage(state: GameState): number {
+  if (state.adventureMode === 'raid') {
+    const rid = state.activeRaidBossId || 'raid_abyssal_kraken';
+    return Math.max(0, state.raidBossDamage?.[rid] || 0);
+  }
+  if (state.adventureMode === 'endless' || isStoryCompleted(state)) {
+    return Math.max(0, state.endlessBossDamage || 0);
+  }
+  return Math.max(0, state.currentBossDamage || 0);
+}
+
 export function isStoryCompleted(state: GameState): boolean {
   return state.defeatedBossIds.length >= getAllEncountersFlat().length;
 }
 
-const CAMPAIGN_ENEMY_PORTRAIT_IDS = new Set([
+const CUSTOM_ENEMY_PORTRAIT_IDS = new Set([
   'c1_m1', 'c1_m2', 'c1_m3', 'c1_mb', 'c1_e1', 'c1_boss',
   'c2_m1', 'c2_m2', 'c2_m3', 'c2_mb', 'c2_e1', 'c2_boss',
   'c3_m1', 'c3_m2', 'c3_m3', 'c3_mb', 'c3_e1', 'c3_boss',
   'c4_m1', 'c4_m2', 'c4_m3', 'c4_mb', 'c4_e1', 'c4_boss',
   'c5_m1', 'c5_m2', 'c5_m3', 'c5_mb', 'c5_e1', 'c5_boss',
+  'et_astral_sentinel', 'et_void_weaver', 'et_chrono_wraith',
+  'et_starlight_phoenix', 'et_eclipse_warden', 'et_aether_wyrm', 'et_nebula_archon',
+  'raid_abyssal_kraken', 'raid_magma_colossus', 'raid_eclipse_seraph',
+  'raid_chrono_behemoth', 'raid_void_emperor',
 ]);
 
-const ENDLESS_PORTRAIT_IDS = ['c3_boss', 'c5_m3', 'c3_m2', 'c4_boss', 'c5_boss'];
+const ENDLESS_PORTRAIT_IDS = [
+  'et_astral_sentinel',
+  'et_void_weaver',
+  'et_chrono_wraith',
+  'et_starlight_phoenix',
+  'et_eclipse_warden',
+  'et_aether_wyrm',
+  'et_nebula_archon',
+];
 
 export function getEncounterImage(enc: {
   id?: string;
+  spriteId?: string;
   tier: EnemyTier;
   artKind?: EnemyArtKind;
   isEndless?: boolean;
@@ -598,7 +693,10 @@ export function getEncounterImage(enc: {
   const base = import.meta.env.BASE_URL || '/';
   const prefix = base.endsWith('/') ? `${base}images/enemies/` : `${base}/images/enemies/`;
 
-  if (enc.id && CAMPAIGN_ENEMY_PORTRAIT_IDS.has(enc.id)) {
+  if (enc.spriteId && CUSTOM_ENEMY_PORTRAIT_IDS.has(enc.spriteId)) {
+    return `${prefix}${enc.spriteId}.jpg`;
+  }
+  if (enc.id && CUSTOM_ENEMY_PORTRAIT_IDS.has(enc.id)) {
     return `${prefix}${enc.id}.jpg`;
   }
   if (enc.isEndless && enc.endlessFloor) {
@@ -668,9 +766,14 @@ export function calculateSessionRewards(
   const hasFullSetBonus = equipped.length === 3;
   const isBossOrMini = enc.tier === 'miniboss' || enc.tier === 'boss';
 
-  const baseXp = Math.round(minutes * 3.2);
-  const baseDmg = Math.round(minutes * 1.15);
-  const baseShards = Math.max(4, Math.round(minutes * 0.3));
+  const baseXp = Math.round(minutes * 3.4);
+  const baseDmg = Math.round(minutes * 1.4);
+  const baseShards = Math.max(5, Math.round(minutes * 0.36));
+
+  // Hero Level Combat Mastery: leveling up naturally grows arcane attack power (+3%/lvl above Lv.1, up to +60%)
+  const levelDmgBonus = Math.min(0.6, Math.max(0, state.level - 1) * 0.03);
+  // Deep Focus Duration Bonus: longer uninterrupted focus sessions earn stronger combat & study yields
+  const durationBonus = minutes >= 60 ? 0.3 : minutes >= 45 ? 0.2 : minutes >= 25 ? 0.1 : 0;
 
   const enhMap = state.itemEnhancements || {};
   const equipXp = equipped.reduce((acc, it) => acc + it.xpBonus * getEnhancementMultiplier(enhMap[it.id] || 0), 0);
@@ -692,6 +795,7 @@ export function calculateSessionRewards(
 
   let xpMult =
     1 +
+    durationBonus +
     equipXp +
     talentXp +
     petInfo.xpBonus +
@@ -701,6 +805,8 @@ export function calculateSessionRewards(
     (activeEvo?.xpBonus || 0);
   let dmgMult =
     1 +
+    levelDmgBonus +
+    durationBonus +
     equipDmg +
     talentDmg +
     talentBossDmg +
@@ -711,6 +817,7 @@ export function calculateSessionRewards(
     (activeEvo?.dmgBonus || 0);
   let shardMult =
     1 +
+    durationBonus +
     equipShard +
     talentShard +
     petInfo.shardBonus +
@@ -729,6 +836,26 @@ export function calculateSessionRewards(
   const notes: string[] = [];
   const curLang: AppLanguage = state.language === 'en' ? 'en' : 'th';
   const rankSkills = getClassRankSkills(cls.id);
+
+  if (durationBonus > 0) {
+    const pct = Math.round(durationBonus * 100);
+    notes.push(
+      tx(
+        curLang,
+        `⏱️ โบนัสสมาธิลึก (${minutes} นาที): +${pct}% XP, ดาเมจ และ Shards`,
+        `⏱️ Deep Focus (${minutes}m): +${pct}% XP, DMG & Shards`
+      )
+    );
+  }
+  if (levelDmgBonus > 0) {
+    notes.push(
+      tx(
+        curLang,
+        `⭐ พลังจอมเวทย์ Lv.${state.level}: +${Math.round(levelDmgBonus * 100)}% ดาเมจพื้นฐาน`,
+        `⭐ Mage Mastery Lv.${state.level}: +${Math.round(levelDmgBonus * 100)}% Base DMG`
+      )
+    );
+  }
 
   const applyRankEffect = (eff: RankSkillCombatEffect) => {
     if (eff.minMinutesForBonus && minutes < eff.minMinutesForBonus) return;
@@ -864,7 +991,7 @@ export function calculateSessionRewards(
     notes.push(`Owl Familiar: ภูตช่วยตี +${owlDmg} ดาเมจ, +10 XP`);
   } else if (cls.id === 'bloodmage') {
     xpMult += 0.1;
-    const enemyRemainRatio = Math.max(0, enc.maxHp - state.currentBossDamage) / enc.maxHp;
+    const enemyRemainRatio = Math.max(0, enc.maxHp - getActiveBossDamage(state)) / enc.maxHp;
     if (enemyRemainRatio <= 0.5) {
       dmgMult += 0.35;
       notes.push('Crimson Tithe: ศัตรูเลือดต่ำกว่า 50% (+35% ดาเมจ)');
@@ -1398,11 +1525,13 @@ export function calculateSessionRewards(
   const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
   const localizedNotes = lang === 'en' ? notes.map((n) => localizeCombatNote(n, 'en')) : notes;
 
+  const baseManaGain = Math.round(12 + minutes * 1.0);
+
   return {
     xp: Math.round(baseXp * xpMult) + flatXp,
     damage: Math.round(baseDmg * dmgMult) + flatDmg,
     shards: Math.round(baseShards * shardMult) + flatShards,
-    manaGain: Math.max(5, 35 + bonusManaRestore),
+    manaGain: Math.max(8, baseManaGain + bonusManaRestore),
     notes: localizedNotes,
     isCrit,
     critChance: Math.round(clampedCritChance * 100),

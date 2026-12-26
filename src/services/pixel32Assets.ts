@@ -69,7 +69,19 @@ export type Pixel32EnemySpriteId =
   | 'c5_m3'
   | 'c5_mb'
   | 'c5_e1'
-  | 'c5_boss';
+  | 'c5_boss'
+  | 'et_astral_sentinel'
+  | 'et_void_weaver'
+  | 'et_chrono_wraith'
+  | 'et_starlight_phoenix'
+  | 'et_eclipse_warden'
+  | 'et_aether_wyrm'
+  | 'et_nebula_archon'
+  | 'raid_abyssal_kraken'
+  | 'raid_magma_colossus'
+  | 'raid_eclipse_seraph'
+  | 'raid_chrono_behemoth'
+  | 'raid_void_emperor';
 
 export type VillagePropKind =
   | 'village_inn'
@@ -132,7 +144,14 @@ export function isLargeBossSprite(spriteId: Pixel32EnemySpriteId): boolean {
     spriteId === 'c3_boss' ||
     spriteId === 'c4_e1' ||
     spriteId === 'c4_boss' ||
-    spriteId === 'c5_boss'
+    spriteId === 'c5_boss' ||
+    spriteId === 'et_aether_wyrm' ||
+    spriteId === 'et_nebula_archon' ||
+    spriteId === 'raid_abyssal_kraken' ||
+    spriteId === 'raid_magma_colossus' ||
+    spriteId === 'raid_eclipse_seraph' ||
+    spriteId === 'raid_chrono_behemoth' ||
+    spriteId === 'raid_void_emperor'
   );
 }
 
@@ -167,9 +186,28 @@ const ENCOUNTER_SPRITE_MAP: Record<string, Pixel32EnemySpriteId> = {
   c5_mb: 'c5_mb',
   c5_e1: 'c5_e1',
   c5_boss: 'c5_boss',
+  et_astral_sentinel: 'et_astral_sentinel',
+  et_void_weaver: 'et_void_weaver',
+  et_chrono_wraith: 'et_chrono_wraith',
+  et_starlight_phoenix: 'et_starlight_phoenix',
+  et_eclipse_warden: 'et_eclipse_warden',
+  et_aether_wyrm: 'et_aether_wyrm',
+  et_nebula_archon: 'et_nebula_archon',
+  raid_abyssal_kraken: 'raid_abyssal_kraken',
+  raid_magma_colossus: 'raid_magma_colossus',
+  raid_eclipse_seraph: 'raid_eclipse_seraph',
+  raid_chrono_behemoth: 'raid_chrono_behemoth',
+  raid_void_emperor: 'raid_void_emperor',
 };
 
-export function resolveEnemySpriteId(artKind: EnemyArtKind, encounterId: string): Pixel32EnemySpriteId {
+export function resolveEnemySpriteId(
+  artKind: EnemyArtKind,
+  encounterId: string,
+  explicitSpriteId?: string
+): Pixel32EnemySpriteId {
+  if (explicitSpriteId && ENCOUNTER_SPRITE_MAP[explicitSpriteId]) {
+    return ENCOUNTER_SPRITE_MAP[explicitSpriteId];
+  }
   if (ENCOUNTER_SPRITE_MAP[encounterId]) {
     return ENCOUNTER_SPRITE_MAP[encounterId];
   }
@@ -254,8 +292,25 @@ export function getClassVfxKind(classId: MageClassId): Pixel32VfxKind {
   }
 }
 
-export function getChapterGroundTile(chapterId: number, isTravel: boolean, isEndless?: boolean): Pixel32TileKind {
-  if (isEndless) return isTravel ? 'dungeon' : 'stone';
+export function getChapterGroundTile(
+  chapterId: number,
+  isTravel: boolean,
+  isEndless?: boolean,
+  raidArenaTheme?: string,
+  endlessRealmTheme?: string
+): Pixel32TileKind {
+  if (raidArenaTheme) {
+    if (raidArenaTheme === 'abyssal_trench') return 'water';
+    if (raidArenaTheme === 'magma_caldera') return 'lava';
+    if (raidArenaTheme === 'eclipse_cathedral') return 'dungeon';
+    if (raidArenaTheme === 'chrono_vault') return 'cobblestone';
+    return 'dungeon';
+  }
+  if (isEndless) {
+    if (endlessRealmTheme === 'celestial_summit') return 'cobblestone';
+    if (endlessRealmTheme === 'chrono_rift') return 'dungeon';
+    return 'stone';
+  }
   switch (chapterId) {
     case 1:
       return isTravel ? 'cobblestone' : 'dungeon';
@@ -301,6 +356,11 @@ export function preloadCorePixel32Assets(
     'boss_dragon',
     'boss_hydra',
     'boss_demon',
+    'et_astral_sentinel',
+    'et_void_weaver',
+    'et_chrono_wraith',
+    'et_starlight_phoenix',
+    'et_eclipse_warden',
   ];
   for (const e of allEnemies) getEnemySpriteSheet(e);
 

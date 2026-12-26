@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
 import { CHAPTERS } from '../data/gameData';
 import {
+  ENDLESS_REALM_META,
+  ENDLESS_TOWER_ROSTER,
+  getEndlessRealmForFloor,
+  getRaidPhaseInfo,
+  RAID_BOSSES,
+} from '../data/raidEndlessData';
+import {
   getAllEncountersFlat,
   getCategoryLabel,
   getCurrentEncounter,
@@ -10,13 +17,21 @@ import {
   isStoryCompleted,
 } from '../engine/gameLogic';
 import { localizeChapterName, localizeEncounter, tx } from '../i18n/translations';
-import type { AppLanguage, DailyDungeonTier, GameState, VillageBuildingId } from '../types/game';
+import type {
+  AdventureMode,
+  AppLanguage,
+  DailyDungeonTier,
+  GameState,
+  RaidBossId,
+  VillageBuildingId,
+} from '../types/game';
 import { DailyDungeonCard, VillageBuilderPanel } from './ExpansionPanels';
 import { Icon } from './Icon';
 
 interface JourneyViewProps {
   state: GameState;
   onSelectChapter: (chapterId: number) => void;
+  onSelectAdventureMode: (mode: AdventureMode, raidBossId?: RaidBossId, jumpToFocus?: boolean) => void;
   onGoFocus: () => void;
   onArmDailyDungeon: (tier: DailyDungeonTier) => void;
   onCancelDailyDungeon: () => void;
@@ -27,18 +42,22 @@ interface JourneyViewProps {
 export const JourneyView: React.FC<JourneyViewProps> = ({
   state,
   onSelectChapter,
-  onGoFocus,
+  onSelectAdventureMode,
+  onGoFocus: _onGoFocus,
   onArmDailyDungeon,
   onCancelDailyDungeon,
   onUpgradeVillage,
   onClaimGardenPotions,
 }) => {
-  const [viewMode, setViewMode] = useState<'campaign' | 'daily_village' | 'bestiary'>('daily_village');
+  const [viewMode, setViewMode] = useState<'daily_village' | 'campaign' | 'raid_tower' | 'bestiary'>(
+    state.adventureMode === 'raid' || state.adventureMode === 'endless' ? 'raid_tower' : 'daily_village'
+  );
 
   const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
   const currentEnc = getCurrentEncounter(state);
   const allFlat = getAllEncountersFlat();
-  const endlessUnlocked = isStoryCompleted(state);
+  const endlessUnlocked = true; // Endless Tower is playable anytime alongside Campaign!
+  const storyCompleted = isStoryCompleted(state);
   const viewingEndless = state.selectedChapterId === 99;
 
   const viewChapter = CHAPTERS.find((c) => c.id === state.selectedChapterId) || CHAPTERS[0];
@@ -48,7 +67,7 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
 
   const featuredEnc = viewingEndless
     ? getEndlessEncounter(state.endlessFloor || 1)
-    : currentEnc.chapterId === viewChapter.id
+    : !currentEnc.isRaid && !currentEnc.isEndless && currentEnc.chapterId === viewChapter.id
       ? currentEnc
       : {
           ...viewChapter.encounters[0],
@@ -65,53 +84,68 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
   const featuredLoc = localizeEncounter(featuredEnc, lang);
   const tierMeta = getTierMeta(featuredEnc.tier, lang);
   const isFeaturedDefeated = !viewingEndless && state.defeatedBossIds.includes(featuredEnc.id);
-  const isFeaturedLocked = viewingEndless ? !endlessUnlocked : featuredEnc.flatIndex > state.currentEncounterIndex;
+  const isFeaturedLocked = viewingEndless ? false : featuredEnc.flatIndex > state.currentEncounterIndex && !storyCompleted;
   const currentDmg = isFeaturedDefeated
     ? featuredEnc.maxHp
-    : (!viewingEndless && featuredEnc.flatIndex === state.currentEncounterIndex) || (viewingEndless && endlessUnlocked)
-      ? state.currentBossDamage
-      : 0;
+    : viewingEndless
+      ? state.endlessBossDamage || 0
+      : featuredEnc.flatIndex === state.currentEncounterIndex
+        ? state.currentBossDamage
+        : 0;
   const hpRemaining = Math.max(0, featuredEnc.maxHp - currentDmg);
   const hpPct = Math.min(100, Math.round((currentDmg / featuredEnc.maxHp) * 100));
 
+  const endlessEnc = getEndlessEncounter(state.endlessFloor || 1);
+  const endlessDmg = state.endlessBossDamage || 0;
+  const endlessPct = Math.min(100, Math.round((endlessDmg / endlessEnc.maxHp) * 100));
+  const endlessRealm = ENDLESS_REALM_META[getEndlessRealmForFloor(state.endlessFloor || 1)];
+
   const discoveredCount = allFlat.filter(
-    (e) => e.flatIndex <= state.currentEncounterIndex || state.defeatedBossIds.includes(e.id) || endlessUnlocked
+    (e) => e.flatIndex <= state.currentEncounterIndex || state.defeatedBossIds.includes(e.id) || storyCompleted
   ).length;
 
   return (
     <div className="tab-enter" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <header>
         <p className="eyebrow">
-          {tx(lang, 'DAILY DUNGEON · หมู่บ้านจอมเวทย์ · 5 บท & หอคอยอนันต์', 'DAILY DUNGEON · VILLAGE · 5 CHAPTERS & TOWER')}
+          {tx(lang, 'WORLD RAID · หอคอยอนันต์ · 5 บท & หมู่บ้าน', 'WORLD RAID · ENDLESS TOWER · 5 CHAPTERS & TOWN')}
         </p>
         <h1 className="font-display page-title">{tx(lang, 'แผนที่ผจญภัย', 'Adventure Map')}</h1>
       </header>
 
-      {/* Daily/Village vs Campaign vs Bestiary Switcher */}
-      <div className="segmented-bar" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+      {/* 4-Tab Switcher: Daily/Town · Raid & Tower · Campaign · Bestiary */}
+      <div className="segmented-bar" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
         <button
           id="journeyTabDailyVillage"
           onClick={() => setViewMode('daily_village')}
           className={`segmented-btn ${viewMode === 'daily_village' ? 'active' : ''}`}
-          style={{ fontSize: 11, padding: '7px 4px' }}
+          style={{ fontSize: 10.5, padding: '7px 3px' }}
         >
-          {tx(lang, '🏰 ดันเจี้ยน/หมู่บ้าน', '🏰 Daily & Town')}
+          {tx(lang, '🏰 ดัน/เมือง', '🏰 Daily')}
+        </button>
+        <button
+          id="journeyTabRaidTower"
+          onClick={() => setViewMode('raid_tower')}
+          className={`segmented-btn ${viewMode === 'raid_tower' ? 'active' : ''}`}
+          style={{ fontSize: 10.5, padding: '7px 3px' }}
+        >
+          {tx(lang, '🔥 เรด/หอคอย', '🔥 Raid/∞')}
         </button>
         <button
           id="journeyTabCampaign"
           onClick={() => setViewMode('campaign')}
           className={`segmented-btn ${viewMode === 'campaign' ? 'active' : ''}`}
-          style={{ fontSize: 11, padding: '7px 4px' }}
+          style={{ fontSize: 10.5, padding: '7px 3px' }}
         >
-          {tx(lang, 'เส้นทาง 30 ด่าน', 'Campaign')}
+          {tx(lang, '🗺️ เนื้อเรื่อง', '🗺️ Story')}
         </button>
         <button
           id="journeyTabBestiary"
           onClick={() => setViewMode('bestiary')}
           className={`segmented-btn ${viewMode === 'bestiary' ? 'active' : ''}`}
-          style={{ fontSize: 11, padding: '7px 4px' }}
+          style={{ fontSize: 10.5, padding: '7px 3px' }}
         >
-          {tx(lang, `อสูร (${discoveredCount}/${allFlat.length})`, `Bestiary`)}
+          {tx(lang, `📖 อสูร`, `📖 Lore`)}
         </button>
       </div>
 
@@ -130,25 +164,432 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
             onClaimGardenPotions={onClaimGardenPotions}
           />
         </div>
+      ) : viewMode === 'raid_tower' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {/* Active Mode Quick Status Banner */}
+          <div
+            className="surface-card"
+            style={{
+              padding: '10px 12px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              borderColor:
+                state.adventureMode === 'raid'
+                  ? 'rgba(244, 63, 94, 0.45)'
+                  : state.adventureMode === 'endless'
+                    ? 'rgba(56, 189, 248, 0.45)'
+                    : 'var(--border-subtle)',
+            }}
+          >
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-main)' }}>
+              {state.adventureMode === 'raid'
+                ? tx(lang, '🔥 โหมดปัจจุบัน: World Raid Boss', '🔥 Active Mode: World Raid Boss')
+                : state.adventureMode === 'endless'
+                  ? tx(lang, `∞ โหมดปัจจุบัน: หอคอยอนันต์ (ชั้น ${state.endlessFloor})`, `∞ Active Mode: Endless Tower (F${state.endlessFloor})`)
+                  : tx(lang, '🗺️ โหมดปัจจุบัน: เนื้อเรื่องหลัก (Campaign)', '🗺️ Active Mode: Main Campaign')}
+            </div>
+            {state.adventureMode !== 'campaign' && (
+              <button
+                onClick={() => onSelectAdventureMode('campaign')}
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  padding: '4px 9px',
+                  borderRadius: 999,
+                  background: 'var(--bg-inset)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                {tx(lang, 'กลับเนื้อเรื่อง', 'Back to Story')}
+              </button>
+            )}
+          </div>
+
+          {/* ENDLESS ASCENSION TOWER CARD */}
+          <section
+            className="surface-card surface-card-gold"
+            style={{
+              padding: 15,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 11,
+              borderColor: state.adventureMode === 'endless' ? '#38bdf8' : 'var(--border-gold)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+              <div>
+                <p className="eyebrow" style={{ color: endlessRealm.accent }}>
+                  ∞ ENDLESS ASCENSION TOWER · {lang === 'en' ? endlessRealm.enName : endlessRealm.thName}
+                </p>
+                <h2 className="font-display" style={{ fontSize: 21, fontWeight: 700, margin: '2px 0 0', color: 'var(--text-main)' }}>
+                  {tx(lang, `หอคอยอนันต์ · ชั้นที่ ${state.endlessFloor}`, `Endless Tower · Floor ${state.endlessFloor}`)}
+                </h2>
+                <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '3px 0 0', lineHeight: 1.45 }}>
+                  {lang === 'en' ? endlessRealm.descEn : endlessRealm.descTh}
+                </p>
+              </div>
+              <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 700 }}>{tx(lang, 'พิชิตแล้ว', 'Cleared')}</div>
+                <div className="tabular-nums" style={{ fontSize: 19, fontWeight: 800, color: '#38bdf8' }}>
+                  {state.endlessClearedCount}F
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div
+                style={{
+                  width: 68,
+                  height: 68,
+                  borderRadius: 16,
+                  background: 'radial-gradient(circle at center, #1b285c 0%, #090d24 100%)',
+                  border: `1.5px solid ${endlessRealm.accent}`,
+                  overflow: 'hidden',
+                  flexShrink: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <img
+                  src={getEncounterImage(endlessEnc)}
+                  alt={endlessEnc.name}
+                  className="boss-blend"
+                  style={{ width: '96%', height: '96%', objectFit: 'contain' }}
+                />
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <span className={`tier-badge ${getTierMeta(endlessEnc.tier, lang).colorClass}`} style={{ padding: '1px 7px', fontSize: 9 }}>
+                    {getTierMeta(endlessEnc.tier, lang).label}
+                  </span>
+                  <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-emerald-accent)' }}>
+                    {tx(lang, 'แพ้ทาง:', 'Weak:')} {getCategoryLabel(endlessEnc.weaknessCategory, lang)}
+                  </span>
+                </div>
+                <div className="font-display" style={{ fontSize: 17, fontWeight: 700, marginTop: 2, color: 'var(--text-main)' }}>
+                  {lang === 'en' ? endlessEnc.name : endlessEnc.thName}
+                </div>
+                <div style={{ fontSize: 10.5, color: 'var(--text-gold-accent)', fontWeight: 700, marginTop: 2 }}>
+                  +{endlessEnc.rewardXp} XP · +{endlessEnc.rewardShards}✦
+                  {(state.endlessFloor || 1) % 5 === 0
+                    ? tx(lang, ' · 🪨 โบนัสบอสชั้น 5!', ' · 🪨 5F Milestone Runes!')
+                    : ''}
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 4 }}>
+                <span className="tabular-nums">{endlessDmg} / {endlessEnc.maxHp} DMG</span>
+                <span className="tabular-nums">{endlessPct}%</span>
+              </div>
+              <div className="progress-track" style={{ height: 8 }}>
+                <div
+                  className="progress-fill"
+                  style={{ width: `${endlessPct}%`, background: `linear-gradient(90deg, #38bdf8, ${endlessRealm.accent})` }}
+                />
+              </div>
+            </div>
+
+            <button
+              id="enterEndlessTowerBtn"
+              className="btn-gold"
+              onClick={() => onSelectAdventureMode('endless', undefined, true)}
+              style={{
+                background: state.adventureMode === 'endless'
+                  ? 'linear-gradient(135deg, #0284c7, #6366f1)'
+                  : undefined,
+                color: state.adventureMode === 'endless' ? '#ffffff' : undefined,
+              }}
+            >
+              <Icon name="infinity" size={16} />
+              <span>
+                {state.adventureMode === 'endless'
+                  ? tx(lang, `กำลังลุยหอคอยชั้น ${state.endlessFloor} — ไปลานโฟกัส!`, `Active: Tower F${state.endlessFloor} — Go Focus!`)
+                  : tx(lang, `เข้าสู่หอคอยอนันต์ (ชั้น ${state.endlessFloor})`, `Enter Endless Tower (Floor ${state.endlessFloor})`)}
+              </span>
+            </button>
+          </section>
+
+          {/* WORLD RAID BOSSES SECTION (5 COLOSSAL RAIDS) */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 2px 0' }}>
+            <div>
+              <p className="eyebrow" style={{ color: '#f43f5e' }}>WORLD RAID ARENAS · 5 ANCIENT TITANS</p>
+              <h2 className="font-display" style={{ fontSize: 20, fontWeight: 700, margin: 0, color: 'var(--text-main)' }}>
+                {tx(lang, 'เรดบอสบรรพกาล (Multi-Phase Raid)', 'Ancient World Raids')}
+              </h2>
+            </div>
+            <span
+              className="tabular-nums"
+              style={{
+                fontSize: 11,
+                fontWeight: 800,
+                padding: '4px 10px',
+                borderRadius: 999,
+                background: 'rgba(244, 63, 94, 0.14)',
+                border: '1px solid rgba(244, 63, 94, 0.35)',
+                color: '#fb7185',
+              }}
+            >
+              {tx(lang, `ปราบ ${state.totalRaidsCleared || 0} ครั้ง`, `${state.totalRaidsCleared || 0} Clears`)}
+            </span>
+          </div>
+
+          {RAID_BOSSES.map((raid) => {
+            const raidDmg = state.raidBossDamage?.[raid.id] || 0;
+            const raidPct = Math.min(100, Math.round((raidDmg / raid.maxHp) * 100));
+            const clears = state.raidBossClears?.[raid.id] || 0;
+            const isSelected = state.adventureMode === 'raid' && state.activeRaidBossId === raid.id;
+            const phaseInfo = getRaidPhaseInfo(raidDmg, raid.maxHp, raid.id, lang);
+
+            return (
+              <section
+                key={raid.id}
+                className="surface-card"
+                style={{
+                  padding: 14,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                  borderColor: isSelected ? raid.accent : 'var(--border-subtle)',
+                  boxShadow: isSelected ? `0 0 0 1px ${raid.accent}55` : undefined,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div
+                    style={{
+                      width: 72,
+                      height: 72,
+                      borderRadius: 16,
+                      background: 'radial-gradient(circle at center, #251533 0%, #0d0714 100%)',
+                      border: `1.5px solid ${raid.accent}`,
+                      overflow: 'hidden',
+                      flexShrink: 0,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <img
+                      src={getEncounterImage({ id: raid.id, spriteId: raid.id, tier: 'boss', artKind: raid.artKind })}
+                      alt={raid.name}
+                      className="boss-blend"
+                      style={{ width: '98%', height: '98%', objectFit: 'contain' }}
+                    />
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                      <span
+                        style={{
+                          fontSize: 9,
+                          fontWeight: 800,
+                          padding: '2px 7px',
+                          borderRadius: 999,
+                          background: `${raid.accent}22`,
+                          color: raid.accent,
+                          border: `1px solid ${raid.accent}55`,
+                        }}
+                      >
+                        {phaseInfo.label}
+                      </span>
+                      <span style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--text-muted)' }}>
+                        Lv.{raid.recommendedLevel}+
+                      </span>
+                      {clears > 0 && (
+                        <span style={{ fontSize: 9.5, fontWeight: 800, color: 'var(--text-emerald-accent)' }}>
+                          · 🏆 x{clears}
+                        </span>
+                      )}
+                    </div>
+                    <div className="font-display" style={{ fontSize: 18, fontWeight: 700, marginTop: 2, color: 'var(--text-main)' }}>
+                      {lang === 'en' ? raid.name : raid.thName}
+                    </div>
+                    <div style={{ fontSize: 10.5, color: 'var(--text-secondary)', marginTop: 1 }}>
+                      🗺️ {lang === 'en' ? raid.arenaEnName : raid.arenaThName} ·{' '}
+                      <span style={{ color: 'var(--text-emerald-accent)', fontWeight: 700 }}>
+                        {tx(lang, 'แพ้', 'Weak:')} {getCategoryLabel(raid.weaknessCategory, lang)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.45 }}>
+                  {phaseInfo.callout}
+                </p>
+
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, fontWeight: 700, marginBottom: 4 }}>
+                    <span className="tabular-nums" style={{ color: 'var(--text-main)' }}>
+                      {raidDmg} / {raid.maxHp} HP ({raidPct}%)
+                    </span>
+                    <span style={{ color: 'var(--text-gold-accent)' }}>
+                      +{raid.rewardXp} XP · +{raid.rewardShards}✦ · +{raid.bonusRunes}🪨
+                    </span>
+                  </div>
+                  <div className="progress-track" style={{ height: 8 }}>
+                    <div
+                      className="progress-fill"
+                      style={{
+                        width: `${raidPct}%`,
+                        background: `linear-gradient(90deg, ${raid.accent}, #f43f5e)`,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => onSelectAdventureMode('raid', raid.id, true)}
+                  style={{
+                    width: '100%',
+                    padding: '9px 12px',
+                    borderRadius: 12,
+                    fontSize: 12,
+                    fontWeight: 800,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    background: isSelected ? `linear-gradient(135deg, ${raid.accent}, #e11d48)` : 'var(--bg-inset)',
+                    color: isSelected ? '#ffffff' : 'var(--text-main)',
+                    border: `1px solid ${isSelected ? raid.accent : 'var(--border-subtle)'}`,
+                  }}
+                >
+                  <Icon name="flame" size={14} />
+                  <span>
+                    {isSelected
+                      ? tx(lang, 'กำลังล่าเรดบอสนี้ — ไปลานโฟกัส!', 'Active Raid — Enter Focus Arena!')
+                      : tx(lang, 'เลือกท้าดวลเรดบอสนี้', 'Challenge This Raid Boss')}
+                  </span>
+                </button>
+              </section>
+            );
+          })}
+        </div>
       ) : viewMode === 'bestiary' ? (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div className="surface-card surface-card-gold" style={{ padding: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
               <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-gold-accent)' }}>
-                {tx(lang, 'GRIMOIRE BESTIARY · คัมภีร์อสูร', 'GRIMOIRE BESTIARY')}
+                {tx(lang, 'GRIMOIRE BESTIARY · คัมภีร์อสูร 42 ตน', 'GRIMOIRE BESTIARY · 42 CREATURES')}
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
-                {tx(lang, 'บันทึกข้อมูลจุดอ่อน ตำนาน และจำนวนครั้งที่ปราบมอนสเตอร์ทุกตน', 'Records weaknesses, lore, and defeat counts for every foe.')}
+                {tx(lang, 'บันทึกอสูรเนื้อเรื่อง 30 ตน + หอคอยอนันต์ 7 ตน + เรดบอสยักษ์ 5 ตน', '30 Story Foes + 7 Endless Tower Guardians + 5 World Raid Titans.')}
               </div>
             </div>
             <div className="tabular-nums" style={{ fontSize: 19, fontWeight: 800, color: 'var(--text-gold-accent)', paddingLeft: 8 }}>
-              {state.defeatedBossIds.length}/{allFlat.length}
+              {state.defeatedBossIds.length + (state.totalRaidsCleared || 0)}
             </div>
+          </div>
+
+          {/* Raid & Endless Tower Exclusive Creatures Showcase */}
+          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', color: '#f43f5e', marginTop: 4 }}>
+            🔥 {tx(lang, 'เรดบอส & อสูรหอคอยอนันต์ (12 ตนพิเศษ)', 'WORLD RAID & ENDLESS TOWER CREATURES (12)')}
+          </div>
+          {[
+            ...RAID_BOSSES.map((r) => ({
+              id: r.id,
+              spriteId: r.id,
+              tier: 'boss' as const,
+              artKind: r.artKind,
+              name: r.name,
+              thName: r.thName,
+              maxHp: r.maxHp,
+              weaknessCategory: r.weaknessCategory,
+              lore: lang === 'en' ? r.enLore : r.thLore,
+              badge: lang === 'en' ? 'WORLD RAID' : 'เรดบอส',
+              kills: state.raidBossClears?.[r.id] || state.bestiaryKills[r.id] || 0,
+            })),
+            ...ENDLESS_TOWER_ROSTER.map((m) => ({
+              id: m.spriteId,
+              spriteId: m.spriteId,
+              tier: m.tier,
+              artKind: m.artKind,
+              name: m.name,
+              thName: m.thName,
+              maxHp: 0,
+              weaknessCategory: m.weaknessCategory,
+              lore: lang === 'en' ? m.enLore : m.thLore,
+              badge: lang === 'en' ? 'ENDLESS ∞' : 'หอคอย ∞',
+              kills: state.bestiaryKills[m.spriteId] || 0,
+            })),
+          ].map((entry) => {
+            const tMeta = getTierMeta(entry.tier, lang);
+            return (
+              <div
+                key={entry.id}
+                className="surface-card"
+                style={{ padding: 12, display: 'flex', alignItems: 'center', gap: 12 }}
+              >
+                <div
+                  style={{
+                    width: 62,
+                    height: 62,
+                    borderRadius: 14,
+                    background: 'radial-gradient(circle at center, #251538 0%, #10081c 100%)',
+                    border: '1px solid var(--border-gold)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    overflow: 'hidden',
+                    flexShrink: 0,
+                  }}
+                >
+                  <img
+                    src={getEncounterImage({ id: entry.id, spriteId: entry.spriteId, tier: entry.tier, artKind: entry.artKind })}
+                    alt={entry.name}
+                    className="boss-blend"
+                    style={{ width: '94%', height: '94%', objectFit: 'contain' }}
+                  />
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span className={`tier-badge ${tMeta.colorClass}`} style={{ padding: '1px 7px', fontSize: 9 }}>
+                      {entry.badge} · {tMeta.label}
+                    </span>
+                    <span className="tabular-nums" style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>
+                      {entry.maxHp > 0 ? `${entry.maxHp} HP` : tx(lang, 'ปรับตามชั้น', 'Scales/Floor')}
+                    </span>
+                  </div>
+                  <div className="font-display" style={{ fontSize: 17, fontWeight: 700, marginTop: 2, color: 'var(--text-main)' }}>
+                    {lang === 'en' ? entry.name : entry.thName}
+                  </div>
+                  <div style={{ fontSize: 10, color: 'var(--text-emerald-accent)', fontWeight: 700, marginTop: 2 }}>
+                    {tx(lang, `แพ้ทาง: "${getCategoryLabel(entry.weaknessCategory, lang)}" (+20% ดาเมจ)`, `Weakness: "${getCategoryLabel(entry.weaknessCategory, lang)}" (+20% DMG)`)}
+                  </div>
+                  <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.4 }}>
+                    {entry.lore}
+                  </div>
+                </div>
+                {entry.kills > 0 && (
+                  <span
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      padding: '4px 8px',
+                      borderRadius: 999,
+                      background: 'var(--chip-emerald-bg)',
+                      color: 'var(--chip-emerald-text)',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {tx(lang, `ปราบ ${entry.kills}`, `Slain ${entry.kills}`)}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+
+          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', color: 'var(--text-gold-accent)', marginTop: 6 }}>
+            🗺️ {tx(lang, `อสูรเนื้อเรื่องหลัก 5 บท (${discoveredCount}/${allFlat.length})`, `MAIN CAMPAIGN CREATURES (${discoveredCount}/${allFlat.length})`)}
           </div>
 
           {allFlat.map((enc) => {
             const defeated = state.defeatedBossIds.includes(enc.id);
-            const seen = enc.flatIndex <= state.currentEncounterIndex || defeated || endlessUnlocked;
+            const seen = enc.flatIndex <= state.currentEncounterIndex || defeated || storyCompleted;
             const kills = state.bestiaryKills[enc.id] || (defeated ? 1 : 0);
             const tMeta = getTierMeta(enc.tier, lang);
             const encLoc = localizeEncounter(enc, lang);
@@ -450,9 +891,17 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
             </p>
           </section>
 
-          <button id="journeyFocusBtn" className="btn-gold" onClick={onGoFocus}>
+          <button
+            id="journeyFocusBtn"
+            className="btn-gold"
+            onClick={() => onSelectAdventureMode(viewingEndless ? 'endless' : 'campaign', undefined, true)}
+          >
             <Icon name="swords" size={16} />
-            <span>{tx(lang, 'ไปที่ลานโฟกัสเพื่อต่อสู้', 'Enter Focus Arena to Battle')}</span>
+            <span>
+              {viewingEndless
+                ? tx(lang, `เข้าสู่หอคอยอนันต์ (ชั้น ${state.endlessFloor})`, `Enter Endless Tower (Floor ${state.endlessFloor})`)
+                : tx(lang, 'ไปที่ลานโฟกัสเพื่อต่อสู้', 'Enter Focus Arena to Battle')}
+            </span>
           </button>
 
           {/* Full Chapter Stage List */}

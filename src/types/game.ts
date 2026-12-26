@@ -173,6 +173,24 @@ export interface Chapter {
   encounters: Encounter[];
 }
 
+export type AdventureMode = 'campaign' | 'endless' | 'raid';
+
+export type RaidBossId =
+  | 'raid_abyssal_kraken'
+  | 'raid_magma_colossus'
+  | 'raid_eclipse_seraph'
+  | 'raid_chrono_behemoth'
+  | 'raid_void_emperor';
+
+export type RaidArenaTheme =
+  | 'abyssal_trench'
+  | 'magma_caldera'
+  | 'eclipse_cathedral'
+  | 'chrono_vault'
+  | 'void_horizon';
+
+export type EndlessRealmTheme = 'astral_spire' | 'chrono_rift' | 'celestial_summit';
+
 export interface FlatEncounter extends Encounter {
   chapterId: number;
   chapterRoman: string;
@@ -182,8 +200,15 @@ export interface FlatEncounter extends Encounter {
   indexInChapter: number;
   totalInChapter: number;
   flatIndex: number;
+  spriteId?: string;
   isEndless?: boolean;
   endlessFloor?: number;
+  endlessRealmTheme?: EndlessRealmTheme;
+  isRaid?: boolean;
+  raidBossId?: RaidBossId;
+  raidArenaTheme?: RaidArenaTheme;
+  raidRecommendedLevel?: number;
+  raidBonusRunes?: number;
 }
 
 export type PetId =
@@ -318,6 +343,7 @@ export interface GameState {
   lastFocusDayDate: string | null;
   claimedQuests: Record<string, boolean>;
   selectedChapterId: number;
+  adventureMode: AdventureMode;
   currentEncounterIndex: number;
   currentBossDamage: number;
   defeatedBossIds: string[];
@@ -325,6 +351,11 @@ export interface GameState {
   totalChestsOpened: number;
   endlessFloor: number;
   endlessClearedCount: number;
+  endlessBossDamage: number;
+  activeRaidBossId: RaidBossId;
+  raidBossDamage: Partial<Record<RaidBossId, number>>;
+  raidBossClears: Partial<Record<RaidBossId, number>>;
+  totalRaidsCleared: number;
   ownedItems: string[];
   equippedSlots: Record<ItemSlot, string | null>;
   potions: Record<PotionId, number>;

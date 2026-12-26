@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { DAILY_QUESTS_DEF, FOCUS_CATEGORIES } from '../data/gameData';
 import {
+  getActiveBossDamage,
   getClassDisplayInfo,
   getCurrentEncounter,
   getTierMeta,
@@ -60,7 +61,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const enc = getCurrentEncounter(state);
   const encLoc = localizeEncounter(enc, lang);
   const tierMeta = getTierMeta(enc.tier, lang);
-  const bossPct = Math.min(100, Math.round((state.currentBossDamage / enc.maxHp) * 100));
+  const activeBossDmg = getActiveBossDamage(state);
+  const bossPct = Math.min(100, Math.round((activeBossDmg / enc.maxHp) * 100));
 
   const defaultThaiStatus = 'กำลังฝึกฝนสมาธิและพิชิตหอคอยแห่งปัญญา';
   const displayStatus =
@@ -389,14 +391,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
               {encLoc.name}
             </span>
           </div>
-          <span className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-muted)', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-            {enc.isEndless ? `F${enc.endlessFloor}` : `${enc.chapterRoman}-${enc.indexInChapter}`}
+          <span className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 700, color: enc.isRaid ? '#f43f5e' : enc.isEndless ? '#38bdf8' : 'var(--text-muted)', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+            {enc.isRaid ? `RAID ${enc.indexInChapter}` : enc.isEndless ? `∞ F${enc.endlessFloor}` : `${enc.chapterRoman}-${enc.indexInChapter}`}
             <Icon name="chevron-right" size={14} />
           </span>
         </div>
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: 'var(--text-secondary)', marginBottom: 4, fontWeight: 600 }}>
-            <span className="tabular-nums">{state.currentBossDamage} / {enc.maxHp} DMG</span>
+            <span className="tabular-nums">{activeBossDmg} / {enc.maxHp} DMG</span>
             <span className="tabular-nums">{bossPct}%</span>
           </div>
           <div className="progress-track" style={{ height: 6 }}>

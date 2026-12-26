@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getTodayDailyDungeon } from '../data/expansionData';
 import { getClassRankSkills } from '../data/rankSkillsData';
+import { getHeroMaxHp } from '../engine/gameLogic';
 import { localizeEncounter, tx } from '../i18n/translations';
 import {
   isLargeBossSprite,
@@ -35,11 +36,13 @@ import {
   drawVfxFrame32,
   drawVillageScene32,
   FLOOR_Y_32,
+  getPropLogicalSize32,
   getSubZoneInfo32,
   LOGICAL_W,
   lpx,
   PIXEL_SCALE,
   resolveSyncedWeather32,
+  type SceneryExclusionZone32,
 } from './pixelRenderer32';
 import { getMagePalette64 } from './pixelSprites64';
 import {
@@ -69,6 +72,7 @@ interface PixelBattleCanvasProps {
   heroLevel: number;
   heroMana?: number;
   heroMaxMana?: number;
+  equippedGearCount?: number;
   heroAttackPower: number;
   encounter: FlatEncounter;
   heroName: string;
@@ -136,6 +140,14 @@ const WANDERING_POOL: WanderingMonsterDef[] = [
   { spriteId: 'boss_hydra', thName: 'ไฮดร้าสามเศียร', enName: 'Abyssal Hydra', hpMult: 1.52, atkMult: 1.46, xpBase: 15, shardBase: 13, runeChance: 0.85 },
   { spriteId: 'boss_demon', thName: 'จอมมารแห่งรอยแยก', enName: 'Rift Demon Lord', hpMult: 1.58, atkMult: 1.5, xpBase: 16, shardBase: 14, runeChance: 0.9 },
   { spriteId: 'boss_dragon', thName: 'มังกรลาดตระเวน', enName: 'Roaming Wyrm', hpMult: 1.56, atkMult: 1.48, xpBase: 16, shardBase: 14, runeChance: 0.9 },
+];
+
+const TOWER_WANDERING_POOL: WanderingMonsterDef[] = [
+  { spriteId: 'et_astral_sentinel', thName: 'อัศวินผลึกดารา', enName: 'Astral Prism Sentinel', hpMult: 0.95, atkMult: 0.92, xpBase: 9, shardBase: 7, runeChance: 0.35 },
+  { spriteId: 'et_void_weaver', thName: 'แมงมุมถักทอสุญญากาศ', enName: 'Voidloom Arachnid', hpMult: 1.02, atkMult: 0.98, xpBase: 10, shardBase: 8, runeChance: 0.4 },
+  { spriteId: 'et_chrono_wraith', thName: 'ภูตนาฬิกาทรายแตก', enName: 'Hourglass Chrono-Wraith', hpMult: 1.12, atkMult: 1.08, xpBase: 12, shardBase: 9, runeChance: 0.48 },
+  { spriteId: 'et_starlight_phoenix', thName: 'ฟีนิกซ์ดาราจักร', enName: 'Starlight Nova Phoenix', hpMult: 1.24, atkMult: 1.16, xpBase: 14, shardBase: 11, runeChance: 0.6 },
+  { spriteId: 'et_eclipse_warden', thName: 'ผู้พิทักษ์ประตูคราส', enName: 'Umbral Gate Warden', hpMult: 1.32, atkMult: 1.22, xpBase: 15, shardBase: 12, runeChance: 0.7 },
 ];
 
 interface PixelParticle32 {
@@ -214,6 +226,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   heroLevel,
   heroMana = 100,
   heroMaxMana = 100,
+  equippedGearCount = 0,
   heroAttackPower,
   encounter,
   heroName,
@@ -241,10 +254,15 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   onRoadsideReward,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const innBonusHp = Math.max(0, ((villageLevels?.inn || 1) - 1) * 22);
-  const initialMaxHp = 100 + heroLevel * 16 + (classRank - 1) * 25 + innBonusHp;
+  const initialMaxHp = getHeroMaxHp(heroLevel, classRank, villageLevels?.inn || 1, equippedGearCount);
   const initialPhase: AdventurePhase = isBreak ? 'inn_rest' : timerRunning ? 'travel' : 'town_idle';
-  const initZone = getSubZoneInfo32(encounter.chapterId, 0, Boolean(encounter.isEndless));
+  const initZone = getSubZoneInfo32(
+    encounter.chapterId,
+    0,
+    Boolean(encounter.isEndless),
+    encounter.raidArenaTheme,
+    encounter.endlessRealmTheme
+  );
 
   const [hud, setHud] = useState<HudSnapshot>({
     phase: initialPhase,
@@ -274,6 +292,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     heroLevel,
     heroMana,
     heroMaxMana,
+    equippedGearCount,
     heroAttackPower,
     encounter,
     activePetId,
@@ -301,6 +320,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     heroLevel,
     heroMana,
     heroMaxMana,
+    equippedGearCount,
     heroAttackPower,
     encounter,
     activePetId,
@@ -332,9 +352,19 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           : encounter.tier === 'elite'
             ? 'elite'
             : 'monster');
-    const enemySpriteId = resolveEnemySpriteId(artKind, encounter.id);
+    const enemySpriteId = resolveEnemySpriteId(artKind, encounter.id, encounter.spriteId);
     preloadCorePixel32Assets(mageClass.id, classRank, enemySpriteId, encounter.chapterId, activeQuestProp, activePetId);
-  }, [mageClass.id, classRank, encounter.id, encounter.artKind, encounter.tier, encounter.chapterId, activeQuestProp, activePetId]);
+  }, [
+    mageClass.id,
+    classRank,
+    encounter.id,
+    encounter.spriteId,
+    encounter.artKind,
+    encounter.tier,
+    encounter.chapterId,
+    activeQuestProp,
+    activePetId,
+  ]);
 
   const finisherTriggerRef = useRef<{ damage: number; isCrit: boolean; key: number } | null>(null);
   const lastProcessedHitKey = useRef<number>(0);
@@ -364,7 +394,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
 
     const calcHeroMaxHp = () => {
       const innLvl = propsRef.current.villageLevels?.inn || 1;
-      return 100 + propsRef.current.heroLevel * 16 + (propsRef.current.classRank - 1) * 25 + Math.max(0, (innLvl - 1) * 22);
+      const gearCount = propsRef.current.equippedGearCount || 0;
+      return getHeroMaxHp(propsRef.current.heroLevel, propsRef.current.classRank, innLvl, gearCount);
     };
 
     let phase: AdventurePhase = propsRef.current.isBreak
@@ -427,7 +458,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             : enc.tier === 'elite'
               ? 'elite'
               : 'monster');
-      return resolveEnemySpriteId(artKind, enc.id);
+      return resolveEnemySpriteId(artKind, enc.id, enc.spriteId);
     };
 
     let questPropX = LOGICAL_W + 24;
@@ -528,10 +559,13 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
 
     const pushHud = () => {
       const maxHp = calcHeroMaxHp();
+      const curEnc = propsRef.current.encounter;
       const curZone = getSubZoneInfo32(
-        propsRef.current.encounter.chapterId,
+        curEnc.chapterId,
         scrollX,
-        Boolean(propsRef.current.encounter.isEndless)
+        Boolean(curEnc.isEndless),
+        curEnc.raidArenaTheme,
+        curEnc.endlessRealmTheme
       );
       setHud({
         phase,
@@ -582,33 +616,39 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
 
       monsterIsStageBoss = false;
       let pool = WANDERING_POOL;
-      if (ddTier) {
-        // Daily Dungeon Mode: spawn today's signature dungeon monsters & boss!
+      if (enc.isEndless || enc.isRaid) {
+        // Exclusive Endless Tower & Raid Vanguard Monsters!
+        pool = TOWER_WANDERING_POOL;
+      } else if (ddTier) {
         const dd = getTodayDailyDungeon();
         const ddFiltered = WANDERING_POOL.filter((m) => dd.minionSprites.includes(m.spriteId));
         if (ddFiltered.length > 0) pool = ddFiltered;
       } else {
-        // Unlock deeper monster tiers as chapters progress, while keeping full variety!
         const maxPool = Math.min(WANDERING_POOL.length, 6 + enc.chapterId * 2);
         pool = WANDERING_POOL.slice(0, maxPool);
       }
 
       const pick = pool[Math.floor(Math.random() * pool.length)];
-      const tierScale = ddTier === 'mythic' ? 1.25 : ddTier === 'heroic' ? 1.12 : 1;
+      const tierScale = ddTier === 'mythic' ? 1.25 : ddTier === 'heroic' ? 1.12 : enc.isRaid ? 1.15 : 1;
 
       monsterSpriteId = pick.spriteId;
       monsterNameTh = pick.thName;
       monsterNameEn = pick.enName;
-      const baseHp = 56 + lvl * 10;
+      const chapterIdx = enc.isRaid
+        ? Math.max(2, Math.min(6, enc.indexInChapter + 1))
+        : enc.isEndless
+          ? Math.max(2, Math.min(8, 1 + Math.floor((enc.endlessFloor || 1) / 2)))
+          : Math.max(1, enc.chapterId);
+      const baseHp = 48 + chapterIdx * 18 + lvl * 8;
       monsterMaxHp = Math.round(baseHp * pick.hpMult * tierScale);
       monsterHp = monsterMaxHp;
       monsterTrailHp = monsterMaxHp;
       monsterKnockbackX = 0;
       enemySquashFrames = 0;
-      monsterAtk = Math.round((12 + lvl * 1.95) * pick.atkMult * tierScale);
-      monsterXpReward = Math.round((pick.xpBase + Math.floor(lvl * 0.6)) * tierScale);
-      monsterShardReward = Math.round((pick.shardBase + Math.floor(lvl * 0.45)) * tierScale);
-      monsterRuneChance = Math.min(1, pick.runeChance + (ddTier ? 0.25 : 0));
+      monsterAtk = Math.round((7 + chapterIdx * 3.2 + lvl * 0.9) * pick.atkMult * tierScale);
+      monsterXpReward = Math.round((pick.xpBase + chapterIdx * 1.8 + Math.floor(lvl * 0.6)) * tierScale);
+      monsterShardReward = Math.round((pick.shardBase + chapterIdx * 1.2 + Math.floor(lvl * 0.45)) * tierScale);
+      monsterRuneChance = Math.min(1, pick.runeChance + (ddTier || enc.isRaid || enc.isEndless ? 0.2 : 0));
     };
 
     const enterInnRest = (fromDefeat: boolean, defeatedByBoss = false) => {
@@ -866,13 +906,20 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
 
       // Trigger real Stage Boss Encounter ONCE per focus session (never again if already won or lost this session!)
       const elapsedRatio = totSec > 0 ? (totSec - remSec) / totSec : 0;
+      const bossTriggerPct = enc.isRaid
+        ? totSec <= 20
+          ? 0.22
+          : 0.34
+        : totSec <= 20
+          ? 0.3
+          : 0.45;
       const bossTriggerReady =
         sessionBossOutcome === 'none' &&
         isActive &&
         totSec > 0 &&
         remSec > 0 &&
         !curQuestProp &&
-        (totSec <= 20 ? elapsedRatio >= 0.3 : elapsedRatio >= 0.45);
+        elapsedRatio >= bossTriggerPct;
 
       if (
         bossTriggerReady &&
@@ -892,15 +939,34 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         monsterX = LOGICAL_W + 24;
         monsterKnockbackX = 0;
         enemySquashFrames = 0;
-        // Stage boss attack scales with chapter & boss tier so real defeat is possible if under-leveled/low HP
-        const tierAtkBonus = enc.tier === 'boss' ? 1.35 : enc.tier === 'miniboss' ? 1.2 : enc.tier === 'elite' ? 1.1 : 1.0;
-        monsterAtk = Math.round((13 + enc.chapterId * 3.5 + propsRef.current.heroLevel * 1.6) * tierAtkBonus);
-        attackCooldown = 28;
-        petAttackCooldown = 68;
-        enemyCounterCooldown = 70;
+        // Stage boss ATK depends purely on Raid Tier / Endless Floor / Chapter & Boss Tier!
+        const chapterAtkTable = [10, 17, 26, 36, 48];
+        const raidAtkTable = [18, 28, 40, 52, 65];
+        const chapterBaseAtk = enc.isRaid
+          ? raidAtkTable[Math.max(0, Math.min(4, (enc.indexInChapter || 1) - 1))]
+          : enc.isEndless
+            ? 12 + (enc.endlessFloor || 1) * 3.8
+            : chapterAtkTable[Math.max(0, Math.min(4, (enc.chapterId || 1) - 1))];
+        const tierAtkBonus = enc.isRaid
+          ? 1.0
+          : enc.tier === 'boss'
+            ? 1.42
+            : enc.tier === 'miniboss'
+              ? 1.22
+              : enc.tier === 'elite'
+                ? 1.15
+                : 0.9;
+        monsterAtk = Math.max(8, Math.round(chapterBaseAtk * tierAtkBonus));
+        attackCooldown = totSec <= 20 ? 22 : 34;
+        petAttackCooldown = totSec <= 20 ? 52 : 76;
+        enemyCounterCooldown = totSec <= 20 ? 56 : 86;
         projectiles.length = 0;
-        latestLogTh = `👹 พบอสูรประจำด่าน! ${enc.thName} ปรากฏตัวขวางทาง — เข้าต่อสู้!`;
-        latestLogEn = `👹 Stage Boss Appeared! ${enc.name} blocks the path — Battle!`;
+        latestLogTh = enc.isRaid
+          ? `🔥 เรดบอสปรากฏกาย! ${enc.thName} แผ่รังสีสังหารทั่วสมรภูมิ!`
+          : `👹 พบอสูรประจำด่าน! ${enc.thName} ปรากฏตัวขวางทาง — เข้าต่อสู้!`;
+        latestLogEn = enc.isRaid
+          ? `🔥 Raid Boss Emerged! ${enc.name} unleashes its terrifying aura!`
+          : `👹 Stage Boss Appeared! ${enc.name} blocks the path — Battle!`;
         pushHud();
       }
 
@@ -1044,14 +1110,21 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             phaseTimer += 1;
             heroAction = phaseTimer >= 16 && phaseTimer <= 75 ? 'cast' : 'idle';
             if (phaseTimer === 24) {
+              const chapterMult = enc.isEndless
+                ? 2.25
+                : 1 + Math.max(0, Math.min(5, enc.chapterId || 1) - 1) * 0.25;
+              const curMaxMp = Math.max(100, propsRef.current.heroMaxMana ?? 100);
+              const lootShards = Math.round(activeLootDef.shards * chapterMult);
+              const lootXp = Math.round(activeLootDef.xp * chapterMult);
+              const lootMp = activeLootDef.mp > 0 ? Math.round((activeLootDef.mp / 100) * curMaxMp) : 0;
               const droppedRune = Math.random() < activeLootDef.runeChance ? 1 : 0;
               spawnVfxBurst(lootPropX, FLOOR_Y_32 - 16, 'coin_spin', 28, 28);
               spawnVfxBurst(lootPropX, FLOOR_Y_32 - 20, 'sparkle', 34, 26);
               spawnParticles(lootPropX, FLOOR_Y_32 - 14, '#fbbf24', '#38bdf8', 16);
               const popParts = [
-                activeLootDef.shards > 0 ? `+${activeLootDef.shards}✦` : '',
-                activeLootDef.xp > 0 ? `+${activeLootDef.xp}XP` : '',
-                activeLootDef.mp > 0 ? `+${activeLootDef.mp}MP` : '',
+                lootShards > 0 ? `+${lootShards}✦` : '',
+                lootXp > 0 ? `+${lootXp}XP` : '',
+                lootMp > 0 ? `+${lootMp}MP` : '',
                 droppedRune ? '+1🪨' : '',
               ]
                 .filter(Boolean)
@@ -1063,10 +1136,10 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               if (rewardCb) {
                 rewardCb({
                   kind: 'roadside_loot',
-                  xp: activeLootDef.xp,
-                  shards: activeLootDef.shards,
+                  xp: lootXp,
+                  shards: lootShards,
                   runeStones: droppedRune,
-                  manaGain: activeLootDef.mp,
+                  manaGain: lootMp,
                   bossChipDmg: 0,
                   monsterNameTh: lootTitleTh,
                   monsterNameEn: lootTitleEn,
@@ -1143,8 +1216,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               );
             }
             if (phaseTimer === 24) {
-              const mpGain = 18 + Math.floor(Math.random() * 11);
-              const hpRefresh = Math.round(maxHp * 0.12);
+              const curMaxMp = Math.max(100, propsRef.current.heroMaxMana ?? 100);
+              const mpGain = Math.max(20, Math.round(curMaxMp * (0.2 + Math.random() * 0.08)));
+              const hpRefresh = Math.round(maxHp * 0.16);
               heroHp = Math.min(maxHp, heroHp + hpRefresh);
               spawnVfxBurst(fountainX, FLOOR_Y_32 - 16, 'water_splash', 32, 26);
               spawnVfxBurst(HERO_X, HERO_FEET_Y - 14, 'heal_aura', 34, 30);
@@ -1347,13 +1421,14 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             attackCooldown -= 1;
             if (attackCooldown <= 0) {
               launchHeroSkirmishSpell();
-              attackCooldown = spell !== 'none' ? 50 : 64;
+              attackCooldown =
+                totSec <= 20 ? (spell !== 'none' ? 32 : 42) : spell !== 'none' ? 56 : 70;
             }
 
             if (petId) {
               petAttackCooldown -= 1;
               if (petAttackCooldown <= 0) {
-                const petDmg = Math.max(6, Math.round(propsRef.current.heroAttackPower * 0.22));
+                const petDmg = Math.max(5, Math.round(propsRef.current.heroAttackPower * 0.18));
                 projectiles.push({
                   x: PET_X + 10,
                   y: HERO_FEET_Y - 18,
@@ -1366,7 +1441,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                   life: 55,
                   age: 0,
                 });
-                petAttackCooldown = 96;
+                petAttackCooldown = totSec <= 20 ? 64 : 108;
               }
             }
 
@@ -1382,11 +1457,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 color: '#f43f5e',
                 coreColor: '#fef08a',
                 fromEnemy: true,
-                damage: Math.max(9, Math.round(monsterAtk * (0.85 + Math.random() * 0.35))),
+                damage: Math.max(7, Math.round(monsterAtk * (0.88 + Math.random() * 0.24))),
                 life: 60,
                 age: 0,
               });
-              enemyCounterCooldown = 78 + Math.floor(Math.random() * 28);
+              enemyCounterCooldown =
+                totSec <= 20 ? 58 + Math.floor(Math.random() * 18) : 86 + Math.floor(Math.random() * 28);
             }
           }
         }
@@ -1459,7 +1535,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           }
 
           if (p.fromEnemy && p.x <= HERO_X + 14) {
-            const blocked = Math.random() < 0.28 + (rank - 1) * 0.05;
+            const gearCount = propsRef.current.equippedGearCount || 0;
+            const guardChance = Math.min(0.46, 0.2 + (rank - 1) * 0.06 + gearCount * 0.03);
+            const blocked = Math.random() < guardChance;
             if (blocked) {
               shieldFlash = 16;
               triggerGameFeel('small');
@@ -1505,7 +1583,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             monsterKnockbackX = Math.min(8, monsterKnockbackX + (p.isUltimate ? 5 : 2.5));
             enemySquashFrames = 8;
             triggerGameFeel(p.isUltimate ? 'large' : 'small');
-            const appliedDmg = phase === 'stage_boss' ? Math.max(2, Math.round(p.damage * 0.28)) : p.damage;
+            const petBossScale = totSec <= 20 ? 0.28 : 0.16;
+            const appliedDmg = phase === 'stage_boss' ? Math.max(2, Math.round(p.damage * petBossScale)) : p.damage;
             monsterHp = Math.max(0, monsterHp - appliedDmg);
             if (phase === 'stage_boss' && rewardCb && sessionBossOutcome === 'none') {
               rewardCb({
@@ -1555,7 +1634,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               monsterKnockbackX = Math.min(10, monsterKnockbackX + (c.tier >= 3 || c.isCrit ? 6.5 : 3.5));
               enemySquashFrames = c.tier >= 3 || c.isCrit ? 11 : 7;
               triggerGameFeel(c.tier >= 3 || c.isCrit ? 'large' : c.tier >= 2 ? 'medium' : 'small');
-              const appliedDmg = phase === 'stage_boss' ? Math.max(5, Math.round(c.damage * 0.32)) : c.damage;
+              const castBossScale = totSec <= 20 ? 0.42 : 0.22;
+              const appliedDmg = phase === 'stage_boss' ? Math.max(4, Math.round(c.damage * castBossScale)) : c.damage;
               monsterHp = Math.max(0, monsterHp - appliedDmg);
               if (phase === 'stage_boss' && rewardCb && sessionBossOutcome === 'none') {
                 rewardCb({
@@ -1625,13 +1705,29 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           phase === 'village_stop' ||
           phase === 'village_return' ||
           phase === 'town_depart';
-        const chapterPal = drawSceneBackdrop32(ctx, enc.chapterId, mode, scrollX, tick, true, Boolean(enc.isEndless));
+        const showVillageNow = inTownBackdrop && villageAnchorX > -105 && villageAnchorX < LOGICAL_W + 105 && finisherShowFrames <= 0;
 
-        // Dynamic 32-Bit Pixel Weather synced to active White Noise / Ambient sound!
-        const weatherKind = resolveSyncedWeather32(Boolean(ambOn), ambSnd || 'off', enc.chapterId);
-        drawSyncedWeather32(ctx, weatherKind, tick, motes, isScrollingRoad, chapterPal.moteColor);
+        // 1. Collect collision-free exclusion zones for all major structures on the road
+        const exclusionZones: SceneryExclusionZone32[] = [];
+        if (showVillageNow) {
+          exclusionZones.push({ cx: villageAnchorX - 4, halfW: 90 });
+        }
+        if (phase === 'fountain_rest') {
+          exclusionZones.push({ cx: fountainX, halfW: Math.ceil(getPropLogicalSize32('magic_fountain') / 2) + 12 });
+        } else if (phase === 'loot_stop') {
+          exclusionZones.push({ cx: lootPropX, halfW: Math.ceil(getPropLogicalSize32(lootPropKind) / 2) + 12 });
+        } else if (phase === 'travel' && curQuestProp) {
+          exclusionZones.push({ cx: questPropX, halfW: Math.ceil(getPropLogicalSize32(curQuestProp) / 2) + 12 });
+        }
+        for (let i = 0; i < passingProps.length; i++) {
+          const pp = passingProps[i];
+          if (pp.x > -52 && pp.x < LOGICAL_W + 52) {
+            exclusionZones.push({ cx: pp.x, halfW: Math.ceil(getPropLogicalSize32(pp.kind) / 2) + 10 });
+          }
+        }
 
-        // Continuous World-Space Scenic Landmarks (scroll cleanly from right edge +234 all the way off left edge -42!)
+        // 2. Select non-overlapping World-Space Scenic Landmarks BEFORE drawing backdrop so trees/lamps respect them too!
+        const visibleLandmarks: { kind: TravelPropKind; x: number }[] = [];
         const isOutdoorRoad =
           phase === 'travel' ||
           phase === 'skirmish' ||
@@ -1639,7 +1735,13 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           phase === 'fountain_rest' ||
           phase === 'loot_stop';
         if (isOutdoorRoad && finisherShowFrames <= 0) {
-          const curZ = getSubZoneInfo32(enc.chapterId, scrollX, Boolean(enc.isEndless));
+          const curZ = getSubZoneInfo32(
+            enc.chapterId,
+            scrollX,
+            Boolean(enc.isEndless),
+            enc.raidArenaTheme,
+            enc.endlessRealmTheme
+          );
           if (phase === 'travel' && lastZoneIdx !== -1 && curZ.zoneIdx !== lastZoneIdx) {
             latestLogTh = `🗺️ เข้าสู่โซนใหม่: ${curZ.thName}!`;
             latestLogEn = `🗺️ Entering new area: ${curZ.enName}!`;
@@ -1647,50 +1749,87 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           }
           lastZoneIdx = curZ.zoneIdx;
 
-          const scenicKinds: TravelPropKind[] = [
-            'watchtower',
-            'waterfall_cliff',
-            'lantern_arch',
-            'ancient_ruins',
-            'lighthouse',
-            'windmill',
-            'observatory',
-            'fairy_tree',
-            'stone_bridge',
-            'bell_tower',
-            'crystal_cave',
-            'portal_gate',
-            'magic_fountain',
-            'fortune_tent',
-            'shrine',
-            'obelisk',
-            'campfire_npc',
-            'fountain',
-            'archive',
-          ];
-          const scenicSpacing = 148;
-          const startIdx = Math.floor((scrollX - 52) / scenicSpacing);
-          const endIdx = Math.ceil((scrollX + LOGICAL_W + 52) / scenicSpacing);
+          const scenicKinds: TravelPropKind[] =
+            enc.isRaid || enc.isEndless
+              ? [
+                  'portal_gate',
+                  'obelisk',
+                  'ancient_ruins',
+                  'crystal_cave',
+                  'observatory',
+                  'shrine',
+                  'magic_fountain',
+                  'lantern_arch',
+                ]
+              : [
+                  'watchtower',
+                  'waterfall_cliff',
+                  'lantern_arch',
+                  'ancient_ruins',
+                  'lighthouse',
+                  'windmill',
+                  'observatory',
+                  'fairy_tree',
+                  'stone_bridge',
+                  'bell_tower',
+                  'crystal_cave',
+                  'portal_gate',
+                  'magic_fountain',
+                  'fortune_tent',
+                  'shrine',
+                  'obelisk',
+                  'campfire_npc',
+                  'fountain',
+                  'archive',
+                ];
+          const scenicSpacing = 176;
+          const startIdx = Math.floor((scrollX - 56) / scenicSpacing);
+          const endIdx = Math.ceil((scrollX + LOGICAL_W + 56) / scenicSpacing);
           for (let idx = startIdx; idx <= endIdx; idx++) {
             if (idx < 0) continue;
+            const kind = scenicKinds[idx % scenicKinds.length];
             const sx = Math.round(idx * scenicSpacing - scrollX + 196);
-            if (sx < -44 || sx > LOGICAL_W + 44) continue;
-            // Avoid overlapping directly on top of an interactive stopped prop/boss at x=116..148
-            const interactiveX =
-              phase === 'fountain_rest'
-                ? fountainX
-                : phase === 'loot_stop'
-                  ? lootPropX
-                  : curQuestProp
-                    ? questPropX
-                    : -999;
-            if (interactiveX > -100 && Math.abs(sx - interactiveX) < 34) continue;
-            drawTravelProp32(ctx, scenicKinds[idx % scenicKinds.length], sx, FLOOR_Y_32 + 2, tick, false);
+            if (sx < -46 || sx > LOGICAL_W + 46) continue;
+            const halfW = Math.ceil(getPropLogicalSize32(kind) / 2) + 10;
+            let blocked = false;
+            for (let z = 0; z < exclusionZones.length; z++) {
+              if (Math.abs(sx - exclusionZones[z].cx) < halfW + exclusionZones[z].halfW + 8) {
+                blocked = true;
+                break;
+              }
+            }
+            if (!blocked) {
+              visibleLandmarks.push({ kind, x: sx });
+              exclusionZones.push({ cx: sx, halfW });
+            }
           }
         }
 
+        // 3. Draw Backdrop + Ground-Locked Roadside Trees/Lamps (guaranteed zero overlap with any exclusionZone!)
+        const chapterPal = drawSceneBackdrop32(
+          ctx,
+          enc.chapterId,
+          mode,
+          scrollX,
+          tick,
+          true,
+          Boolean(enc.isEndless),
+          exclusionZones,
+          enc.raidArenaTheme,
+          enc.endlessRealmTheme
+        );
+
+        // Dynamic 32-Bit Pixel Weather synced to active White Noise / Ambient sound!
+        const weatherKind = resolveSyncedWeather32(Boolean(ambOn), ambSnd || 'off', enc.chapterId);
+        drawSyncedWeather32(ctx, weatherKind, tick, motes, isScrollingRoad, chapterPal.moteColor);
+
+        // Draw verified non-overlapping Scenic Landmarks
+        for (let i = 0; i < visibleLandmarks.length; i++) {
+          drawTravelProp32(ctx, visibleLandmarks[i].kind, visibleLandmarks[i].x, FLOOR_Y_32 + 2, tick, false);
+        }
+
         // Upgradable Village Skyline (Grand Inn + Library + Forge + Herb Garden!)
-        if (inTownBackdrop && villageAnchorX > -100 && villageAnchorX < LOGICAL_W + 100 && finisherShowFrames <= 0) {
+        if (showVillageNow) {
           drawVillageScene32(ctx, villageAnchorX, FLOOR_Y_32 + 2, tick, phase === 'inn_rest', vLevels);
         }
 
