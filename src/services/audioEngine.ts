@@ -114,7 +114,7 @@ class AudioEngineService {
   private customAmbientGen = 0;
 
   // SFX state
-  private sfxEnabled = true;
+  private sfxEnabled = false;
 
   private ensureContext(): AudioContext | null {
     try {
@@ -1084,6 +1084,7 @@ class AudioEngineService {
   }
 
   public playChime() {
+    if (!this.sfxEnabled) return;
     this.lofiBgm.duck(0.38, 900, 550);
     [523.25, 659.25, 783.99].forEach((freq, i) => {
       this.playTone(freq, i * 0.11, 0.85, 'sine', 0.085, 0.008);
@@ -1091,6 +1092,7 @@ class AudioEngineService {
   }
 
   public playBreakChime() {
+    if (!this.sfxEnabled) return;
     this.lofiBgm.duck(0.42, 950, 600);
     [440, 554.37, 659.25, 880].forEach((freq, i) => {
       this.playTone(freq, i * 0.14, 1.0, 'sine', 0.065, 0.008);
@@ -1098,6 +1100,7 @@ class AudioEngineService {
   }
 
   public playSpellCast() {
+    if (!this.sfxEnabled) return;
     // Organic pitch shift per cast (±5%) so repeated spells feel alive
     const castTranspose = 0.95 + Math.random() * 0.1;
     [392, 523.25, 659.25, 987.77].forEach((freq, i) => {
@@ -1133,6 +1136,7 @@ class AudioEngineService {
   }
 
   public playBossDefeat() {
+    if (!this.sfxEnabled) return;
     this.lofiBgm.duck(0.32, 1200, 650);
     [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
       this.playTone(freq, i * 0.12, 0.9, 'triangle', 0.09, 0.006);
@@ -1140,6 +1144,7 @@ class AudioEngineService {
   }
 
   public playLevelUp() {
+    if (!this.sfxEnabled) return;
     this.lofiBgm.duck(0.34, 1050, 600);
     [440, 554.37, 659.25, 880, 1108.73].forEach((freq, i) => {
       this.playTone(freq, i * 0.09, 0.7, 'sine', 0.08, 0.006);
@@ -1147,6 +1152,7 @@ class AudioEngineService {
   }
 
   public playPotion() {
+    if (!this.sfxEnabled) return;
     const pitchVar = 0.96 + Math.random() * 0.08;
     [349.23, 440, 587.33].forEach((freq, i) => {
       this.playTone(freq * pitchVar, i * 0.07, 0.35, 'sine', 0.07);

@@ -46,7 +46,7 @@ import type {
 
 export const STORAGE_KEY_V3 = 'grimoire_veil_rpg_pomodoro_v3';
 export const STORAGE_KEY_V3_BACKUP = 'grimoire_veil_rpg_pomodoro_v3_backup';
-export const CURRENT_SAVE_SCHEMA_VERSION = 6;
+export const CURRENT_SAVE_SCHEMA_VERSION = 7;
 const LEGACY_STORAGE_KEY_V2 = 'grimoire_veil_rpg_pomodoro_v2';
 
 export function getTodayStr(dateObj = new Date()): string {
@@ -202,7 +202,7 @@ export function createInitialState(): GameState {
     ambientEnabled: true,
     ambientSound: 'campfire',
     ambientVolume: 0.55,
-    sfxEnabled: true,
+    sfxEnabled: false,
     keepAwakeEnabled: true,
     notificationsEnabled: true,
     themeMode: 'light',
@@ -352,6 +352,11 @@ function normalizeAndMigrate(rawObj: Record<string, unknown>): GameState {
     merged.todaySessions = 0;
     merged.spellsCastToday = 0;
     merged.claimedQuests = {};
+  }
+
+  // v7 migration: default combat/UI SFX to OFF for distraction-free focus (user can re-enable anytime)
+  if (Number(rawObj.schemaVersion || 0) < 7) {
+    merged.sfxEnabled = false;
   }
 
   merged.reduceMotion = Boolean(rawObj.reduceMotion);
