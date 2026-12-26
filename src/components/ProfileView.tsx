@@ -155,7 +155,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         { name: tx(lang, 'ก้าวแรกแห่งสมาธิ', 'First Spark of Focus'), desc: tx(lang, 'โฟกัสสำเร็จครั้งแรก', 'Complete your first focus session'), done: state.totalSessions >= 1 },
         { name: tx(lang, 'ผู้สะสมปัญญา', 'Keeper of Wisdom'), desc: tx(lang, 'สะสมเวลาโฟกัสรวมครบ 60 นาที', 'Accumulate 60 total focus minutes'), done: state.totalMinutes >= 60 },
         { name: tx(lang, 'ปลดล็อกสกิลขั้นสูง', 'Arcane Mastery'), desc: tx(lang, 'ขึ้นสู่เลเวล 3', 'Reach Level 3'), done: state.level >= 3 },
-        { name: tx(lang, 'ปลดล็อกเวทย์ท่าไม้ตาย & คลาสขั้น II', 'Ultimate & Rank II Promotion'), desc: tx(lang, 'ขึ้นสู่เลเวล 5', 'Reach Level 5'), done: state.level >= 5 },
+        { name: tx(lang, 'ปลดล็อกเวทย์ท่าไม้ตาย & คลาสขั้น II', 'Ultimate & Rank II Promotion'), desc: tx(lang, 'ขึ้นสู่เลเวล 10', 'Reach Level 10'), done: state.level >= 10 },
+        { name: tx(lang, 'จอมเวทย์จุติ · คลาสขั้น III', 'Ascended Archmage · Rank III'), desc: tx(lang, 'ขึ้นสู่เลเวล 25', 'Reach Level 25'), done: state.level >= 25 },
       ],
     },
     {

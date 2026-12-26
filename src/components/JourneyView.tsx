@@ -12,6 +12,7 @@ import {
   getCategoryLabel,
   getCurrentEncounter,
   getEncounterImage,
+  getEncounterXpModifier,
   getEndlessEncounter,
   getTierMeta,
   isStoryCompleted,
@@ -739,7 +740,7 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
           {/* 6-Stage Dungeon Stepper */}
           {!viewingEndless ? (
             <section className="surface-card" style={{ padding: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 6 }}>
                 <span>
                   {tx(lang, `บทที่ ${viewChapter.roman}`, `CHAPTER ${viewChapter.roman}`)} · {localizeChapterName(viewChapter, lang)}
                 </span>
@@ -747,6 +748,58 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
                   {tx(lang, `ด่าน ${featuredEnc.indexInChapter} / ${viewChapter.encounters.length}`, `STAGE ${featuredEnc.indexInChapter} / ${viewChapter.encounters.length}`)}
                 </span>
               </div>
+              {(() => {
+                const xpMod = getEncounterXpModifier(state.level, { chapterId: viewChapter.id });
+                const ratePct = Math.round(xpMod.multiplier * 100);
+                const badgeColor =
+                  xpMod.status === 'underleveled'
+                    ? 'var(--text-gold-accent)'
+                    : xpMod.status === 'overleveled'
+                      ? 'var(--text-muted)'
+                      : 'var(--text-emerald-accent)';
+                const badgeBg =
+                  xpMod.status === 'underleveled'
+                    ? 'var(--chip-gold-bg)'
+                    : xpMod.status === 'overleveled'
+                      ? 'var(--card-item-bg)'
+                      : 'var(--chip-emerald-bg)';
+                const badgeText =
+                  xpMod.status === 'underleveled'
+                    ? tx(lang, `🔥 โบนัสท้าทาย XP ${ratePct}%`, `🔥 Challenge Bonus XP ${ratePct}%`)
+                    : xpMod.status === 'overleveled'
+                      ? tx(lang, `⚖️ ด่านต่ำกว่าเลเวล · XP ${ratePct}%`, `⚖️ Overleveled · XP ${ratePct}%`)
+                      : tx(lang, `✦ เหมาะสม · XP 100%`, `✦ Optimal · XP 100%`);
+                return (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 700,
+                        padding: '2px 7px',
+                        borderRadius: 999,
+                        background: 'var(--card-item-bg)',
+                        border: '1px solid var(--border-subtle)',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      {tx(lang, `เลเวลแนะนำ Lv.${xpMod.range.min}–${xpMod.range.max}`, `Rec. Lv.${xpMod.range.min}–${xpMod.range.max}`)}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 700,
+                        padding: '2px 7px',
+                        borderRadius: 999,
+                        background: badgeBg,
+                        border: '1px solid var(--border-subtle)',
+                        color: badgeColor,
+                      }}
+                    >
+                      {badgeText}
+                    </span>
+                  </div>
+                );
+              })()}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 5 }}>
                 {viewChapter.encounters.map((e, i) => {
                   const fIdx = firstInChapIdx + i;

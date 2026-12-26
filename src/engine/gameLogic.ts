@@ -57,7 +57,7 @@ import type {
 
 export const STORAGE_KEY_V3 = 'grimoire_veil_rpg_pomodoro_v3';
 export const STORAGE_KEY_V3_BACKUP = 'grimoire_veil_rpg_pomodoro_v3_backup';
-export const CURRENT_SAVE_SCHEMA_VERSION = 7;
+export const CURRENT_SAVE_SCHEMA_VERSION = 8;
 const LEGACY_STORAGE_KEY_V2 = 'grimoire_veil_rpg_pomodoro_v2';
 
 export function getTodayStr(dateObj = new Date()): string {
@@ -72,8 +72,91 @@ export function getDayKeyOffset(daysAgo: number): string {
   return getTodayStr(d);
 }
 
+/**
+ * Balanced RPG XP curve across 10 Chapters (Lv.1 -> Lv.38+):
+ * - Lv.1->2: 220 XP (~1-2 focus sessions)
+ * - Lv.1->10 (Rank II & Ultimate): 8,712 cumulative XP (~25-30 sessions)
+ * - Lv.1->25 (Rank III): 106,572 cumulative XP (~95-115 sessions)
+ */
 export function xpNeededForLevel(lvl: number): number {
-  return Math.round(150 * Math.pow(1.24, Math.max(0, lvl - 1)));
+  const n = Math.max(0, Math.floor(lvl) - 1);
+  return Math.round(220 + n * 85 + n * n * 18);
+}
+
+export interface RecommendedLevelRange {
+  min: number;
+  max: number;
+}
+
+export const CHAPTER_RECOMMENDED_LEVELS: Record<number, RecommendedLevelRange> = {
+  1: { min: 1, max: 4 },
+  2: { min: 4, max: 7 },
+  3: { min: 7, max: 10 },
+  4: { min: 10, max: 14 },
+  5: { min: 14, max: 18 },
+  6: { min: 18, max: 22 },
+  7: { min: 22, max: 26 },
+  8: { min: 26, max: 30 },
+  9: { min: 30, max: 34 },
+  10: { min: 34, max: 38 },
+};
+
+export function getChapterRecommendedLevel(chapterId: number): RecommendedLevelRange {
+  const clamped = Math.max(1, Math.min(10, Math.floor(chapterId || 1)));
+  return CHAPTER_RECOMMENDED_LEVELS[clamped] || { min: 1, max: 4 };
+}
+
+export function getEncounterRecommendedLevel(enc: {
+  chapterId?: number;
+  isRaid?: boolean;
+  isEndless?: boolean;
+  endlessFloor?: number;
+  indexInChapter?: number;
+}): RecommendedLevelRange {
+  if (enc.isRaid) {
+    const raidMins = [12, 17, 22, 27, 33];
+    const idx = Math.max(0, Math.min(4, (enc.indexInChapter || 1) - 1));
+    const min = raidMins[idx];
+    return { min, max: min + 5 };
+  }
+  if (enc.isEndless) {
+    const floor = Math.max(1, enc.endlessFloor || 1);
+    const min = 10 + (floor - 1) * 2;
+    return { min, max: min + 5 };
+  }
+  return getChapterRecommendedLevel(enc.chapterId || 1);
+}
+
+/**
+ * Scales earned XP based on hero level vs encounter recommended level:
+ * - Overleveled by 1 / 2 / 3 / 4+: 85% / 65% / 45% / 25% (floor 25%)
+ * - Within recommended range: 100%
+ * - Underleveled challenge bonus: +8% per level below min, capped at +30% (1.30x)
+ */
+export function getEncounterXpModifier(
+  heroLevel: number,
+  enc: {
+    chapterId?: number;
+    isRaid?: boolean;
+    isEndless?: boolean;
+    endlessFloor?: number;
+    indexInChapter?: number;
+  }
+): { multiplier: number; status: 'underleveled' | 'optimal' | 'overleveled'; range: RecommendedLevelRange } {
+  const range = getEncounterRecommendedLevel(enc);
+  const lvl = Math.max(1, Math.floor(heroLevel || 1));
+
+  if (lvl > range.max) {
+    const diff = lvl - range.max;
+    const mult = diff === 1 ? 0.85 : diff === 2 ? 0.65 : diff === 3 ? 0.45 : 0.25;
+    return { multiplier: mult, status: 'overleveled', range };
+  }
+  if (lvl < range.min) {
+    const diff = range.min - lvl;
+    const mult = Math.min(1.3, 1 + diff * 0.08);
+    return { multiplier: Number(mult.toFixed(2)), status: 'underleveled', range };
+  }
+  return { multiplier: 1, status: 'optimal', range };
 }
 
 export function getClassRank(state: GameState, classId: MageClassId = state.classId): ClassRank {
@@ -450,6 +533,32 @@ function normalizeAndMigrate(rawObj: Record<string, unknown>): GameState {
 
   merged.reduceMotion = Boolean(rawObj.reduceMotion);
   merged.level = Math.max(1, Math.floor(Number(merged.level) || 1));
+
+  // v8 migration: recalibrate hero level from real accumulated focus time under the new XP curve
+  // (preserves unlocked classRanks, ownedItems, and already-invested talents)
+  if (Number(rawObj.schemaVersion || 0) < 8 && (merged.level > 1 || merged.xp > 0)) {
+    const focusMins = Math.max(0, Number(merged.totalMinutes) || 0);
+    const bossClears = Array.isArray(merged.defeatedBossIds) ? merged.defeatedBossIds.length : 0;
+    const endgameClears = (Number(merged.totalRaidsCleared) || 0) + (Number(merged.endlessClearedCount) || 0);
+    const estimatedTotalXp = Math.round(focusMins * 7.5 + bossClears * 45 + endgameClears * 120);
+
+    let recalLevel = 1;
+    let remXp = estimatedTotalXp;
+    while (remXp >= xpNeededForLevel(recalLevel)) {
+      remXp -= xpNeededForLevel(recalLevel);
+      recalLevel += 1;
+    }
+
+    if (recalLevel < merged.level) {
+      merged.level = recalLevel;
+      merged.xp = remXp;
+      const spentSp = getTotalSpentSkillPoints(merged);
+      merged.skillPoints = Math.max(0, recalLevel - spentSp);
+    } else {
+      merged.xp = Math.max(0, Math.min(merged.xp, xpNeededForLevel(merged.level) - 1));
+    }
+  }
+
   merged.maxMana = getEffectiveMaxMana(merged);
   merged.mana = Math.max(0, Math.min(merged.mana, merged.maxMana));
   merged.shards = Math.max(0, Math.floor(Number(merged.shards) || 0));
@@ -798,12 +907,20 @@ export function calculateSessionRewards(
   const hasFullSetBonus = equipped.length === 3;
   const isBossOrMini = enc.tier === 'miniboss' || enc.tier === 'boss';
 
-  const baseXp = Math.round(minutes * 3.4);
+  // Chapter / Endgame base XP scale so pushing to harder stages yields progressively more XP
+  const chapterBaseXpScale = enc.isRaid
+    ? 1.55 + Math.max(0, Math.min(4, (enc.indexInChapter || 1) - 1)) * 0.2
+    : enc.isEndless
+      ? 1.45 + Math.max(0, (enc.endlessFloor || 1) - 1) * 0.08
+      : 1 + Math.max(0, Math.min(10, enc.chapterId || 1) - 1) * 0.14;
+  const encounterXpMod = getEncounterXpModifier(state.level, enc);
+
+  const baseXp = Math.round(minutes * 2.6 * chapterBaseXpScale);
   const baseDmg = Math.round(minutes * 1.4);
   const baseShards = Math.max(5, Math.round(minutes * 0.36));
 
-  // Hero Level Combat Mastery: leveling up naturally grows arcane attack power (+3%/lvl above Lv.1, up to +60%)
-  const levelDmgBonus = Math.min(0.6, Math.max(0, state.level - 1) * 0.03);
+  // Hero Level Combat Mastery: leveling up naturally grows arcane attack power (+3%/lvl above Lv.1, up to +120%)
+  const levelDmgBonus = Math.min(1.2, Math.max(0, state.level - 1) * 0.03);
   // Deep Focus Duration Bonus: longer uninterrupted focus sessions earn stronger combat & study yields
   const durationBonus = minutes >= 60 ? 0.3 : minutes >= 45 ? 0.2 : minutes >= 25 ? 0.1 : 0;
 
@@ -1601,13 +1718,35 @@ export function calculateSessionRewards(
     dmgMult *= critMultiplier;
   }
 
+  if (encounterXpMod.status === 'underleveled') {
+    const pct = Math.round((encounterXpMod.multiplier - 1) * 100);
+    notes.push(
+      tx(
+        curLang,
+        `🔥 ท้าทายด่านเกินเลเวล (แนะนำ Lv.${encounterXpMod.range.min}–${encounterXpMod.range.max}): โบนัส +${pct}% XP`,
+        `🔥 Underleveled Challenge (Rec. Lv.${encounterXpMod.range.min}–${encounterXpMod.range.max}): +${pct}% XP Bonus`
+      )
+    );
+  } else if (encounterXpMod.status === 'overleveled') {
+    const pct = Math.round(encounterXpMod.multiplier * 100);
+    notes.push(
+      tx(
+        curLang,
+        `⚖️ ด่านต่ำกว่าเลเวล (แนะนำ Lv.${encounterXpMod.range.min}–${encounterXpMod.range.max}): ได้รับ XP ${pct}%`,
+        `⚖️ Low-Level Stage (Rec. Lv.${encounterXpMod.range.min}–${encounterXpMod.range.max}): ${pct}% XP Rate`
+      )
+    );
+  }
+
   const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
   const localizedNotes = lang === 'en' ? notes.map((n) => localizeCombatNote(n, 'en')) : notes;
 
   const baseManaGain = Math.round(12 + minutes * 1.0);
+  const rawSessionXp = Math.round(baseXp * xpMult) + flatXp;
+  const finalSessionXp = Math.max(5, Math.round(rawSessionXp * encounterXpMod.multiplier));
 
   return {
-    xp: Math.round(baseXp * xpMult) + flatXp,
+    xp: finalSessionXp,
     damage: Math.round(baseDmg * dmgMult) + flatDmg,
     shards: Math.round(baseShards * shardMult) + flatShards,
     manaGain: Math.max(8, baseManaGain + bonusManaRestore),

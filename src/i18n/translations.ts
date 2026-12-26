@@ -503,6 +503,8 @@ const EN_UNLOCK_LABELS: Record<string, string> = {
   'ถึงเลเวล 8': 'Reach Level 8',
   'ถึงเลเวล 10': 'Reach Level 10',
   'ถึงเลเวล 12': 'Reach Level 12',
+  'ถึงเลเวล 18': 'Reach Level 18',
+  'ถึงเลเวล 25': 'Reach Level 25',
   'ปลดล็อกเริ่มต้น': 'Starter Gear',
   'ปราบมินิบอส บทที่ I': 'Defeat Chapter I Mini-Boss',
   'ปราบบอสบทที่ III': 'Defeat Chapter III Boss',

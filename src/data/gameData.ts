@@ -57,7 +57,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: 'Supernova Grimoire (มหาอัคคีล้างผลาญ)',
       manaCost: 65,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'เพิ่มดาเมจ +75% และเผาไหม้คงที่ +35 HP ทันทีเมื่อจบรอบ',
     },
     masteryName: 'Ignite Soul (Lv.3)',
@@ -65,7 +65,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'มหาอัคคีเวทย์',
         enName: 'Inferno Archmage',
         titleBadge: 'RANK II',
@@ -80,7 +80,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'ราชันย์เพลิงสุริยัน',
         enName: 'Solaris Overlord',
         titleBadge: 'RANK III · ASCENDED',
@@ -114,7 +114,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: 'Chrono Singularity (เอกฐานกาลเวลา)',
       manaCost: 65,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'คูณ XP x1.75 เท่า และฟื้นฟู Mana +30 MP หลังจบรอบ',
     },
     masteryName: 'Astral Echo (Lv.3)',
@@ -122,7 +122,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'ผู้พิทักษ์ห้วงเวลา',
         enName: 'Temporal Sage',
         titleBadge: 'RANK II',
@@ -137,7 +137,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'มหาปราชญ์นิรันดร์กาล',
         enName: 'Eternity Sovereign',
         titleBadge: 'RANK III · ASCENDED',
@@ -171,7 +171,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: 'Gilded Vault (คลังศิลามหาเวทย์)',
       manaCost: 60,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'รับ Veil Shards คูณ 2.8 เท่า และโบนัส +25% XP จากการถอดรหัสอักขระ',
     },
     masteryName: 'Relic Resonance (Lv.3)',
@@ -179,7 +179,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'ปรมาจารย์ศิลารูน',
         enName: 'Grand Runemaster',
         titleBadge: 'RANK II',
@@ -194,7 +194,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'สถาปนิกอักขระเทพ',
         enName: 'Mythic Runelord',
         titleBadge: 'RANK III · ASCENDED',
@@ -228,7 +228,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: 'Abyssal Cataclysm (สุญญากาศพิพากษา)',
       manaCost: 65,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'การันตีคริติคอล x2.2 เท่า และโจมตีบอส/มินิบอสแรงขึ้นอีก +30%',
     },
     masteryName: 'Midnight Pact (Lv.3)',
@@ -236,7 +236,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'นักล่าเงาจันทรา',
         enName: 'Eclipse Stalker',
         titleBadge: 'RANK II',
@@ -251,7 +251,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'จักรพรรดิสุริยคราส',
         enName: 'Abyssal Monarch',
         titleBadge: 'RANK III · ASCENDED',
@@ -285,7 +285,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: 'Glacial Sanctum (ปราการเหมันต์นิรันดร์)',
       manaCost: 60,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'เพิ่ม +55% ดาเมจ, +40% XP และ +30% Shards อย่างเยือกเย็น',
     },
     masteryName: 'Permafrost Will (Lv.3)',
@@ -293,7 +293,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'ขุนศึกผลึกน้ำแข็ง',
         enName: 'Glacier Warden',
         titleBadge: 'RANK II',
@@ -308,7 +308,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'ราชินีเหมันต์นิรันดร์',
         enName: 'Absolute Zero Empress',
         titleBadge: 'RANK III · ASCENDED',
@@ -342,7 +342,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: 'Tempest Sovereign (พายุอัสนีพิโรธ)',
       manaCost: 55,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'ฟาดสายฟ้า 3 ระลอก ทำดาเมจคงที่ +65 HP และ +30% XP',
     },
     masteryName: 'Overcharge (Lv.3)',
@@ -350,7 +350,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'ผู้บัญชาวายุอัสนี',
         enName: 'Tempest Lord',
         titleBadge: 'RANK II',
@@ -365,7 +365,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'เทพอัสนีสวรรค์',
         enName: 'Thunder Sovereign',
         titleBadge: 'RANK III · ASCENDED',
@@ -399,7 +399,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: 'Magnum Opus (มหาศิลานักปราชญ์)',
       manaCost: 55,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'เพิ่ม +45% XP, +40% ดาเมจ, +60% Shards และฟื้นฟู +25 MP',
     },
     masteryName: 'Verdant Bloom (Lv.3)',
@@ -407,7 +407,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'มหาปราชญ์ศิลาอาถรรพ์',
         enName: 'Philosopher Alchemist',
         titleBadge: 'RANK II',
@@ -422,7 +422,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'เจ้าแห่งธาตุนิรันดร์',
         enName: 'Transmutation Sage',
         titleBadge: 'RANK III · ASCENDED',
@@ -456,7 +456,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: 'Astral Behemoth (อัญเชิญอสูรพิทักษ์)',
       manaCost: 65,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'อัญเชิญอสูรแสงช่วยตี +75 ดาเมจคงที่ พร้อม +35% XP และ +12 Shards',
     },
     masteryName: 'Twin Grimoire (Lv.3)',
@@ -464,7 +464,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'เจ้าแห่งสัตว์อสูรดารา',
         enName: 'Celestial Tamer',
         titleBadge: 'RANK II',
@@ -479,7 +479,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'มหาผู้อัญเชิญแห่งดวงดาว',
         enName: 'Astral Seraphim',
         titleBadge: 'RANK III · ASCENDED',
@@ -514,7 +514,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: 'Sanguine Nova (โลหิตสุริยัน)',
       manaCost: 65,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'ระเบิดคลื่นโลหิตคงที่ +55 HP และเพิ่มดาเมจอีก +40%',
     },
     masteryName: 'Scarlet Drain (Lv.3)',
@@ -522,7 +522,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'เคานต์โลหิตต้องสาป',
         enName: 'Scarlet Archlord',
         titleBadge: 'RANK II',
@@ -537,7 +537,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'จอมมารโลหิตอมตะ',
         enName: 'Sanguine Emperor',
         titleBadge: 'RANK III · ASCENDED',
@@ -571,7 +571,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: 'Solar Judgment (ทัณฑ์แห่งตะวัน)',
       manaCost: 60,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'ฟาดลำแสงสุริยันคงที่ +45 HP และคูณ XP x1.45 เท่า',
     },
     masteryName: 'Sunlit Focus (Lv.3)',
@@ -579,7 +579,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'อัศวินแสงสุริยเทพ',
         enName: 'Radiant Templar',
         titleBadge: 'RANK II',
@@ -594,7 +594,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'มหาเทพแห่งรุ่งอรุณ',
         enName: 'Aurelia Seraph',
         titleBadge: 'RANK III · ASCENDED',
@@ -628,7 +628,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: 'Grand Masquerade (มายามหาเวทย์)',
       manaCost: 60,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'การันตีคริติคอล x2.0 เท่า และเพิ่ม +35% XP ในรอบนี้',
     },
     masteryName: 'Lucid Mirage (Lv.3)',
@@ -636,7 +636,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'จอมบงการกระจกเงา',
         enName: 'Phantom Virtuoso',
         titleBadge: 'RANK II',
@@ -651,7 +651,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'ราชันย์มายาไร้ขอบเขต',
         enName: 'Sovereign of Mirrors',
         titleBadge: 'RANK III · ASCENDED',
@@ -685,7 +685,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: "Reaper's Toll (คมเคียวแห่งยมโลก)",
       manaCost: 65,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'ทำดาเมจวิญญาณคงที่ +65 HP และคูณ Shards x1.8 เท่า',
     },
     masteryName: 'Eternal Vessel (Lv.3)',
@@ -693,7 +693,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'ราชันย์วิญญาณแห่งหอคอย',
         enName: 'Lich Overlord',
         titleBadge: 'RANK II',
@@ -708,7 +708,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'มหาจักรพรรดิแห่งความตาย',
         enName: 'Eternal Deathlord',
         titleBadge: 'RANK III · ASCENDED',
@@ -742,7 +742,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: 'Supernova Prophecy (คำทำนายซูเปอร์โนวา)',
       manaCost: 65,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'ระเบิดแสงดารา +60 HP, +45% XP และ +30% Shards',
     },
     masteryName: 'Cosmic Observatory (Lv.3)',
@@ -750,7 +750,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'โหราจารย์จันทรา',
         enName: 'Lunar Oracle',
         titleBadge: 'RANK II',
@@ -765,7 +765,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'จักรพรรดิแห่งกาแล็กซี',
         enName: 'Galactic Sovereign',
         titleBadge: 'RANK III · ASCENDED',
@@ -799,7 +799,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: 'Wrath of Yggdrasil (พิโรธแห่งพฤกษาโลก)',
       manaCost: 55,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'ปลดปล่อยพลังพฤกษาโลก +60% ดาเมจ, +35% XP และฟื้น +25 MP',
     },
     masteryName: 'Forest Sanctuary (Lv.3)',
@@ -807,7 +807,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'ปราชญ์แห่งพงไพร',
         enName: 'Sylvan Warden',
         titleBadge: 'RANK II',
@@ -822,7 +822,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'เทพผู้พิทักษ์พฤกษาโลก',
         enName: 'Worldtree Avatar',
         titleBadge: 'RANK III · ASCENDED',
@@ -856,7 +856,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: 'Meteor Bastion (อุกกาบาตถล่มปฐพี)',
       manaCost: 65,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'ทุบด้วยอุกกาบาตศิลา +85 HP ดาเมจคงที่ และ +45% ดาเมจรวม',
     },
     masteryName: 'Obsidian Core (Lv.3)',
@@ -864,7 +864,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'ขุนศึกปฐพีทองคำ',
         enName: 'Gilded Earthshaker',
         titleBadge: 'RANK II',
@@ -879,7 +879,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'มหาไททันแห่งขุนเขา',
         enName: 'Colossus Sovereign',
         titleBadge: 'RANK III · ASCENDED',
@@ -913,7 +913,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: 'Tsunami Maelstrom (มหาคลื่นวนสมุทร)',
       manaCost: 55,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'เรียกมหาคลื่น +50% ดาเมจ, +50% XP และฟื้นฟู +35 MP',
     },
     masteryName: 'Oceanic Calm (Lv.3)',
@@ -921,7 +921,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'ผู้บัญชาการเกลียวคลื่น',
         enName: 'Tempest Tidecaller',
         titleBadge: 'RANK II',
@@ -936,7 +936,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'ราชันย์แห่งมหาสมุทร',
         enName: 'Leviathan Sovereign',
         titleBadge: 'RANK III · ASCENDED',
@@ -970,7 +970,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: 'Astral Omnislash (คมดาบดาราพิฆาต)',
       manaCost: 60,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'การันตีคริติคอล x2.3 เท่า พร้อมฟันเสริมคงที่ +40 HP',
     },
     masteryName: 'Blade Resonance (Lv.3)',
@@ -978,7 +978,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'จอมดาบอาคมศักดิ์สิทธิ์',
         enName: 'Aether Blademaster',
         titleBadge: 'RANK II',
@@ -993,7 +993,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'จักรพรรดิดาบแห่งเวหา',
         enName: 'Celestial Sword Saint',
         titleBadge: 'RANK III · ASCENDED',
@@ -1027,7 +1027,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: 'Grand Finale (มหาซิมโฟนีพิชิตอสูร)',
       manaCost: 55,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'คูณ XP x1.5 เท่า, +50% Shards และคลื่นเสียงกระแทก +45 HP',
     },
     masteryName: 'Golden Aria (Lv.3)',
@@ -1035,7 +1035,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'วาทยกรมนตรา',
         enName: 'Arcane Maestro',
         titleBadge: 'RANK II',
@@ -1050,7 +1050,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'เทพีแห่งซิมโฟนีนิรันดร์',
         enName: 'Celestial Virtuoso',
         titleBadge: 'RANK III · ASCENDED',
@@ -1084,7 +1084,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: 'Aether Cannon (ปืนใหญ่อีเธอร์จักรกล)',
       manaCost: 60,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'ยิงปืนใหญ่อีเธอร์ +75 HP, +50% ดาเมจ และคูณ Shards x1.7 เท่า',
     },
     masteryName: 'Masterwork Blueprint (Lv.3)',
@@ -1092,7 +1092,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'มหาช่างจักรกลทองคำ',
         enName: 'Grand Machinist',
         titleBadge: 'RANK II',
@@ -1107,7 +1107,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'สถาปนิกแห่งจักรกลเทพ',
         enName: 'Clockwork Sovereign',
         titleBadge: 'RANK III · ASCENDED',
@@ -1141,7 +1141,7 @@ export const MAGE_CLASSES: MageClass[] = [
     ultimateSpell: {
       name: 'Cataclysmic Wyrm (พิโรธมังกรบรรพกาล)',
       manaCost: 70,
-      unlockLevel: 5,
+      unlockLevel: 10,
       desc: 'อัญเชิญมังกรเพลิง +90 HP ดาเมจคงที่, +65% ดาเมจ และ +35% XP',
     },
     masteryName: 'Ancient Scales (Lv.3)',
@@ -1149,7 +1149,7 @@ export const MAGE_CLASSES: MageClass[] = [
     evolutions: [
       {
         rank: 2,
-        unlockLevel: 5,
+        unlockLevel: 10,
         name: 'อัศวินมังกรสุริยัน',
         enName: 'Solar Dragonlord',
         titleBadge: 'RANK II',
@@ -1164,7 +1164,7 @@ export const MAGE_CLASSES: MageClass[] = [
       },
       {
         rank: 3,
-        unlockLevel: 10,
+        unlockLevel: 25,
         name: 'ราชันย์มังกรนิรันดร์',
         enName: 'Eternal Dragon Emperor',
         titleBadge: 'RANK III · ASCENDED',
@@ -1212,7 +1212,7 @@ export const CHAPTERS: Chapter[] = [
         subtitle: 'STAGE 1 · MONSTER',
         lore: 'อสูรตัวจิ๋วที่คอยกระซิบให้คุณวางหนังสือลงแล้วหยิบมือถือขึ้นมา ปราบมันด้วยโฟกัสรอบแรก!',
         weaknessCategory: 'study',
-        maxHp: 55,
+        maxHp: 90,
         rewardShards: 10,
         rewardXp: 30,
       },
@@ -1225,7 +1225,7 @@ export const CHAPTERS: Chapter[] = [
         subtitle: 'STAGE 2 · MONSTER',
         lore: 'มันบินวนรอบหน้ากระดาษทำให้สมาธิกระเจิง จงจดจ่ออย่างสงบเพื่อขับไล่มันออกไป',
         weaknessCategory: 'reading',
-        maxHp: 75,
+        maxHp: 120,
         rewardShards: 14,
         rewardXp: 40,
       },
@@ -1238,7 +1238,7 @@ export const CHAPTERS: Chapter[] = [
         subtitle: 'STAGE 3 · MONSTER',
         lore: 'มันขีดเขียนเรื่องราวฟุ้งซ่านเต็มหัว จงจัดระเบียบความคิดแล้วลงมือเขียนสรุปให้ชัด',
         weaknessCategory: 'notes',
-        maxHp: 95,
+        maxHp: 155,
         rewardShards: 18,
         rewardXp: 52,
       },
@@ -1251,7 +1251,7 @@ export const CHAPTERS: Chapter[] = [
         subtitle: 'STAGE 4 · MINI-BOSS',
         lore: 'มินิบอสผู้กักขังเวลาด้วยโซ่ตรวน ทุกนาทีที่คุณตั้งสมาธิจะค่อยๆ ทำลายพันธนาการของมัน',
         weaknessCategory: 'work',
-        maxHp: 140,
+        maxHp: 210,
         rewardShards: 28,
         rewardXp: 75,
       },
@@ -1264,7 +1264,7 @@ export const CHAPTERS: Chapter[] = [
         subtitle: 'STAGE 5 · ELITE SENTINEL',
         lore: 'อสูรเกราะเหล็กที่ปลอมเสียงแจ้งเตือนไม่หยุดหย่อน รักษาจังหวะหายใจและอ่านต่อไปให้จบ',
         weaknessCategory: 'exam',
-        maxHp: 170,
+        maxHp: 260,
         rewardShards: 32,
         rewardXp: 88,
       },
@@ -1277,7 +1277,7 @@ export const CHAPTERS: Chapter[] = [
         subtitle: 'STAGE 6 · CHAPTER I BOSS',
         lore: 'บอสประจำบทที่ I ผู้เฝ้าประตูหอคอยแห่งการตื่นรู้ พิชิตมันเพื่อก้าวสู่บทแห่งการหล่อหลอม',
         weaknessCategory: 'study',
-        maxHp: 250,
+        maxHp: 360,
         rewardShards: 58,
         rewardXp: 145,
       },
@@ -1299,7 +1299,7 @@ export const CHAPTERS: Chapter[] = [
         subtitle: 'STAGE 1 · MONSTER',
         lore: 'หมอกบางๆ ที่ทำให้เปลือกตาหนักอึ้ง ล้างหน้า ดื่มน้ำ แล้วร่ายเวทย์โฟกัสเพื่อสลายมัน',
         weaknessCategory: 'work',
-        maxHp: 110,
+        maxHp: 180,
         rewardShards: 18,
         rewardXp: 50,
       },
@@ -1312,7 +1312,7 @@ export const CHAPTERS: Chapter[] = [
         subtitle: 'STAGE 2 · MONSTER',
         lore: 'ยิ่งเปิดหลายหน้าต่างมันยิ่งแข็งแกร่ง จงโฟกัสทีละเรื่องเพื่อตัดหัวมันทีละขั้น',
         weaknessCategory: 'work',
-        maxHp: 140,
+        maxHp: 220,
         rewardShards: 22,
         rewardXp: 62,
       },
@@ -1325,7 +1325,7 @@ export const CHAPTERS: Chapter[] = [
         subtitle: 'STAGE 3 · MONSTER',
         lore: 'อสูรซุกซนที่ป่วนประสาทด้วยเสียงรอบข้าง สวมหูฟังเปิดเสียงแคมป์ไฟหรือฝนเพื่อสยบมัน',
         weaknessCategory: 'open',
-        maxHp: 170,
+        maxHp: 265,
         rewardShards: 26,
         rewardXp: 75,
       },
@@ -1338,7 +1338,7 @@ export const CHAPTERS: Chapter[] = [
         subtitle: 'STAGE 4 · MINI-BOSS',
         lore: 'มินิบอสแห่งบทที่ II จังหวะพักและจังหวะอ่านที่สมดุลคือเวทมนตร์ที่ปราบมันได้ดีที่สุด',
         weaknessCategory: 'reading',
-        maxHp: 230,
+        maxHp: 340,
         rewardShards: 42,
         rewardXp: 110,
       },
@@ -1351,7 +1351,7 @@ export const CHAPTERS: Chapter[] = [
         subtitle: 'STAGE 5 · ELITE SENTINEL',
         lore: 'มันกัดกินบทเรียนที่ไม่ได้ทบทวน การสรุปและจดจ่อลึกซึ้งเท่านั้นที่จะเอาชนะมันได้',
         weaknessCategory: 'notes',
-        maxHp: 270,
+        maxHp: 400,
         rewardShards: 48,
         rewardXp: 128,
       },
@@ -1364,7 +1364,7 @@ export const CHAPTERS: Chapter[] = [
         subtitle: 'STAGE 6 · CHAPTER II BOSS',
         lore: 'บอสประจำบทที่ II ผู้กุมเข็มนาฬิกาที่แตกสลาย เปลี่ยนทุกนาทีของคุณให้กลายเป็นชัยชนะ',
         weaknessCategory: 'exam',
-        maxHp: 400,
+        maxHp: 560,
         rewardShards: 88,
         rewardXp: 215,
       },
@@ -2339,8 +2339,8 @@ export const ARMORY_ITEMS: ArmoryItem[] = [
     rarity: 'LEGENDARY',
     source: 'progression',
     unlockType: 'level',
-    unlockValue: 10,
-    unlockLabel: 'ถึงเลเวล 10',
+    unlockValue: 18,
+    unlockLabel: 'ถึงเลเวล 18',
     icon: 'book-marked',
     bonusText: '+32% XP, +30% ดาเมจ, +25% Shards',
     xpBonus: 0.32,
@@ -2608,8 +2608,8 @@ export const ARMORY_ITEMS: ArmoryItem[] = [
     rarity: 'LEGENDARY',
     source: 'progression',
     unlockType: 'level',
-    unlockValue: 12,
-    unlockLabel: 'ถึงเลเวล 12',
+    unlockValue: 25,
+    unlockLabel: 'ถึงเลเวล 25',
     icon: 'shield-check',
     bonusText: '+34% ดาเมจ, +28% XP, +26% Shards',
     xpBonus: 0.28,
@@ -2684,8 +2684,8 @@ export const ARMORY_ITEMS: ArmoryItem[] = [
     rarity: 'LEGENDARY',
     source: 'progression',
     unlockType: 'level',
-    unlockValue: 8,
-    unlockLabel: 'ถึงเลเวล 8',
+    unlockValue: 10,
+    unlockLabel: 'ถึงเลเวล 10',
     icon: 'award',
     bonusText: '+22% XP, +20% ดาเมจ, +22% Shards',
     xpBonus: 0.22,

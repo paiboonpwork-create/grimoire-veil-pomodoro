@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getTodayDailyDungeon } from '../data/expansionData';
 import { getClassRankSkills } from '../data/rankSkillsData';
-import { getHeroMaxHp } from '../engine/gameLogic';
+import { getEncounterXpModifier, getHeroMaxHp } from '../engine/gameLogic';
 import { localizeEncounter, tx } from '../i18n/translations';
 import {
   isLargeBossSprite,
@@ -646,7 +646,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       monsterKnockbackX = 0;
       enemySquashFrames = 0;
       monsterAtk = Math.round((7 + chapterIdx * 3.2 + lvl * 0.9) * pick.atkMult * tierScale);
-      monsterXpReward = Math.round((pick.xpBase + chapterIdx * 1.8 + Math.floor(lvl * 0.6)) * tierScale);
+      const roadsideXpMod = getEncounterXpModifier(lvl, enc).multiplier;
+      const rawRoadsideXp = (pick.xpBase * 0.25 + (chapterIdx - 1) * 0.55) * tierScale;
+      monsterXpReward = Math.max(1, Math.round(rawRoadsideXp * roadsideXpMod));
       monsterShardReward = Math.round((pick.shardBase + chapterIdx * 1.2 + Math.floor(lvl * 0.45)) * tierScale);
       monsterRuneChance = Math.min(1, pick.runeChance + (ddTier || enc.isRaid || enc.isEndless ? 0.2 : 0));
     };
@@ -1115,7 +1117,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 : 1 + Math.max(0, Math.min(10, enc.chapterId || 1) - 1) * 0.22;
               const curMaxMp = Math.max(100, propsRef.current.heroMaxMana ?? 100);
               const lootShards = Math.round(activeLootDef.shards * chapterMult);
-              const lootXp = Math.round(activeLootDef.xp * chapterMult);
+              const lootXpMod = getEncounterXpModifier(propsRef.current.heroLevel, enc).multiplier;
+              const lootXp = Math.max(1, Math.round(activeLootDef.xp * 0.22 * chapterMult * lootXpMod));
               const lootMp = activeLootDef.mp > 0 ? Math.round((activeLootDef.mp / 100) * curMaxMp) : 0;
               const droppedRune = Math.random() < activeLootDef.runeChance ? 1 : 0;
               spawnVfxBurst(lootPropX, FLOOR_Y_32 - 16, 'coin_spin', 28, 28);

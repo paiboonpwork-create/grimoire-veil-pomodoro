@@ -34,6 +34,7 @@ import {
   getClassRank,
   getCurrentEncounter,
   getEffectiveMaxMana,
+  getEncounterXpModifier,
   getMageClass,
   getSpellCost,
   getTodayStr,
@@ -467,6 +468,7 @@ export function App() {
         let chestDropNow: ChestDropReward | null = null;
         let leveledUpTo: number | null = null;
         let runesAwardedNow = 1;
+        let bossXpAwardedNow = 0;
 
         setState((prev) => {
           if (sessionBossStateRef.current.status !== 'none') return prev;
@@ -529,7 +531,9 @@ export function App() {
               }
             }
 
-            applyXpAndLevelUp(next, enc.rewardXp);
+            const bossXpMod = getEncounterXpModifier(beforeLvl, enc).multiplier;
+            bossXpAwardedNow = Math.max(8, Math.round(enc.rewardXp * bossXpMod));
+            applyXpAndLevelUp(next, bossXpAwardedNow);
             if (next.level > beforeLvl) leveledUpTo = next.level;
 
             defeatedNow = enc;
@@ -569,8 +573,8 @@ export function App() {
           showToast(
             tx(
               curLang,
-              `🏆 พิชิต ${dName} สำเร็จ! +${dEnc.rewardXp} XP +${dEnc.rewardShards}✦ +${runesAwardedNow}🪨`,
-              `🏆 Defeated ${dName}! +${dEnc.rewardXp} XP +${dEnc.rewardShards}✦ +${runesAwardedNow}🪨`
+              `🏆 พิชิต ${dName} สำเร็จ! +${bossXpAwardedNow || dEnc.rewardXp} XP +${dEnc.rewardShards}✦ +${runesAwardedNow}🪨`,
+              `🏆 Defeated ${dName}! +${bossXpAwardedNow || dEnc.rewardXp} XP +${dEnc.rewardShards}✦ +${runesAwardedNow}🪨`
             ),
             'crown'
           );
@@ -816,8 +820,9 @@ export function App() {
         defeatedEnc = encounter;
         const killKey = encounter.spriteId || encounter.id;
         next.bestiaryKills[killKey] = (next.bestiaryKills[killKey] || 0) + 1;
+        const endBossXpMod = getEncounterXpModifier(next.level, encounter).multiplier;
         next.shards += encounter.rewardShards;
-        rewards.xp += encounter.rewardXp;
+        rewards.xp += Math.max(8, Math.round(encounter.rewardXp * endBossXpMod));
         rewards.shards += encounter.rewardShards;
 
         const bonusRunes = encounter.isRaid
@@ -1318,11 +1323,11 @@ export function App() {
       return;
     }
     if (slot === 'rank2' && curRank < 2) {
-      showToast(tx(lang, 'ปลดล็อกเมื่อเลื่อนขั้นเป็น Rank II (Lv.5)', 'Unlocks upon Rank II Promotion (Lv.5)'), 'lock');
+      showToast(tx(lang, 'ปลดล็อกเมื่อเลื่อนขั้นเป็น Rank II (Lv.10)', 'Unlocks upon Rank II Promotion (Lv.10)'), 'lock');
       return;
     }
     if (slot === 'rank3' && curRank < 3) {
-      showToast(tx(lang, 'ปลดล็อกเมื่อเลื่อนขั้นเป็น Rank III (Lv.10)', 'Unlocks upon Rank III Ascension (Lv.10)'), 'lock');
+      showToast(tx(lang, 'ปลดล็อกเมื่อเลื่อนขั้นเป็น Rank III (Lv.25)', 'Unlocks upon Rank III Ascension (Lv.25)'), 'lock');
       return;
     }
     if (slot !== 'none') {

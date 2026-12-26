@@ -1,4 +1,5 @@
 import { ARMORY_ITEMS, POTIONS } from '../data/gameData';
+import { getCurrentEncounter, getEncounterXpModifier } from './gameLogic';
 import { localizeArmoryItem, localizePotion, tx } from '../i18n/translations';
 import type {
   ActiveJourneyQuest,
@@ -1311,7 +1312,15 @@ export function resolveJourneyQuestChoice(
   }
 
   let bonusShards = randInt(effectiveChoice.bonusShardsRange[0], effectiveChoice.bonusShardsRange[1]) + treasureRank * 4;
-  let bonusXp = randInt(effectiveChoice.bonusXpRange[0], effectiveChoice.bonusXpRange[1]);
+  const encForXp = getCurrentEncounter(state);
+  const questChapterScale = encForXp.isRaid
+    ? 1.5
+    : encForXp.isEndless
+      ? 1.4 + Math.max(0, (encForXp.endlessFloor || 1) - 1) * 0.06
+      : 1 + Math.max(0, (encForXp.chapterId || 1) - 1) * 0.12;
+  const questXpMod = getEncounterXpModifier(state.level, encForXp).multiplier;
+  const rawQuestXp = randInt(effectiveChoice.bonusXpRange[0], effectiveChoice.bonusXpRange[1]);
+  let bonusXp = rawQuestXp > 0 ? Math.max(2, Math.round(rawQuestXp * 0.42 * questChapterScale * questXpMod)) : 0;
   let bonusMana = randInt(effectiveChoice.bonusManaRange[0], effectiveChoice.bonusManaRange[1]);
   const bonusDamage = randInt(effectiveChoice.bonusDamageRange[0], effectiveChoice.bonusDamageRange[1]);
 

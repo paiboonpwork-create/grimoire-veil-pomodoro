@@ -278,7 +278,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
               className={`segmented-btn ${detailTab === 'base' ? 'active' : ''}`}
               style={{ fontSize: 10, padding: '5px 6px' }}
             >
-              {tx(lang, '✦ สกิลพื้นฐาน (Lv.1–5)', '✦ Core Skills (Lv.1–5)')}
+              {tx(lang, '✦ สกิลพื้นฐาน (Lv.1–10)', '✦ Core Skills (Lv.1–10)')}
             </button>
             <button
               type="button"
