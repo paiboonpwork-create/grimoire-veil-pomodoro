@@ -81,6 +81,8 @@ interface PixelBattleCanvasProps {
   currentBossDamage: number;
   timerRunning: boolean;
   timerPaused: boolean;
+  remainingSeconds?: number;
+  totalSeconds?: number;
   isBreak?: boolean;
   armedSpellSlot: SpellSlot;
   themeMode: ThemeMode;
@@ -93,7 +95,7 @@ interface PixelBattleCanvasProps {
   onRoadsideReward?: (reward: RoadsideRewardEvent) => void;
 }
 
-type AdventurePhase = 'town_idle' | 'town_depart' | 'travel' | 'village_stop' | 'fountain_rest' | 'skirmish' | 'inn_rest';
+type AdventurePhase = 'town_idle' | 'town_depart' | 'travel' | 'village_stop' | 'fountain_rest' | 'skirmish' | 'stage_boss' | 'inn_rest';
 
 interface WanderingMonsterDef {
   spriteId: Pixel32EnemySpriteId;
@@ -212,6 +214,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   currentBossDamage,
   timerRunning,
   timerPaused,
+  remainingSeconds = 0,
+  totalSeconds = 0,
   isBreak = false,
   armedSpellSlot,
   themeMode,
@@ -262,8 +266,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     ambientEnabled,
     ambientSound,
     armedDailyDungeonTier,
+    currentBossDamage,
     timerRunning,
     timerPaused,
+    remainingSeconds,
+    totalSeconds,
     isBreak,
     armedSpellSlot,
     themeMode,
@@ -286,8 +293,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     ambientEnabled,
     ambientSound,
     armedDailyDungeonTier,
+    currentBossDamage,
     timerRunning,
     timerPaused,
+    remainingSeconds,
+    totalSeconds,
     isBreak,
     armedSpellSlot,
     themeMode,
@@ -367,6 +377,22 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let monsterXpReward = 5;
     let monsterShardReward = 3;
     let monsterRuneChance = 0.2;
+    let monsterIsStageBoss = false;
+    let finisherShowFrames = 0;
+    let finisherSpriteId: Pixel32EnemySpriteId = 'c1_m1';
+
+    const getStageEncounterSpriteId = (enc: FlatEncounter): Pixel32EnemySpriteId => {
+      const artKind: EnemyArtKind =
+        enc.artKind ||
+        (enc.tier === 'boss'
+          ? 'boss'
+          : enc.tier === 'miniboss'
+            ? 'miniboss'
+            : enc.tier === 'elite'
+              ? 'elite'
+              : 'monster');
+      return resolveEnemySpriteId(artKind, enc.id);
+    };
 
     let questPropX = LOGICAL_W + 24;
     let lastQuestProp: TravelPropKind | null = null;
@@ -509,6 +535,26 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     const pickRoadsideMonster = () => {
       const { encounter: enc, heroLevel: lvl, armedDailyDungeonTier: ddTier } = propsRef.current;
 
+      // 25% chance on normal trails to cross paths with the current Stage Encounter patrolling its territory!
+      if (!ddTier && Math.random() < 0.25) {
+        monsterSpriteId = getStageEncounterSpriteId(enc);
+        monsterNameTh = enc.thName;
+        monsterNameEn = enc.name;
+        monsterIsStageBoss = true;
+        const baseHp = 64 + lvl * 11;
+        monsterMaxHp = Math.round(baseHp * 1.15);
+        monsterHp = monsterMaxHp;
+        monsterTrailHp = monsterMaxHp;
+        monsterKnockbackX = 0;
+        enemySquashFrames = 0;
+        monsterAtk = Math.round(13 + lvl * 2.0);
+        monsterXpReward = 9 + Math.floor(lvl * 0.7);
+        monsterShardReward = 7 + Math.floor(lvl * 0.5);
+        monsterRuneChance = 0.35;
+        return;
+      }
+
+      monsterIsStageBoss = false;
       let pool = WANDERING_POOL;
       if (ddTier) {
         // Daily Dungeon Mode: spawn today's signature dungeon monsters & boss!
@@ -627,8 +673,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         villageLevels: vLevels,
         ambientEnabled: ambOn,
         ambientSound: ambSnd,
+        currentBossDamage: curBossDmg,
         timerRunning: running,
         timerPaused: paused,
+        remainingSeconds: remSec,
+        totalSeconds: totSec,
         isBreak: breakNow,
         armedSpellSlot: spell,
         themeMode: mode,
@@ -638,7 +687,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       } = propsRef.current;
 
       // Save battery/CPU when another tab is open and no focus/break session is running
-      if (!visible && !running && !breakNow && !finisherTriggerRef.current && !lootTriggerRef.current) {
+      if (!visible && !running && !breakNow && !finisherTriggerRef.current && !lootTriggerRef.current && finisherShowFrames <= 0) {
         lastFrameTs = nowTs;
         rafId = window.requestAnimationFrame(renderFrame);
         return;
@@ -687,6 +736,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
 
       if (running && !prevRunning && !breakNow) {
         prevRunning = true;
+        finisherShowFrames = 0;
         if (phase === 'town_idle') {
           phase = 'town_depart';
           phaseTimer = 0;
@@ -698,6 +748,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       } else if (running && !paused && !breakNow && phase === 'town_idle') {
         // Defense-in-depth: never allow hero to remain stuck in town_idle while focus timer is running
         prevRunning = true;
+        finisherShowFrames = 0;
         phase = 'town_depart';
         phaseTimer = 0;
         villageAnchorX = 114;
@@ -719,24 +770,31 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       if (finisherTriggerRef.current) {
         const hit = finisherTriggerRef.current;
         finisherTriggerRef.current = null;
-        castAnimFrames = 26;
+        finisherSpriteId = getStageEncounterSpriteId(enc);
+        finisherShowFrames = 96;
+        monsterX = ENEMY_X;
+        enemyHitFlash = 24;
+        monsterKnockbackX = 9;
+        enemySquashFrames = 14;
+        castAnimFrames = 30;
         triggerGameFeel('large');
-        spawnVfxBurst(HERO_X + 34, HERO_FEET_Y - 16, 'explosion', 38, 26);
-        spawnVfxBurst(HERO_X + 46, HERO_FEET_Y - 22, 'sparkle', 34, 26);
+        spawnVfxBurst(ENEMY_X - 4, ENEMY_FEET_Y - 18, 'explosion', 42, 28);
+        spawnVfxBurst(ENEMY_X, ENEMY_FEET_Y - 24, 'sparkle', 36, 26);
+        spawnParticles(ENEMY_X, ENEMY_FEET_Y - 18, '#fbbf24', '#f43f5e', 20);
         pops.push({
-          x: HERO_X + 16,
-          y: 30,
+          x: ENEMY_X - 24,
+          y: 26,
           vx: 0.15,
           vy: -0.9,
           gravity: 0.025,
-          text: `BOSS -${hit.damage}${hit.isCrit ? '!' : ''}`,
+          text: `-${hit.damage}${hit.isCrit ? ' CRIT!' : '!'}`,
           color: hit.isCrit ? '#fef08a' : '#ff9f8e',
-          life: 58,
-          maxLife: 58,
+          life: 64,
+          maxLife: 64,
           isBig: true,
         });
-        latestLogTh = `💥 ปิดฉากโฟกัส! โจมตีบอสประจำด่าน -${hit.damage} DMG!`;
-        latestLogEn = `💥 Focus Finisher! Struck Stage Boss for -${hit.damage} DMG!`;
+        latestLogTh = `💥 ปิดฉากโฟกัส! ซัดมหาเวทย์ใส่ ${enc.thName} -${hit.damage} DMG!`;
+        latestLogEn = `💥 Focus Finisher! Blasted ${enc.name} for -${hit.damage} DMG!`;
         pushHud();
       }
 
@@ -754,6 +812,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       }
 
       if (!isFrozen) {
+        if (finisherShowFrames > 0) finisherShowFrames -= 1;
         if (castAnimFrames > 0) castAnimFrames -= 1;
         if (heroHitFlash > 0) heroHitFlash -= 1;
         if (enemyAttackFrames > 0) enemyAttackFrames -= 1;
@@ -770,6 +829,42 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         } else {
           monsterTrailHp = monsterHp;
         }
+      }
+
+      // Trigger real Stage Encounter Showdown on the map during the finale window of every focus session!
+      const bossFinaleThresholdSec = totSec <= 20 ? 6 : Math.max(25, Math.round(totSec * 0.2));
+      const inBossFinaleWindow =
+        isActive &&
+        totSec > 0 &&
+        remSec > 0 &&
+        remSec <= bossFinaleThresholdSec &&
+        !curQuestProp;
+
+      if (
+        inBossFinaleWindow &&
+        phase !== 'stage_boss' &&
+        phase !== 'inn_rest'
+      ) {
+        phase = 'stage_boss';
+        phaseTimer = 0;
+        monsterSpriteId = getStageEncounterSpriteId(enc);
+        monsterNameTh = enc.thName;
+        monsterNameEn = enc.name;
+        monsterIsStageBoss = true;
+        monsterMaxHp = Math.max(1, enc.maxHp);
+        monsterHp = Math.max(1, enc.maxHp - curBossDmg);
+        monsterTrailHp = monsterHp;
+        monsterX = LOGICAL_W + 24;
+        monsterKnockbackX = 0;
+        enemySquashFrames = 0;
+        monsterAtk = Math.round(11 + propsRef.current.heroLevel * 1.8);
+        attackCooldown = 28;
+        petAttackCooldown = 68;
+        enemyCounterCooldown = 76;
+        projectiles.length = 0;
+        latestLogTh = `👹 พบอสูรประจำด่าน! ${enc.thName} ปรากฏตัวขวางทาง — ปะทะปิดฉาก!`;
+        latestLogEn = `👹 Stage Boss Appeared! ${enc.name} blocks the path — Final Showdown!`;
+        pushHud();
       }
 
       if (curQuestProp && curQuestProp !== lastQuestProp) {
@@ -1055,6 +1150,67 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             }
           }
         }
+      } else if (phase === 'stage_boss') {
+        // Keep stage boss sprite & real remaining HP synced while battling toward the focus finisher!
+        monsterSpriteId = getStageEncounterSpriteId(enc);
+        monsterNameTh = enc.thName;
+        monsterNameEn = enc.name;
+        monsterIsStageBoss = true;
+        monsterMaxHp = Math.max(1, enc.maxHp);
+        monsterHp = Math.max(1, enc.maxHp - curBossDmg);
+
+        if (isActive) {
+          if (monsterX > ENEMY_X) {
+            monsterX = Math.max(ENEMY_X, monsterX - 1.8);
+            heroAction = 'idle';
+          } else {
+            heroAction = castAnimFrames > 0 ? 'cast' : 'idle';
+            attackCooldown -= 1;
+            if (attackCooldown <= 0) {
+              launchHeroSkirmishSpell();
+              attackCooldown = spell !== 'none' ? 50 : 64;
+            }
+
+            if (petId) {
+              petAttackCooldown -= 1;
+              if (petAttackCooldown <= 0) {
+                const petDmg = Math.max(6, Math.round(propsRef.current.heroAttackPower * 0.22));
+                projectiles.push({
+                  x: PET_X + 10,
+                  y: HERO_FEET_Y - 18,
+                  vx: 3.3,
+                  vy: 0,
+                  vfxKind: petId === 'ember_drake' || petId === 'mini_phoenix' ? 'fire' : 'sparkle',
+                  color: '#38bdf8',
+                  coreColor: '#fef08a',
+                  damage: petDmg,
+                  life: 55,
+                  age: 0,
+                });
+                petAttackCooldown = 96;
+              }
+            }
+
+            enemyCounterCooldown -= 1;
+            if (enemyCounterCooldown <= 0) {
+              enemyAttackFrames = 24;
+              projectiles.push({
+                x: monsterX - 14,
+                y: ENEMY_FEET_Y - 18,
+                vx: -2.7,
+                vy: 0,
+                vfxKind: isLargeBossSprite(monsterSpriteId) ? 'fire' : 'magic_orb',
+                color: '#f43f5e',
+                coreColor: '#fef08a',
+                fromEnemy: true,
+                damage: Math.max(7, Math.round(monsterAtk * 0.7)),
+                life: 60,
+                age: 0,
+              });
+              enemyCounterCooldown = 86 + Math.floor(Math.random() * 28);
+            }
+          }
+        }
       } else if (phase === 'inn_rest') {
         villageAnchorX = 114;
         heroAction = 'idle';
@@ -1135,7 +1291,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             } else {
               heroHitFlash = 12;
               triggerGameFeel('small');
-              heroHp = Math.max(0, heroHp - p.damage);
+              // During final Stage Boss showdown, hold hero HP at 18% minimum so climax doesn't abruptly retreat
+              const hpFloor = phase === 'stage_boss' ? Math.max(10, Math.round(maxHp * 0.18)) : 0;
+              heroHp = Math.max(hpFloor, heroHp - p.damage);
               if (visible) {
                 spawnVfxBurst(HERO_X + 4, p.y, 'hit_impact', 22, 18);
                 pops.push({ x: HERO_X - 4, y: HERO_FEET_Y - 34, vx: -0.2, vy: -0.75, gravity: 0.028, text: `-${p.damage}`, color: '#fb7185', life: 36, maxLife: 36 });
@@ -1149,12 +1307,14 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               }
             }
             projectiles.splice(i, 1);
-          } else if (!p.fromEnemy && phase === 'skirmish' && monsterHp > 0 && p.x >= monsterX - 12) {
+          } else if (!p.fromEnemy && (phase === 'skirmish' || phase === 'stage_boss') && monsterHp > 0 && p.x >= monsterX - 12) {
             enemyHitFlash = p.isUltimate ? 14 : 10;
             monsterKnockbackX = Math.min(8, monsterKnockbackX + (p.isUltimate ? 5 : 2.5));
             enemySquashFrames = 8;
             triggerGameFeel(p.isUltimate ? 'large' : 'small');
-            monsterHp = Math.max(0, monsterHp - p.damage);
+            if (phase === 'skirmish') {
+              monsterHp = Math.max(0, monsterHp - p.damage);
+            }
             if (visible) {
               spawnVfxBurst(monsterX - 4, p.y, p.isUltimate ? 'explosion' : 'hit_impact', p.isUltimate ? 30 : 22, 20);
               spawnParticles(monsterX - 4, p.y, p.color, p.coreColor, p.isUltimate ? 14 : 9);
@@ -1181,17 +1341,19 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         for (let i = activeCasts.length - 1; i >= 0; i--) {
           const c = activeCasts[i];
           c.age += 1;
-          if (phase === 'skirmish') {
+          if (phase === 'skirmish' || phase === 'stage_boss') {
             c.targetX = monsterX;
           }
           if (!c.impacted && c.age >= c.impactFrame) {
             c.impacted = true;
-            if (phase === 'skirmish' && monsterHp > 0) {
+            if ((phase === 'skirmish' || phase === 'stage_boss') && monsterHp > 0) {
               enemyHitFlash = c.tier >= 3 ? 16 : 11;
               monsterKnockbackX = Math.min(10, monsterKnockbackX + (c.tier >= 3 || c.isCrit ? 6.5 : 3.5));
               enemySquashFrames = c.tier >= 3 || c.isCrit ? 11 : 7;
               triggerGameFeel(c.tier >= 3 || c.isCrit ? 'large' : c.tier >= 2 ? 'medium' : 'small');
-              monsterHp = Math.max(0, monsterHp - c.damage);
+              if (phase === 'skirmish') {
+                monsterHp = Math.max(0, monsterHp - c.damage);
+              }
               if (visible) {
                 spawnParticles(c.targetX - 2, ENEMY_FEET_Y - 14, c.color, c.coreColor, c.tier >= 3 ? 18 : c.isCrit ? 14 : 9);
                 pops.push({
@@ -1236,7 +1398,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         drawSyncedWeather32(ctx, weatherKind, tick, motes, isScrollingRoad, chapterPal.moteColor);
 
         // Upgradable Village Skyline (Grand Inn + Library + Forge + Herb Garden!)
-        if (inTownBackdrop && villageAnchorX > -100 && villageAnchorX < LOGICAL_W + 100) {
+        if (inTownBackdrop && villageAnchorX > -100 && villageAnchorX < LOGICAL_W + 100 && finisherShowFrames <= 0) {
           drawVillageScene32(ctx, villageAnchorX, FLOOR_Y_32 + 2, tick, phase === 'inn_rest', vLevels);
         }
 
@@ -1324,11 +1486,18 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           lpx(ctx, HERO_X + 17, HERO_FEET_Y - 24, 1, 18, '#fef9c3');
         }
 
-        if (phase === 'skirmish' && monsterHp > 0) {
+        const showActiveEnemy = (phase === 'skirmish' || phase === 'stage_boss') && monsterHp > 0;
+        const showFinisherEnemy = !showActiveEnemy && finisherShowFrames > 0;
+        if (showActiveEnemy || showFinisherEnemy) {
+          const activeSpr = showFinisherEnemy ? finisherSpriteId : monsterSpriteId;
+          const isBossVisual = showFinisherEnemy || phase === 'stage_boss' || monsterIsStageBoss;
           const enemyAction: 'idle' | 'attack' | 'hurt' =
-            enemyHitFlash > 0 ? 'hurt' : enemyAttackFrames > 0 ? 'attack' : 'idle';
-          const drawMonsterX = monsterX + monsterKnockbackX;
+            showFinisherEnemy || enemyHitFlash > 0 ? 'hurt' : enemyAttackFrames > 0 ? 'attack' : 'idle';
+          const drawMonsterX = (showFinisherEnemy ? ENEMY_X : monsterX) + monsterKnockbackX;
           ctx.save();
+          if (showFinisherEnemy && finisherShowFrames < 28) {
+            ctx.globalAlpha = Math.max(0, finisherShowFrames / 28);
+          }
           if (enemySquashFrames > 0 && !reducedMotion) {
             const p = enemySquashFrames / 10;
             const scaleX = 1 + 0.16 * p;
@@ -1339,18 +1508,20 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             ctx.scale(scaleX, scaleY);
             ctx.translate(-pivotX, -pivotY);
           }
-          drawEnemy32(ctx, drawMonsterX, ENEMY_FEET_Y, monsterSpriteId, enemyAction, reducedMotion ? 0 : enemyHitFlash, tick);
+          drawEnemy32(ctx, drawMonsterX, ENEMY_FEET_Y, activeSpr, enemyAction, reducedMotion ? 0 : enemyHitFlash, tick, isBossVisual);
           ctx.restore();
-          const barY = isLargeBossSprite(monsterSpriteId) ? ENEMY_FEET_Y - 52 : ENEMY_FEET_Y - 36;
-          drawMiniHealthBar32(
-            ctx,
-            drawMonsterX,
-            barY,
-            26,
-            monsterHp / Math.max(1, monsterMaxHp),
-            '#f43f5e',
-            monsterTrailHp / Math.max(1, monsterMaxHp)
-          );
+          if (showActiveEnemy) {
+            const barY = isLargeBossSprite(activeSpr) ? ENEMY_FEET_Y - 52 : ENEMY_FEET_Y - 38;
+            drawMiniHealthBar32(
+              ctx,
+              drawMonsterX,
+              barY,
+              isBossVisual ? 32 : 26,
+              monsterHp / Math.max(1, monsterMaxHp),
+              isBossVisual ? '#f59e0b' : '#f43f5e',
+              monsterTrailHp / Math.max(1, monsterMaxHp)
+            );
+          }
         }
 
         // Draw distinct 32-bit choreographed spell animations!
@@ -1469,6 +1640,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       return { label: tx(lang, '🏰 Daily Dungeon', '🏰 Daily Dungeon'), bg: 'rgba(168, 85, 247, 0.2)', color: '#c084fc' };
     }
     switch (hud.phase) {
+      case 'stage_boss':
+        return {
+          label: tx(lang, `👹 ${hud.monsterNameTh}`, `👹 ${hud.monsterNameEn}`),
+          bg: 'var(--chip-gold-active-bg)',
+          color: 'var(--chip-gold-active-text)',
+        };
       case 'skirmish':
         return { label: tx(lang, `⚔️ ${hud.monsterNameTh}`, `⚔️ ${hud.monsterNameEn}`), bg: 'rgba(244, 63, 94, 0.16)', color: 'var(--text-crimson-accent)' };
       case 'fountain_rest':

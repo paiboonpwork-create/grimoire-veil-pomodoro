@@ -538,13 +538,25 @@ export function drawEnemy32(
   spriteId: Pixel32EnemySpriteId,
   action: 'idle' | 'attack' | 'hurt',
   hitFlashFrames: number,
-  tick: number
+  tick: number,
+  isStageBoss = false
 ): void {
   const isLarge = isLargeBossSprite(spriteId);
   const frameSize = isLarge ? 48 : 32;
   const sheet = getEnemySpriteSheet(spriteId);
 
-  drawGroundShadow32(ctx, centerX, feetY - 1, isLarge ? 16 : 10);
+  drawGroundShadow32(ctx, centerX, feetY - 1, isLarge ? 16 : 11);
+
+  if (isStageBoss) {
+    // Pulsing crimson-gold arcane circle beneath the Stage Encounter Boss!
+    const pulse = 0.35 + 0.2 * Math.sin(tick * 0.14);
+    const ringW = isLarge ? 20 : 14;
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    lpx(ctx, centerX - ringW, feetY - 2, ringW * 2, 3, '#f43f5e');
+    lpx(ctx, centerX - ringW + 3, feetY - 1, (ringW - 3) * 2, 1, '#fbbf24');
+    ctx.restore();
+  }
 
   if (!sheet) {
     lpx(ctx, centerX - 8, feetY - 24, 16, 22, '#f43f5e');
@@ -557,7 +569,7 @@ export function drawEnemy32(
 
   const drawLogicalSize = isLarge
     ? 50
-    : spriteId === 'boss_lich' || spriteId === 'miniboss_knight' || spriteId === 'miniboss_vampire'
+    : spriteId === 'boss_lich' || spriteId === 'miniboss_knight' || spriteId === 'miniboss_vampire' || isStageBoss
       ? 36
       : 32;
   const knockX = hitFlashFrames > 0 ? (hitFlashFrames % 2 === 0 ? 2 : 1) : 0;

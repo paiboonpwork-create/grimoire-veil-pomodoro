@@ -39,7 +39,37 @@ export type Pixel32EnemySpriteId =
   | 'boss_lich'
   | 'boss_dragon'
   | 'boss_hydra'
-  | 'boss_demon';
+  | 'boss_demon'
+  | 'c1_m1'
+  | 'c1_m2'
+  | 'c1_m3'
+  | 'c1_mb'
+  | 'c1_e1'
+  | 'c1_boss'
+  | 'c2_m1'
+  | 'c2_m2'
+  | 'c2_m3'
+  | 'c2_mb'
+  | 'c2_e1'
+  | 'c2_boss'
+  | 'c3_m1'
+  | 'c3_m2'
+  | 'c3_m3'
+  | 'c3_mb'
+  | 'c3_e1'
+  | 'c3_boss'
+  | 'c4_m1'
+  | 'c4_m2'
+  | 'c4_m3'
+  | 'c4_mb'
+  | 'c4_e1'
+  | 'c4_boss'
+  | 'c5_m1'
+  | 'c5_m2'
+  | 'c5_m3'
+  | 'c5_mb'
+  | 'c5_e1'
+  | 'c5_boss';
 
 export type VillagePropKind =
   | 'village_inn'
@@ -92,40 +122,51 @@ export function getPetSpriteSheet(petId: PetId): HTMLImageElement | null {
 }
 
 export function isLargeBossSprite(spriteId: Pixel32EnemySpriteId): boolean {
-  return spriteId === 'boss_dragon' || spriteId === 'boss_hydra' || spriteId === 'boss_demon';
+  return (
+    spriteId === 'boss_dragon' ||
+    spriteId === 'boss_hydra' ||
+    spriteId === 'boss_demon' ||
+    spriteId === 'c1_boss' ||
+    spriteId === 'c2_m2' ||
+    spriteId === 'c2_boss' ||
+    spriteId === 'c3_boss' ||
+    spriteId === 'c4_e1' ||
+    spriteId === 'c4_boss' ||
+    spriteId === 'c5_boss'
+  );
 }
 
 const ENCOUNTER_SPRITE_MAP: Record<string, Pixel32EnemySpriteId> = {
-  c1_m1: 'monster_slime',
-  c1_m2: 'monster_bat',
-  c1_m3: 'monster_ghost',
-  c1_mb: 'boss_lich',
-  c1_e1: 'elite_skeleton',
-  c1_boss: 'miniboss_knight',
-  c2_m1: 'monster_ghost',
-  c2_m2: 'boss_hydra',
-  c2_m3: 'monster_goblin',
-  c2_mb: 'boss_lich',
-  c2_e1: 'elite_mimic',
-  c2_boss: 'miniboss_knight',
-  c3_m1: 'monster_ghost',
-  c3_m2: 'miniboss_vampire',
-  c3_m3: 'elite_mimic',
-  c3_mb: 'boss_lich',
-  c3_e1: 'elite_skeleton',
-  c3_boss: 'boss_demon',
-  c4_m1: 'monster_ghost',
-  c4_m2: 'elite_golem',
-  c4_m3: 'monster_bat',
-  c4_mb: 'boss_lich',
-  c4_e1: 'boss_hydra',
-  c4_boss: 'boss_demon',
-  c5_m1: 'boss_dragon',
-  c5_m2: 'elite_golem',
-  c5_m3: 'miniboss_knight',
-  c5_mb: 'boss_lich',
-  c5_e1: 'miniboss_vampire',
-  c5_boss: 'boss_dragon',
+  c1_m1: 'c1_m1',
+  c1_m2: 'c1_m2',
+  c1_m3: 'c1_m3',
+  c1_mb: 'c1_mb',
+  c1_e1: 'c1_e1',
+  c1_boss: 'c1_boss',
+  c2_m1: 'c2_m1',
+  c2_m2: 'c2_m2',
+  c2_m3: 'c2_m3',
+  c2_mb: 'c2_mb',
+  c2_e1: 'c2_e1',
+  c2_boss: 'c2_boss',
+  c3_m1: 'c3_m1',
+  c3_m2: 'c3_m2',
+  c3_m3: 'c3_m3',
+  c3_mb: 'c3_mb',
+  c3_e1: 'c3_e1',
+  c3_boss: 'c3_boss',
+  c4_m1: 'c4_m1',
+  c4_m2: 'c4_m2',
+  c4_m3: 'c4_m3',
+  c4_mb: 'c4_mb',
+  c4_e1: 'c4_e1',
+  c4_boss: 'c4_boss',
+  c5_m1: 'c5_m1',
+  c5_m2: 'c5_m2',
+  c5_m3: 'c5_m3',
+  c5_mb: 'c5_mb',
+  c5_e1: 'c5_e1',
+  c5_boss: 'c5_boss',
 };
 
 export function resolveEnemySpriteId(artKind: EnemyArtKind, encounterId: string): Pixel32EnemySpriteId {
