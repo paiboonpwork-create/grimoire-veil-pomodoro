@@ -65,10 +65,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="latest-android-apk"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-apk/GrimoireVeil-latest.apk --clobber
-          else
-            gh release create "$TAG" release-apk/GrimoireVeil-latest.apk \
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" \
               --title "Grimoire Veil — Android APK (Latest)" \
               --notes "ไฟล์ติดตั้งแอป **GRIMOIRE VEIL — RPG Pomodoro จอมเวทย์** สำหรับมือถือ Android (สร้างอัตโนมัติจาก GitHub Actions Build #${{ github.run_number }})"
           fi
+          for attempt in 1 2 3 4; do
+            echo "Uploading GrimoireVeil-latest.apk (attempt $attempt/4)..."
+            if gh release upload "$TAG" release-apk/GrimoireVeil-latest.apk --clobber; then
+              echo "Upload succeeded on attempt $attempt!"
+              exit 0
+            fi
+            echo "Upload attempt $attempt failed; retrying in $((attempt * 8))s..."
+            sleep $((attempt * 8))
+          done
+          exit 1
