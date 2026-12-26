@@ -925,6 +925,12 @@ export function App() {
     }
     next.petXp = nextPetXp;
     let runeStonesGained = defeatedEnc ? 2 : 1;
+    if (active.armedPotionId === 'runic_fortune_scroll') {
+      runeStonesGained += 2;
+      rewards.notes.push(
+        tx(curLang, '📜 คัมภีร์เรียกหินรูนตีบวก: การันตี +2 หินรูน!', '📜 Runic Fortune Scroll: Guaranteed +2 Rune Stones!')
+      );
+    }
     if (rewards.bonusRuneChance && rewards.bonusRuneChance > 0 && Math.random() < rewards.bonusRuneChance) {
       runeStonesGained += 1;
       rewards.notes.push(
@@ -1360,7 +1366,7 @@ export function App() {
 
   const handleDrinkInstantPotion = (id: PotionId) => {
     if ((state.potions[id] || 0) <= 0) return;
-    if (id === 'mana_wellspring' || id === 'mana_crystal_surge') {
+    if (id === 'mana_wellspring' || id === 'immortal_mana_nectar' || id === 'mana_crystal_surge') {
       if (state.mana >= state.maxMana) {
         showToast(tx(lang, 'Mana เต็มอยู่แล้ว!', 'Mana is already full!'), 'droplets');
         return;
@@ -1368,15 +1374,18 @@ export function App() {
       audioEngine.playPotion();
       void triggerHaptic('medium');
       const isFull = id === 'mana_crystal_surge';
+      const restoreAmt = id === 'immortal_mana_nectar' ? 75 : 50;
       setState((prev) => ({
         ...prev,
-        mana: isFull ? prev.maxMana : Math.min(prev.maxMana, prev.mana + 50),
+        mana: isFull ? prev.maxMana : Math.min(prev.maxMana, prev.mana + restoreAmt),
         potions: { ...prev.potions, [id]: Math.max(0, (prev.potions[id] || 0) - 1) },
       }));
       showToast(
         isFull
           ? tx(lang, 'ใช้ผลึกมานา ฟื้นฟู Mana เต็ม 100% แล้ว!', 'Used Astral Mana Crystal (100% Full MP)!')
-          : tx(lang, 'ดื่มน้ำทิพย์ฟื้นมานา +50 MP!', 'Drank Mana Wellspring (+50 MP)!'),
+          : id === 'immortal_mana_nectar'
+            ? tx(lang, 'ดื่มน้ำทิพย์มานาอมตะ +75 MP!', 'Drank Immortal Mana Nectar (+75 MP)!')
+            : tx(lang, 'ดื่มน้ำทิพย์ฟื้นมานา +50 MP!', 'Drank Mana Wellspring (+50 MP)!'),
         isFull ? 'gem' : 'droplets'
       );
     }

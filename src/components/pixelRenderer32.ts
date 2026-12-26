@@ -261,7 +261,6 @@ export function getChapterPalette32(
           celestial: '#fde68a',
         };
       case 5: // Frost Citadel of the Veil
-      default:
         return {
           skyBands: ['#080d1a', '#101b30', '#1b2d4a', '#2b4466'],
           farHill: '#121d33',
@@ -273,6 +272,72 @@ export function getChapterPalette32(
           trimShadow: '#090e1a',
           moteColor: '#e0f2fe',
           celestial: '#f0f9ff',
+        };
+      case 6: // Sunken Abyss of Atlantis
+        return {
+          skyBands: ['#03131c', '#062636', '#0b4154', '#136073'],
+          farHill: '#072c3b',
+          midHill: '#0d4154',
+          landmark: '#05202b',
+          landmarkGlow: '#2dd4bf',
+          groundTint: '#082c38',
+          trimTop: '#5eead4',
+          trimShadow: '#02121a',
+          moteColor: '#99f6e4',
+          celestial: '#a5f3fc',
+        };
+      case 7: // Verdant Labyrinth of Yggdrasil
+        return {
+          skyBands: ['#061710', '#0c2b1d', '#15472d', '#22663f'],
+          farHill: '#0d2e1e',
+          midHill: '#16452c',
+          landmark: '#0a2417',
+          landmarkGlow: '#a3e635',
+          groundTint: '#123020',
+          trimTop: '#bef264',
+          trimShadow: '#06140d',
+          moteColor: '#d9f99d',
+          celestial: '#fef08a',
+        };
+      case 8: // Aether Skyforge Citadel
+        return {
+          skyBands: ['#121829', '#1e2c4a', '#31466e', '#575269'],
+          farHill: '#212d47',
+          midHill: '#2f3d59',
+          landmark: '#1a2236',
+          landmarkGlow: '#fbbf24',
+          groundTint: '#26293d',
+          trimTop: '#fcd34d',
+          trimShadow: '#121524',
+          moteColor: '#fde68a',
+          celestial: '#fef3c7',
+        };
+      case 9: // Mirror Sanctum of Illusions
+        return {
+          skyBands: ['#140a24', '#241442', '#3a2266', '#5e3578'],
+          farHill: '#251745',
+          midHill: '#36235e',
+          landmark: '#1c1036',
+          landmarkGlow: '#f472b6',
+          groundTint: '#271947',
+          trimTop: '#f9a8d4',
+          trimShadow: '#120824',
+          moteColor: '#fbcfe8',
+          celestial: '#f1f5f9',
+        };
+      case 10: // Cosmic Throne of the Veil
+      default:
+        return {
+          skyBands: ['#080417', '#140933', '#251257', '#3f1e75'],
+          farHill: '#170b38',
+          midHill: '#261452',
+          landmark: '#12072b',
+          landmarkGlow: '#facc15',
+          groundTint: '#1b0f3b',
+          trimTop: '#fde047',
+          trimShadow: '#090317',
+          moteColor: '#67e8f9',
+          celestial: '#fef08a',
         };
     }
   }
@@ -332,7 +397,6 @@ export function getChapterPalette32(
         celestial: '#fef9c3',
       };
     case 5:
-    default:
       return {
         skyBands: ['#1e3a5f', '#2b5876', '#5b8fb9', '#cfe6f7'],
         farHill: '#335275',
@@ -344,6 +408,72 @@ export function getChapterPalette32(
         trimShadow: '#172333',
         moteColor: '#ffffff',
         celestial: '#ffffff',
+      };
+    case 6:
+      return {
+        skyBands: ['#0e4f63', '#0d7377', '#2dd4bf', '#ccfbf1'],
+        farHill: '#115e59',
+        midHill: '#134e4a',
+        landmark: '#083344',
+        landmarkGlow: '#99f6e4',
+        groundTint: '#155e75',
+        trimTop: '#a5f3fc',
+        trimShadow: '#082f49',
+        moteColor: '#f0fdfa',
+        celestial: '#ecfeff',
+      };
+    case 7:
+      return {
+        skyBands: ['#14532d', '#15803d', '#4ade80', '#fef08a'],
+        farHill: '#166534',
+        midHill: '#14532d',
+        landmark: '#052e16',
+        landmarkGlow: '#bef264',
+        groundTint: '#244d2c',
+        trimTop: '#d9f99d',
+        trimShadow: '#052e16',
+        moteColor: '#fef9c3',
+        celestial: '#fffbeb',
+      };
+    case 8:
+      return {
+        skyBands: ['#1e40af', '#3b82f6', '#93c5fd', '#fde68a'],
+        farHill: '#475569',
+        midHill: '#334155',
+        landmark: '#1e293b',
+        landmarkGlow: '#fbbf24',
+        groundTint: '#475569',
+        trimTop: '#fde68a',
+        trimShadow: '#1e293b',
+        moteColor: '#fffbeb',
+        celestial: '#ffffff',
+      };
+    case 9:
+      return {
+        skyBands: ['#4c1d95', '#7c3aed', '#c084fc', '#fbcfe8'],
+        farHill: '#5b21b6',
+        midHill: '#4c1d95',
+        landmark: '#2e1065',
+        landmarkGlow: '#f9a8d4',
+        groundTint: '#4c286e',
+        trimTop: '#fce7f3',
+        trimShadow: '#2e1065',
+        moteColor: '#fdf2f8',
+        celestial: '#ffffff',
+      };
+    case 10:
+    default:
+      return {
+        skyBands: ['#1e1b4b', '#312e81', '#6366f1', '#fde68a'],
+        farHill: '#312e81',
+        midHill: '#1e1b4b',
+        landmark: '#0f172a',
+        landmarkGlow: '#fde047',
+        groundTint: '#2b2459',
+        trimTop: '#fef08a',
+        trimShadow: '#0f172a',
+        moteColor: '#e0f2fe',
+        celestial: '#fef9c3',
       };
   }
 }
@@ -558,6 +688,31 @@ const CHAPTER_SUBZONES: Record<number, [SubZoneInfo32, SubZoneInfo32, SubZoneInf
     { zoneIdx: 1, thName: 'สะพานน้ำแข็งนิรันดร์', enName: 'Glacial Bridge' },
     { zoneIdx: 2, thName: 'ป้อมออบซิเดียน', enName: 'Obsidian Citadel' },
   ],
+  6: [
+    { zoneIdx: 0, thName: 'แนวปะการังเรืองแสง', enName: 'Luminous Coral Reef' },
+    { zoneIdx: 1, thName: 'ซากวิหารแอตแลนติส', enName: 'Sunken Atlantis Ruins' },
+    { zoneIdx: 2, thName: 'หุบเหวบาดาลนิรันดร์', enName: 'Abyssal Trench Floor' },
+  ],
+  7: [
+    { zoneIdx: 0, thName: 'ป่าเถาวัลย์บรรพกาล', enName: 'Primordial Vinewood' },
+    { zoneIdx: 1, thName: 'เขาวงกตพฤกษามรกต', enName: 'Emerald Root Labyrinth' },
+    { zoneIdx: 2, thName: 'ลานต้นไม้โลกอิกดราซิล', enName: 'Yggdrasil Heart Canopy' },
+  ],
+  8: [
+    { zoneIdx: 0, thName: 'สะพานลอยฟ้าอีเธอร์', enName: 'Aether Sky-Bridge' },
+    { zoneIdx: 1, thName: 'โรงหลอมกังหันทองเหลือง', enName: 'Brass Turbine Foundry' },
+    { zoneIdx: 2, thName: 'ป้อมปราการเหนือเมฆ', enName: 'Cloudspire Skyforge' },
+  ],
+  9: [
+    { zoneIdx: 0, thName: 'โถงกระจกเงินสะท้อน', enName: 'Silver Mirror Hall' },
+    { zoneIdx: 1, thName: 'วิหารภาพลวงตาอนันต์', enName: 'Hall of Endless Mirage' },
+    { zoneIdx: 2, thName: 'เขาวงกตปริซึมจันทรา', enName: 'Lunar Prism Sanctum' },
+  ],
+  10: [
+    { zoneIdx: 0, thName: 'ทางเดินวงแหวนดารา', enName: 'Astral Ring Causeway' },
+    { zoneIdx: 1, thName: 'วิหารสุริยจักรวาล', enName: 'Galactic Spire Walk' },
+    { zoneIdx: 2, thName: 'บัลลังก์แห่งม่านนิรันดร์', enName: 'Cosmic Veil Throne' },
+  ],
 };
 
 export function getSubZoneInfo32(
@@ -579,7 +734,7 @@ export function getSubZoneInfo32(
     if (endlessRealmTheme === 'celestial_summit') return { zoneIdx: 2, thName: 'บัลลังก์เมฆาดารา', enName: 'Celestial Summit' };
     return { zoneIdx: 0, thName: 'หอคอยดาราอนันต์', enName: 'Astral Observatory' };
   }
-  const ch = Math.max(1, Math.min(5, chapterId || 1));
+  const ch = Math.max(1, Math.min(10, chapterId || 1));
   const idx = (Math.floor(Math.max(0, scrollX) / 260) % 3) as 0 | 1 | 2;
   return CHAPTER_SUBZONES[ch][idx];
 }
@@ -642,6 +797,32 @@ function drawParallaxHorizon32(
       lpx(ctx, ax, ay, 4, 7, ax % 8 === 0 ? '#38bdf8' : '#a855f7');
     }
     ctx.restore();
+  } else if (chapterId === 6 && !raidArenaTheme && !isEndless) {
+    // Sunken Abyss: shimmering underwater teal seafloor band & rising bubbles
+    lpx(ctx, 0, FLOOR_Y_32 - 11, LOGICAL_W, 11, '#083344');
+    for (let sx = 0; sx < LOGICAL_W; sx += 16) {
+      const rx = ((sx - Math.floor(midScroll * 0.5)) % LOGICAL_W + LOGICAL_W) % LOGICAL_W;
+      lpx(ctx, rx, FLOOR_Y_32 - 8 + (sx % 3), 5, 1, '#2dd4bf');
+      const by = FLOOR_Y_32 - 14 - ((Math.floor(tick * 0.45) + sx) % 44);
+      lpx(ctx, rx + 4, by, 1, 1, '#99f6e4');
+    }
+  } else if (chapterId === 8 && !raidArenaTheme && !isEndless) {
+    // Aether Skyforge: golden-white cloud bank below floating sky-bridges
+    for (let cx = 0; cx < LOGICAL_W; cx += 14) {
+      const rx = ((cx - Math.floor(midScroll * 0.45)) % LOGICAL_W + LOGICAL_W) % LOGICAL_W;
+      const ch = 5 + ((cx / 14) % 3) * 2;
+      lpx(ctx, rx, FLOOR_Y_32 - ch, 16, ch, '#cbd5e1');
+      lpx(ctx, rx + 2, FLOOR_Y_32 - ch - 2, 11, 2, '#f8fafc');
+    }
+  } else if (chapterId === 10 && !raidArenaTheme && !isEndless) {
+    // Cosmic Throne: shimmering aurora star-ribbons across the deep galaxy sky
+    ctx.save();
+    ctx.globalAlpha = 0.25;
+    for (let ax = 0; ax < LOGICAL_W; ax += 4) {
+      const ay = 14 + Math.round(Math.sin(ax * 0.05 + tick * 0.03) * 6);
+      lpx(ctx, ax, ay, 4, 6, ax % 12 === 0 ? '#fde047' : ax % 8 === 0 ? '#67e8f9' : '#c084fc');
+    }
+    ctx.restore();
   }
 
   // Far mountain ridge
@@ -660,7 +841,11 @@ function drawParallaxHorizon32(
   // Midground rolling hills
   for (let x = 0; x < LOGICAL_W; x += 2) {
     const wx = x + midScroll;
-    if (!raidArenaTheme && !isEndless && zoneIdx === 1 && (chapterId === 1 || chapterId === 3 || chapterId === 5)) {
+    if (
+      !raidArenaTheme &&
+      !isEndless &&
+      ((zoneIdx === 1 && (chapterId === 1 || chapterId === 3 || chapterId === 5)) || chapterId === 7)
+    ) {
       const treeH = 12 + Math.round(Math.abs(Math.sin(wx * 0.24)) * 11 + Math.cos(wx * 0.09) * 4);
       lpx(ctx, x, FLOOR_Y_32 - treeH, 2, treeH, pal.midHill);
     } else {
@@ -671,7 +856,7 @@ function drawParallaxHorizon32(
     }
   }
 
-  // Signature horizon architecture (Raid Arenas, Endless Realms, and Chapters 1-5)
+  // Signature horizon architecture (Raid Arenas, Endless Realms, and Chapters 1-10)
   const spacing = 76;
   const startIdx = Math.floor(midScroll / spacing) - 1;
   for (let idx = startIdx; idx <= startIdx + 4; idx++) {
@@ -828,13 +1013,58 @@ function drawParallaxHorizon32(
       if (zoneIdx >= 1) {
         lpx(ctx, lx + 8, FLOOR_Y_32 - 42, 3, 9, pal.landmarkGlow);
       }
-    } else {
+    } else if (chapterId === 5) {
       lpx(ctx, lx, FLOOR_Y_32 - 30, 12, 30, pal.landmark);
       lpx(ctx, lx + 2, FLOOR_Y_32 - 38, 8, 8, pal.landmark);
       lpx(ctx, lx + 4, FLOOR_Y_32 - 44, 4, 6, pal.landmark);
       lpx(ctx, lx + 5, FLOOR_Y_32 - 47, 2, 3, pal.landmarkGlow);
       lpx(ctx, lx + 3, FLOOR_Y_32 - 24, 2, 5, pal.landmarkGlow);
       lpx(ctx, lx + 7, FLOOR_Y_32 - 24, 2, 5, pal.landmarkGlow);
+    } else if (chapterId === 6) {
+      // Sunken Abyss: Bioluminescent coral pillars & ruined Atlantis columns
+      lpx(ctx, lx, FLOOR_Y_32 - 30, 6, 30, pal.landmark);
+      lpx(ctx, lx - 2, FLOOR_Y_32 - 33, 10, 3, pal.landmark);
+      lpx(ctx, lx + 2, FLOOR_Y_32 - 24, 2, 14, pal.landmarkGlow);
+      lpx(ctx, lx + 15, FLOOR_Y_32 - 20, 4, 20, '#0f766e');
+      lpx(ctx, lx + 13, FLOOR_Y_32 - 25, 8, 5, '#2dd4bf');
+      lpx(ctx, lx + 18, FLOOR_Y_32 - 29, 3, 5, '#99f6e4');
+    } else if (chapterId === 7) {
+      // Verdant Labyrinth: Giant World-Tree trunks & glowing emerald canopies
+      lpx(ctx, lx + 5, FLOOR_Y_32 - 26, 8, 26, '#271c15');
+      lpx(ctx, lx - 5, FLOOR_Y_32 - 36, 28, 12, pal.landmark);
+      lpx(ctx, lx - 2, FLOOR_Y_32 - 43, 22, 8, pal.midHill);
+      lpx(ctx, lx + 7, FLOOR_Y_32 - 22, 3, 5, pal.landmarkGlow);
+      lpx(ctx, lx + 1, FLOOR_Y_32 - 32, 2, 2, pal.landmarkGlow);
+      lpx(ctx, lx + 15, FLOOR_Y_32 - 35, 2, 2, pal.landmarkGlow);
+    } else if (chapterId === 8) {
+      // Aether Skyforge: Floating brass sky-bridges & turning steampunk turbines
+      const shift = Math.floor(tick / 9) % 2;
+      lpx(ctx, lx, FLOOR_Y_32 - 34, 5, 34, pal.landmark);
+      lpx(ctx, lx + 18, FLOOR_Y_32 - 34, 5, 34, pal.landmark);
+      lpx(ctx, lx - 4, FLOOR_Y_32 - 22, 31, 4, '#64748b');
+      lpx(ctx, lx + 6, FLOOR_Y_32 - 36, 11, 11, pal.landmark);
+      lpx(ctx, lx + 9, FLOOR_Y_32 - 33, 5, 5, pal.farHill);
+      lpx(ctx, lx + 10 + shift, FLOOR_Y_32 - 38, 3, 2, pal.landmarkGlow);
+      lpx(ctx, lx + 10 - shift, FLOOR_Y_32 - 25, 3, 2, pal.landmarkGlow);
+      lpx(ctx, lx + 4, FLOOR_Y_32 - 31 + shift, 2, 3, pal.landmarkGlow);
+      lpx(ctx, lx + 17, FLOOR_Y_32 - 31 - shift, 2, 3, pal.landmarkGlow);
+    } else if (chapterId === 9) {
+      // Mirror Sanctum: Towering silver mirror obelisks & crystalline prism arches
+      const floatY = Math.round(Math.sin(tick * 0.05 + idx) * 2);
+      lpx(ctx, lx + 2, FLOOR_Y_32 - 38 + floatY, 8, 30, '#475569');
+      lpx(ctx, lx + 4, FLOOR_Y_32 - 36 + floatY, 4, 26, '#e2e8f0');
+      lpx(ctx, lx + 5, FLOOR_Y_32 - 32 + floatY, 2, 18, pal.landmarkGlow);
+      lpx(ctx, lx + 15, FLOOR_Y_32 - 26, 6, 26, pal.landmark);
+      lpx(ctx, lx + 17, FLOOR_Y_32 - 24, 2, 20, '#f9a8d4');
+    } else {
+      // Chapter 10 — Cosmic Throne: Levitating galaxy spires & golden orbital rings!
+      const floatY = Math.round(Math.sin(tick * 0.06 + idx * 1.3) * 3);
+      lpx(ctx, lx + 3, FLOOR_Y_32 - 42 + floatY, 10, 28, pal.landmark);
+      lpx(ctx, lx + 6, FLOOR_Y_32 - 49 + floatY, 4, 7, pal.landmarkGlow);
+      lpx(ctx, lx - 4, FLOOR_Y_32 - 30 + floatY, 24, 2, '#fde047');
+      lpx(ctx, lx + 7, FLOOR_Y_32 - 36 + floatY, 2, 14, '#67e8f9');
+      lpx(ctx, lx + 18, FLOOR_Y_32 - 22 - floatY, 5, 14, pal.landmark);
+      lpx(ctx, lx + 20, FLOOR_Y_32 - 19 - floatY, 1, 7, '#f472b6');
     }
   }
 }
@@ -885,22 +1115,19 @@ function drawRoadsideScenery32(
 
     const variant = ((idx % 4) + 4) % 4;
 
-    // Thematic Raid & Endless roadside props (crystal obelisks, lava braziers, coral, runic lamps!)
-    if (raidArenaTheme || isEndless) {
+    // Thematic Raid, Endless & High-Realm (Ch.9-10) crystalline/runic roadside props
+    if (raidArenaTheme || isEndless || chapterId === 9 || chapterId === 10) {
       if (variant === 0 || variant === 2) {
-        // Glowing crystal / coral / obsidian spire cluster
         lpx(ctx, sx + 2, FLOOR_Y_32 - 14, 4, 14, pal.landmark);
         lpx(ctx, sx + 3, FLOOR_Y_32 - 12, 2, 10, pal.landmarkGlow);
         lpx(ctx, sx + 8, FLOOR_Y_32 - 9, 3, 9, pal.trimTop);
       } else if (variant === 1) {
-        // Ornate Arcane Brazier / Runic Beacon
         lpx(ctx, sx + 4, FLOOR_Y_32 - 16, 4, 16, pal.landmark);
         lpx(ctx, sx + 2, FLOOR_Y_32 - 18, 8, 3, pal.midHill);
         const flameH = (tick + idx * 5) % 14 < 7 ? 5 : 7;
         lpx(ctx, sx + 4, FLOOR_Y_32 - 18 - flameH, 4, flameH, pal.landmarkGlow);
         lpx(ctx, sx + 5, FLOOR_Y_32 - 18 - Math.max(2, flameH - 2), 2, 3, '#ffffff');
       } else {
-        // Cracked runic pedestal
         lpx(ctx, sx + 1, FLOOR_Y_32 - 8, 10, 8, pal.landmark);
         lpx(ctx, sx + 3, FLOOR_Y_32 - 6, 6, 2, pal.landmarkGlow);
       }
@@ -908,7 +1135,7 @@ function drawRoadsideScenery32(
     }
 
     if (variant === 0) {
-      const trunkCol = chapterId === 2 ? '#292524' : '#451a03';
+      const trunkCol = chapterId === 2 ? '#292524' : chapterId === 6 ? '#0f766e' : chapterId === 8 ? '#475569' : '#451a03';
       const leafDark =
         chapterId === 2
           ? '#7c2d12'
@@ -918,9 +1145,15 @@ function drawRoadsideScenery32(
               ? '#92400e'
               : chapterId === 5
                 ? '#1e3a5f'
-                : zoneIdx === 1
-                  ? '#14532d'
-                  : '#166534';
+                : chapterId === 6
+                  ? '#0e7490'
+                  : chapterId === 7
+                    ? '#14532d'
+                    : chapterId === 8
+                      ? '#334155'
+                      : zoneIdx === 1
+                        ? '#14532d'
+                        : '#166534';
       const leafLight =
         chapterId === 2
           ? '#ea580c'
@@ -930,9 +1163,15 @@ function drawRoadsideScenery32(
               ? '#d97706'
               : chapterId === 5
                 ? '#7dd3fc'
-                : zoneIdx === 1
-                  ? '#22c55e'
-                  : '#4ade80';
+                : chapterId === 6
+                  ? '#2dd4bf'
+                  : chapterId === 7
+                    ? '#84cc16'
+                    : chapterId === 8
+                      ? '#fbbf24'
+                      : zoneIdx === 1
+                        ? '#22c55e'
+                        : '#4ade80';
       lpx(ctx, sx + 5, FLOOR_Y_32 - 10, 4, 10, trunkCol);
       lpx(ctx, sx, FLOOR_Y_32 - 18, 14, 9, leafDark);
       lpx(ctx, sx + 1, FLOOR_Y_32 - 25, 12, 8, leafDark);
@@ -1204,7 +1443,11 @@ export function drawPet32(
     petId === 'arcane_owl' ||
     petId === 'ember_drake' ||
     petId === 'mini_phoenix' ||
-    petId === 'star_sprite';
+    petId === 'star_sprite' ||
+    petId === 'abyssal_octoling' ||
+    petId === 'clockwork_owl' ||
+    petId === 'lunar_dryad' ||
+    petId === 'void_wyrmling';
   const hoverOffset = isFlying ? Math.round(Math.sin(tick * 0.14) * 2.5) - 6 : 0;
   drawGroundShadow32(ctx, centerX, feetY - 1, 5);
 
@@ -1586,8 +1829,8 @@ export function resolveSyncedWeather32(
     }
   }
   if (chapterId === 5) return 'snow';
-  if (chapterId === 2) return 'embers';
-  if (chapterId === 3 || chapterId === 99) return 'meteors';
+  if (chapterId === 2 || chapterId === 8) return 'embers';
+  if (chapterId === 3 || chapterId === 9 || chapterId === 10 || chapterId === 99) return 'meteors';
   return 'fireflies';
 }
 

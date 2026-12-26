@@ -6,8 +6,8 @@ import {
   MAX_ENHANCEMENT_LEVEL,
   PETS_CATALOG,
 } from '../data/expansionData';
-import { ARMORY_ITEMS, POTIONS } from '../data/gameData';
-import { getClassDisplayInfo, getEquippedItems, isItemUnlocked } from '../engine/gameLogic';
+import { ARMORY_ITEMS, ARMORY_SETS, POTIONS } from '../data/gameData';
+import { getActiveThemedSetBonus, getClassDisplayInfo, getEquippedItems, isItemUnlocked } from '../engine/gameLogic';
 import { localizeArmoryItem, localizePotion, tx } from '../i18n/translations';
 import type { AppLanguage, ArmoryItem, GameState, ItemSlot, PetId, PotionId, TalentId } from '../types/game';
 import { PetsPanel } from './ExpansionPanels';
@@ -32,7 +32,7 @@ const SLOT_META: { id: ItemSlot; thLabel: string; enLabel: string; shortTh: stri
   { id: 'relic', thLabel: 'เครื่องราง', enLabel: 'Relic', shortTh: 'เรลิก', shortEn: 'Relic', icon: 'gem' },
 ];
 
-type OwnershipFilter = 'all' | 'owned' | 'shop' | 'drops';
+type OwnershipFilter = 'all' | 'owned' | 'shop' | 'drops' | 'raid_endless';
 
 export const ArmoryView: React.FC<ArmoryViewProps> = ({
   state,
@@ -54,31 +54,37 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
   const cls = classInfo.cls;
   const equippedList = getEquippedItems(state);
   const hasFullSet = equippedList.length === 3;
+  const activeThemedSet = getActiveThemedSetBonus(state);
   const enhMap = state.itemEnhancements || {};
   const forgeDiscount = getVillageBonuses(state.villageLevels).forgeDiscount;
 
   const totalXpBonus = Math.round(
     (equippedList.reduce((acc, i) => acc + i.xpBonus * getEnhancementMultiplier(enhMap[i.id] || 0), 0) +
-      (hasFullSet ? 0.1 : 0)) *
+      (hasFullSet ? 0.1 : 0) +
+      (activeThemedSet?.xpBonus || 0)) *
       100
   );
   const totalDmgBonus = Math.round(
     (equippedList.reduce((acc, i) => acc + i.dmgBonus * getEnhancementMultiplier(enhMap[i.id] || 0), 0) +
-      (hasFullSet ? 0.1 : 0)) *
+      (hasFullSet ? 0.1 : 0) +
+      (activeThemedSet?.dmgBonus || 0)) *
       100
   );
   const totalShardBonus = Math.round(
     (equippedList.reduce((acc, i) => acc + i.shardBonus * getEnhancementMultiplier(enhMap[i.id] || 0), 0) +
-      (hasFullSet ? 0.1 : 0)) *
+      (hasFullSet ? 0.1 : 0) +
+      (activeThemedSet?.shardBonus || 0)) *
       100
   );
 
   const isOwned = (item: ArmoryItem) =>
-    state.ownedItems.includes(item.id) || (item.source === 'progression' && isItemUnlocked(item, state));
+    state.ownedItems.includes(item.id) ||
+    ((item.source === 'progression' || item.source === 'raid' || item.source === 'endless') &&
+      isItemUnlocked(item, state));
 
   const ownedCount = useMemo(
     () => ARMORY_ITEMS.filter((item) => isOwned(item)).length,
-    [state.ownedItems, state.level, state.defeatedBossIds]
+    [state.ownedItems, state.level, state.defeatedBossIds, state.raidBossClears, state.endlessClearedCount, state.endlessFloor]
   );
 
   // Filter by slot + ownership/source, then smart-sort: Equipped -> Owned -> Affordable Shop -> Locked
@@ -89,6 +95,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
       if (ownershipFilter === 'owned') return owned;
       if (ownershipFilter === 'shop') return item.source === 'shop' && !owned;
       if (ownershipFilter === 'drops') return item.source === 'expedition' || item.source === 'daily_dungeon';
+      if (ownershipFilter === 'raid_endless') return item.source === 'raid' || item.source === 'endless' || Boolean(item.setId);
       return true;
     });
 
@@ -101,7 +108,18 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
     };
 
     return [...base].sort((a, b) => rankScore(a) - rankScore(b));
-  }, [slotFilter, ownershipFilter, state.ownedItems, state.equippedSlots, state.shards, state.level, state.defeatedBossIds]);
+  }, [
+    slotFilter,
+    ownershipFilter,
+    state.ownedItems,
+    state.equippedSlots,
+    state.shards,
+    state.level,
+    state.defeatedBossIds,
+    state.raidBossClears,
+    state.endlessClearedCount,
+    state.endlessFloor,
+  ]);
 
   const getSlotLabel = (slotId: ItemSlot) => {
     const found = SLOT_META.find((s) => s.id === slotId);
@@ -237,6 +255,24 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                     ? tx(lang, '✦ เซตครบ 3 ช่องทำงาน (+10% ทุกค่า)', '✦ Full 3-Slot Set Active (+10% All)')
                     : tx(lang, `ใส่ครบ 3 ช่อง (${equippedList.length}/3) รับโบนัสเซต +10%`, `Equip 3 slots (${equippedList.length}/3) for +10% Set Bonus`)}
                 </div>
+                {activeThemedSet && (
+                  <div
+                    style={{
+                      marginTop: 4,
+                      padding: '3px 7px',
+                      borderRadius: 8,
+                      fontSize: 9.5,
+                      fontWeight: 800,
+                      background: `${activeThemedSet.accent}22`,
+                      border: `1px solid ${activeThemedSet.accent}66`,
+                      color: activeThemedSet.accent,
+                      display: 'inline-block',
+                    }}
+                  >
+                    👑 {lang === 'en' ? activeThemedSet.enName : activeThemedSet.thName}:{' '}
+                    {lang === 'en' ? activeThemedSet.enBonus : activeThemedSet.thBonus}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -287,20 +323,21 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
 
           {/* Clean Ownership + Slot Filter Bar */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div className="segmented-bar" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+            <div className="segmented-bar" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}>
               {(
                 [
                   { id: 'all', th: `ทั้งหมด`, en: 'All' },
-                  { id: 'owned', th: `มีแล้ว (${ownedCount})`, en: `Owned (${ownedCount})` },
+                  { id: 'owned', th: `มี (${ownedCount})`, en: `Owned` },
                   { id: 'shop', th: 'ร้านค้า', en: 'Shop' },
                   { id: 'drops', th: 'ดรอป/ดัน', en: 'Drops' },
+                  { id: 'raid_endless', th: '🔥เรด/เซ็ต', en: '🔥Raid/Set' },
                 ] as { id: OwnershipFilter; th: string; en: string }[]
               ).map((f) => (
                 <button
                   key={f.id}
                   onClick={() => setOwnershipFilter(f.id)}
                   className={`segmented-btn ${ownershipFilter === f.id ? 'active' : ''}`}
-                  style={{ fontSize: 10.5, padding: '6px 3px' }}
+                  style={{ fontSize: 9.5, padding: '6px 2px', whiteSpace: 'nowrap' }}
                 >
                   {lang === 'en' ? f.en : f.th}
                 </button>
@@ -358,6 +395,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                 const canBuy = item.source === 'shop' && !owned && state.shards >= (item.cost || 0);
                 const slotLabel = getSlotLabel(item.slot);
                 const itemLoc = localizeArmoryItem(item, lang);
+                const itemSetDef = item.setId ? ARMORY_SETS.find((s) => s.id === item.setId) || null : null;
                 const plusLv = enhMap[item.id] || 0;
                 const enhCost = getEnhanceCost(plusLv, forgeDiscount);
                 const canEnhance =
@@ -450,6 +488,49 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                             }}
                           >
                             🏰 Daily
+                          </span>
+                        )}
+                        {item.source === 'raid' && (
+                          <span
+                            style={{
+                              fontSize: 8.5,
+                              fontWeight: 800,
+                              padding: '0 5px',
+                              borderRadius: 999,
+                              background: 'rgba(244, 63, 94, 0.18)',
+                              color: '#fb7185',
+                            }}
+                          >
+                            🔥 Raid
+                          </span>
+                        )}
+                        {item.source === 'endless' && (
+                          <span
+                            style={{
+                              fontSize: 8.5,
+                              fontWeight: 800,
+                              padding: '0 5px',
+                              borderRadius: 999,
+                              background: 'rgba(56, 189, 248, 0.18)',
+                              color: '#38bdf8',
+                            }}
+                          >
+                            ∞ Tower
+                          </span>
+                        )}
+                        {itemSetDef && (
+                          <span
+                            style={{
+                              fontSize: 8.5,
+                              fontWeight: 800,
+                              padding: '0 5px',
+                              borderRadius: 999,
+                              background: `${itemSetDef.accent}22`,
+                              color: itemSetDef.accent,
+                              border: `1px solid ${itemSetDef.accent}55`,
+                            }}
+                          >
+                            👑 {lang === 'en' ? itemSetDef.enName : itemSetDef.thName}
                           </span>
                         )}
                       </div>

@@ -46,7 +46,13 @@ export type PotionId =
   | 'astral_clarity_tea'
   | 'berserk_dragon_elixir'
   | 'scholar_grand_scroll'
-  | 'mana_crystal_surge';
+  | 'mana_crystal_surge'
+  | 'raid_breaker_elixir'
+  | 'ascension_tonic'
+  | 'runic_fortune_scroll'
+  | 'immortal_mana_nectar'
+  | 'gilded_sovereign_brew'
+  | 'eclipse_crit_scroll';
 
 export type TalentId =
   | 'arcane_power'
@@ -219,11 +225,37 @@ export type PetId =
   | 'crystal_slime'
   | 'mini_phoenix'
   | 'frost_wolf'
-  | 'star_sprite';
+  | 'star_sprite'
+  | 'abyssal_octoling'
+  | 'clockwork_owl'
+  | 'lunar_dryad'
+  | 'void_wyrmling';
 
 export type VillageBuildingId = 'inn' | 'library' | 'forge' | 'garden';
 
 export type DailyDungeonTier = 'normal' | 'heroic' | 'mythic';
+
+export type ArmorySetId =
+  | 'raid_titan'
+  | 'endless_astral'
+  | 'sunken_abyss'
+  | 'skyforge_aether'
+  | 'cosmic_throne';
+
+export interface ArmorySetDef {
+  id: ArmorySetId;
+  thName: string;
+  enName: string;
+  accent: string;
+  thBonus: string;
+  enBonus: string;
+  xpBonus: number;
+  dmgBonus: number;
+  bossDmgBonus: number;
+  shardBonus: number;
+  critBonus: number;
+  manaRegen: number;
+}
 
 export interface ArmoryItem {
   id: string;
@@ -231,10 +263,11 @@ export interface ArmoryItem {
   name: string;
   thName: string;
   rarity: ItemRarity;
-  source: 'progression' | 'shop' | 'expedition' | 'daily_dungeon';
-  unlockType?: 'free' | 'level' | 'boss' | 'expedition' | 'daily_dungeon';
+  source: 'progression' | 'shop' | 'expedition' | 'daily_dungeon' | 'raid' | 'endless';
+  unlockType?: 'free' | 'level' | 'boss' | 'expedition' | 'daily_dungeon' | 'raid' | 'endless_floor';
   unlockValue?: number | string;
   unlockLabel?: string;
+  setId?: ArmorySetId;
   cost?: number;
   icon: string;
   bonusText: string;

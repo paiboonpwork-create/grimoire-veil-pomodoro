@@ -81,7 +81,12 @@ export type Pixel32EnemySpriteId =
   | 'raid_magma_colossus'
   | 'raid_eclipse_seraph'
   | 'raid_chrono_behemoth'
-  | 'raid_void_emperor';
+  | 'raid_void_emperor'
+  | 'c6_m1' | 'c6_m2' | 'c6_m3' | 'c6_mb' | 'c6_e1' | 'c6_boss'
+  | 'c7_m1' | 'c7_m2' | 'c7_m3' | 'c7_mb' | 'c7_e1' | 'c7_boss'
+  | 'c8_m1' | 'c8_m2' | 'c8_m3' | 'c8_mb' | 'c8_e1' | 'c8_boss'
+  | 'c9_m1' | 'c9_m2' | 'c9_m3' | 'c9_mb' | 'c9_e1' | 'c9_boss'
+  | 'c10_m1' | 'c10_m2' | 'c10_m3' | 'c10_mb' | 'c10_e1' | 'c10_boss';
 
 export type VillagePropKind =
   | 'village_inn'
@@ -145,6 +150,12 @@ export function isLargeBossSprite(spriteId: Pixel32EnemySpriteId): boolean {
     spriteId === 'c4_e1' ||
     spriteId === 'c4_boss' ||
     spriteId === 'c5_boss' ||
+    spriteId === 'c6_e1' ||
+    spriteId === 'c6_boss' ||
+    spriteId === 'c7_boss' ||
+    spriteId === 'c8_boss' ||
+    spriteId === 'c9_boss' ||
+    spriteId === 'c10_boss' ||
     spriteId === 'et_aether_wyrm' ||
     spriteId === 'et_nebula_archon' ||
     spriteId === 'raid_abyssal_kraken' ||
@@ -156,36 +167,16 @@ export function isLargeBossSprite(spriteId: Pixel32EnemySpriteId): boolean {
 }
 
 const ENCOUNTER_SPRITE_MAP: Record<string, Pixel32EnemySpriteId> = {
-  c1_m1: 'c1_m1',
-  c1_m2: 'c1_m2',
-  c1_m3: 'c1_m3',
-  c1_mb: 'c1_mb',
-  c1_e1: 'c1_e1',
-  c1_boss: 'c1_boss',
-  c2_m1: 'c2_m1',
-  c2_m2: 'c2_m2',
-  c2_m3: 'c2_m3',
-  c2_mb: 'c2_mb',
-  c2_e1: 'c2_e1',
-  c2_boss: 'c2_boss',
-  c3_m1: 'c3_m1',
-  c3_m2: 'c3_m2',
-  c3_m3: 'c3_m3',
-  c3_mb: 'c3_mb',
-  c3_e1: 'c3_e1',
-  c3_boss: 'c3_boss',
-  c4_m1: 'c4_m1',
-  c4_m2: 'c4_m2',
-  c4_m3: 'c4_m3',
-  c4_mb: 'c4_mb',
-  c4_e1: 'c4_e1',
-  c4_boss: 'c4_boss',
-  c5_m1: 'c5_m1',
-  c5_m2: 'c5_m2',
-  c5_m3: 'c5_m3',
-  c5_mb: 'c5_mb',
-  c5_e1: 'c5_e1',
-  c5_boss: 'c5_boss',
+  c1_m1: 'c1_m1', c1_m2: 'c1_m2', c1_m3: 'c1_m3', c1_mb: 'c1_mb', c1_e1: 'c1_e1', c1_boss: 'c1_boss',
+  c2_m1: 'c2_m1', c2_m2: 'c2_m2', c2_m3: 'c2_m3', c2_mb: 'c2_mb', c2_e1: 'c2_e1', c2_boss: 'c2_boss',
+  c3_m1: 'c3_m1', c3_m2: 'c3_m2', c3_m3: 'c3_m3', c3_mb: 'c3_mb', c3_e1: 'c3_e1', c3_boss: 'c3_boss',
+  c4_m1: 'c4_m1', c4_m2: 'c4_m2', c4_m3: 'c4_m3', c4_mb: 'c4_mb', c4_e1: 'c4_e1', c4_boss: 'c4_boss',
+  c5_m1: 'c5_m1', c5_m2: 'c5_m2', c5_m3: 'c5_m3', c5_mb: 'c5_mb', c5_e1: 'c5_e1', c5_boss: 'c5_boss',
+  c6_m1: 'c6_m1', c6_m2: 'c6_m2', c6_m3: 'c6_m3', c6_mb: 'c6_mb', c6_e1: 'c6_e1', c6_boss: 'c6_boss',
+  c7_m1: 'c7_m1', c7_m2: 'c7_m2', c7_m3: 'c7_m3', c7_mb: 'c7_mb', c7_e1: 'c7_e1', c7_boss: 'c7_boss',
+  c8_m1: 'c8_m1', c8_m2: 'c8_m2', c8_m3: 'c8_m3', c8_mb: 'c8_mb', c8_e1: 'c8_e1', c8_boss: 'c8_boss',
+  c9_m1: 'c9_m1', c9_m2: 'c9_m2', c9_m3: 'c9_m3', c9_mb: 'c9_mb', c9_e1: 'c9_e1', c9_boss: 'c9_boss',
+  c10_m1: 'c10_m1', c10_m2: 'c10_m2', c10_m3: 'c10_m3', c10_mb: 'c10_mb', c10_e1: 'c10_e1', c10_boss: 'c10_boss',
   et_astral_sentinel: 'et_astral_sentinel',
   et_void_weaver: 'et_void_weaver',
   et_chrono_wraith: 'et_chrono_wraith',
@@ -322,6 +313,16 @@ export function getChapterGroundTile(
       return isTravel ? 'stone' : 'dungeon';
     case 5:
       return isTravel ? 'snow' : 'dungeon';
+    case 6:
+      return isTravel ? 'water' : 'stone';
+    case 7:
+      return isTravel ? 'grass' : 'dirt';
+    case 8:
+      return isTravel ? 'cobblestone' : 'stone';
+    case 9:
+      return isTravel ? 'stone' : 'dungeon';
+    case 10:
+      return isTravel ? 'dungeon' : 'dungeon';
     default:
       return 'cobblestone';
   }

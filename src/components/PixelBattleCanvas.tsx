@@ -940,13 +940,13 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         monsterKnockbackX = 0;
         enemySquashFrames = 0;
         // Stage boss ATK depends purely on Raid Tier / Endless Floor / Chapter & Boss Tier!
-        const chapterAtkTable = [10, 17, 26, 36, 48];
+        const chapterAtkTable = [10, 17, 26, 36, 48, 56, 65, 75, 86, 98];
         const raidAtkTable = [18, 28, 40, 52, 65];
         const chapterBaseAtk = enc.isRaid
           ? raidAtkTable[Math.max(0, Math.min(4, (enc.indexInChapter || 1) - 1))]
           : enc.isEndless
             ? 12 + (enc.endlessFloor || 1) * 3.8
-            : chapterAtkTable[Math.max(0, Math.min(4, (enc.chapterId || 1) - 1))];
+            : chapterAtkTable[Math.max(0, Math.min(9, (enc.chapterId || 1) - 1))];
         const tierAtkBonus = enc.isRaid
           ? 1.0
           : enc.tier === 'boss'
@@ -1112,7 +1112,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             if (phaseTimer === 24) {
               const chapterMult = enc.isEndless
                 ? 2.25
-                : 1 + Math.max(0, Math.min(5, enc.chapterId || 1) - 1) * 0.25;
+                : 1 + Math.max(0, Math.min(10, enc.chapterId || 1) - 1) * 0.22;
               const curMaxMp = Math.max(100, propsRef.current.heroMaxMana ?? 100);
               const lootShards = Math.round(activeLootDef.shards * chapterMult);
               const lootXp = Math.round(activeLootDef.xp * chapterMult);
@@ -2090,17 +2090,20 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         marginBottom: 14,
       }}
     >
-      {/* Top HUD */}
+      {/* Top HUD — locked height so changing event/monster badges NEVER shifts page layout */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 6,
-          padding: '7px 10px',
+          height: 44,
+          boxSizing: 'border-box',
+          padding: '6px 10px',
           background: 'var(--hud-bg)',
           borderBottom: '1px solid var(--divider-color)',
           fontSize: 11,
+          overflow: 'hidden',
         }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: '1 1 auto' }}>
@@ -2146,6 +2149,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             fontWeight: 800,
             padding: '3px 8px',
             borderRadius: 999,
+            maxWidth: 132,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
             flexShrink: 0,
             background: statusBadge.bg,
@@ -2181,40 +2187,48 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         }}
       />
 
-      {/* Footer: Live Adventure Log + Stage Boss HP */}
+      {/* Footer: Live Adventure Log + Stage Boss HP (locked height for zero layout shift!) */}
       <div
         style={{
-          padding: '7px 11px 9px',
+          height: 60,
+          boxSizing: 'border-box',
+          padding: '7px 11px 8px',
           background: 'var(--hud-bg)',
           borderTop: '1px solid var(--divider-color)',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
         }}
       >
         <div
           style={{
             fontSize: 10.5,
+            lineHeight: '16px',
+            height: 16,
             fontWeight: 700,
             color: 'var(--text-main)',
-            marginBottom: 5,
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
           }}
         >
-          {lang === 'en' ? hud.logEn : hud.logTh}
+          {(lang === 'en' ? hud.logEn : hud.logTh) || '\u00A0'}
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 9.5, marginBottom: 3 }}>
-          <span style={{ color: 'var(--text-muted)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {tx(lang, 'บอสประจำด่าน', 'Stage Boss')}: {localizeEncounter(encounter, lang).name}
-          </span>
-          <span className="tabular-nums" style={{ color: 'var(--text-crimson-accent)', fontWeight: 700, flexShrink: 0 }}>
-            HP {bossRemainHp} / {encounter.maxHp}
-          </span>
-        </div>
-        <div className="progress-track" style={{ height: 5 }}>
-          <div
-            className="progress-fill"
-            style={{ width: `${bossHpLeftPct}%`, background: 'linear-gradient(90deg, #f43f5e, #f59e0b)' }}
-          />
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 9.5, marginBottom: 3 }}>
+            <span style={{ color: 'var(--text-muted)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {tx(lang, 'บอสประจำด่าน', 'Stage Boss')}: {localizeEncounter(encounter, lang).name}
+            </span>
+            <span className="tabular-nums" style={{ color: 'var(--text-crimson-accent)', fontWeight: 700, flexShrink: 0 }}>
+              HP {bossRemainHp} / {encounter.maxHp}
+            </span>
+          </div>
+          <div className="progress-track" style={{ height: 5 }}>
+            <div
+              className="progress-fill"
+              style={{ width: `${bossHpLeftPct}%`, background: 'linear-gradient(90deg, #f43f5e, #f59e0b)' }}
+            />
+          </div>
         </div>
       </div>
     </div>

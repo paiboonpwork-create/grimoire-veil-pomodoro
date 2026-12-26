@@ -38,49 +38,74 @@ export const ClassModal: React.FC<ClassModalProps> = ({
   const [selectedId, setSelectedId] = useState<MageClassId>(initialClassId);
   const [heroName, setHeroName] = useState(initialHeroName);
   const [filter, setFilter] = useState<ClassFilterId>('all');
+  const [detailTab, setDetailTab] = useState<'base' | 'ranks'>('base');
 
   if (!open) return null;
 
   const visibleClasses =
     filter === 'all' ? MAGE_CLASSES : MAGE_CLASSES.filter((c) => CLASS_FILTER_GROUPS[filter].includes(c.id));
 
+  const selectedRaw = MAGE_CLASSES.find((c) => c.id === selectedId) || MAGE_CLASSES[0];
+  const sel = localizeClass(selectedRaw, lang);
+  const [evo2, evo3] = sel.evolutions;
+  const rs = getClassRankSkills(sel.id);
+  const r2p = getRankPassiveLabel(rs.rank2Passive, lang);
+  const r2a = getRankActiveLabel(rs.rank2Active, lang);
+  const r3p = getRankPassiveLabel(rs.rank3Passive, lang);
+  const r3a = getRankActiveLabel(rs.rank3Active, lang);
+
   return (
     <div className="modal-backdrop">
-      <div className="surface-card surface-card-gold modal-panel">
-        <div style={{ padding: '16px 16px 12px', borderBottom: '1px solid var(--divider-color)' }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-            <div>
-              <p className="eyebrow">
-                {tx(lang, 'ARCANE ACADEMY · 20 สายจอมเวทย์ (60 ขั้นอาชีพ)', 'ARCANE ACADEMY · 20 MAGE CLASSES (60 RANKS)')}
+      <div className="surface-card surface-card-gold modal-panel" style={{ maxHeight: '92dvh' }}>
+        {/* Compact Header */}
+        <div style={{ padding: '13px 14px 10px', borderBottom: '1px solid var(--divider-color)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <div style={{ minWidth: 0 }}>
+              <p className="eyebrow" style={{ margin: 0 }}>
+                {tx(lang, 'ARCANE ACADEMY · 20 สายจอมเวทย์', 'ARCANE ACADEMY · 20 MAGE CLASSES')}
               </p>
-              <h2 className="font-display" style={{ fontSize: 25, fontWeight: 700, margin: '3px 0 0' }}>
+              <h2 className="font-display" style={{ fontSize: 21, fontWeight: 700, margin: '2px 0 0' }}>
                 {tx(lang, 'เลือกเส้นทางจอมเวทย์', 'Choose Your Mage Path')}
               </h2>
             </div>
             {allowClose && (
               <button onClick={onClose} aria-label={tx(lang, 'ปิด', 'Close')} className="btn-subtle" style={{ padding: 6 }}>
-                <Icon name="x" size={17} />
+                <Icon name="x" size={16} />
               </button>
             )}
           </div>
-          <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '6px 0 0', lineHeight: 1.5 }}>
-            {tx(lang, 'ทุกสายมี ', 'Every class has ')}
-            <strong style={{ color: 'var(--text-gold-accent)' }}>{tx(lang, '3 ขั้นพัฒนาอาชีพ', '3 Evolution Ranks')}</strong>{' '}
-            (Lv.1 → Lv.5 → Lv.10) {tx(lang, 'พร้อม ', 'with ')}
-            <strong style={{ color: 'var(--text-sky-accent)' }}>Active Spell</strong>,{' '}
-            <strong style={{ color: 'var(--text-emerald-accent)' }}>Mastery Lv.3</strong> {tx(lang, 'และ ', '& ')}
-            <strong style={{ color: 'var(--text-ult-accent)' }}>Ultimate Lv.5</strong>
-          </p>
 
-          {/* Playstyle filter pills for easy browsing of 20 classes */}
-          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 9 }}>
+          {!allowClose && (
+            <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <label
+                htmlFor="onboardingNameInput"
+                className="eyebrow"
+                style={{ margin: 0, color: 'var(--text-secondary)', whiteSpace: 'nowrap', flexShrink: 0 }}
+              >
+                {tx(lang, 'ชื่อจอมเวทย์', 'NAME')}
+              </label>
+              <input
+                id="onboardingNameInput"
+                type="text"
+                maxLength={24}
+                value={heroName}
+                onChange={(e) => setHeroName(e.target.value)}
+                placeholder={tx(lang, 'เช่น Dexter, นักปราชญ์แห่งหอคอย', 'e.g. Dexter, Tower Archmage')}
+                className="text-input"
+                style={{ padding: '6px 10px', fontSize: 12.5 }}
+              />
+            </div>
+          )}
+
+          {/* Compact Playstyle Filter Pills */}
+          <div style={{ display: 'flex', gap: 5, overflowX: 'auto', marginTop: 8, paddingBottom: 2 }}>
             {(
               [
                 { id: 'all', label: tx(lang, `ทั้งหมด (${MAGE_CLASSES.length})`, `All (${MAGE_CLASSES.length})`) },
-                { id: 'damage', label: tx(lang, 'สายตีแรง/คริ', 'Burst / Crit') },
-                { id: 'xp', label: tx(lang, 'สายอัปเวล XP', 'Fast XP') },
-                { id: 'shards', label: tx(lang, 'สายฟาร์ม Shards', 'Shards / Gear') },
-                { id: 'utility', label: tx(lang, 'สาย MP/สมดุล', 'Mana / Utility') },
+                { id: 'damage', label: tx(lang, '⚔️ ตีแรง/คริ', '⚔️ Burst') },
+                { id: 'xp', label: tx(lang, '📘 อัปเวล XP', '📘 Fast XP') },
+                { id: 'shards', label: tx(lang, '💎 ฟาร์ม Shards', '💎 Shards') },
+                { id: 'utility', label: tx(lang, '💧 MP/สมดุล', '💧 Utility') },
               ] as { id: ClassFilterId; label: string }[]
             ).map((tab) => {
               const active = filter === tab.id;
@@ -94,6 +119,8 @@ export const ClassModal: React.FC<ClassModalProps> = ({
                     borderRadius: 999,
                     fontSize: 10,
                     fontWeight: 700,
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
                     background: active ? 'var(--chip-gold-bg)' : 'var(--card-item-bg)',
                     border: `1px solid ${active ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
                     color: active ? 'var(--chip-gold-text)' : 'var(--text-secondary)',
@@ -104,141 +131,218 @@ export const ClassModal: React.FC<ClassModalProps> = ({
               );
             })}
           </div>
-
-          {!allowClose && (
-            <div style={{ marginTop: 12 }}>
-              <label htmlFor="onboardingNameInput" className="eyebrow" style={{ display: 'block', marginBottom: 4, color: 'var(--text-secondary)' }}>
-                {tx(lang, 'นามแห่งจอมเวทย์', 'MAGE NAME')}
-              </label>
-              <input
-                id="onboardingNameInput"
-                type="text"
-                maxLength={24}
-                value={heroName}
-                onChange={(e) => setHeroName(e.target.value)}
-                placeholder={tx(lang, 'เช่น Dexter, นักปราชญ์แห่งหอคอย', 'e.g. Dexter, Tower Archmage')}
-                className="text-input"
-              />
-            </div>
-          )}
         </div>
 
-        <div style={{ padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, flex: 1 }}>
-          {visibleClasses.map((rawCls) => {
-            const c = localizeClass(rawCls, lang);
-            const selected = c.id === selectedId;
-            const [evo2, evo3] = c.evolutions;
-            return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setSelectedId(c.id)}
-                style={{
-                  width: '100%',
-                  textAlign: 'left',
-                  borderRadius: 15,
-                  padding: 12,
-                  display: 'flex',
-                  gap: 12,
-                  alignItems: 'flex-start',
-                  background: selected ? 'var(--selected-row-bg)' : 'var(--card-item-bg)',
-                  border: `1.5px solid ${selected ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
-                  boxShadow: selected ? '0 4px 14px rgba(217,119,6,0.14)' : 'none',
-                }}
-              >
-                <img
-                  src={c.image}
-                  alt={c.name}
-                  style={{ width: 62, height: 62, borderRadius: 13, objectFit: 'cover', flexShrink: 0, border: '1.5px solid var(--border-gold)' }}
-                />
-                <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                    <span className="font-display" style={{ fontSize: 17, fontWeight: 700, color: 'var(--text-main)' }}>{c.name}</span>
-                    {lang !== 'en' && (
+        {/* Clean 4-Column Portrait Roster Grid */}
+        <div style={{ padding: '10px 12px', overflowY: 'auto', flex: '1 1 auto', minHeight: 150 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 7 }}>
+            {visibleClasses.map((rawCls) => {
+              const c = localizeClass(rawCls, lang);
+              const selected = c.id === selectedId;
+              const shortName =
+                lang === 'en'
+                  ? c.enName
+                  : c.name.replace(/^จอมเวทย์/, '').replace(/^นัก/, '').trim() || c.name;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setSelectedId(c.id)}
+                  style={{
+                    position: 'relative',
+                    padding: '6px 4px 5px',
+                    borderRadius: 12,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: 4,
+                    background: selected ? 'var(--selected-row-bg)' : 'var(--card-item-bg)',
+                    border: selected ? `2px solid ${c.accent}` : '1px solid var(--border-subtle)',
+                    boxShadow: selected ? `0 0 12px ${c.accent}44` : 'none',
+                    transition: 'transform 0.12s ease, border-color 0.12s ease',
+                    transform: selected ? 'scale(1.03)' : 'scale(1)',
+                  }}
+                >
+                  <div style={{ position: 'relative', width: 46, height: 46 }}>
+                    <img
+                      src={c.image}
+                      alt={c.name}
+                      style={{
+                        width: 46,
+                        height: 46,
+                        borderRadius: 10,
+                        objectFit: 'cover',
+                        display: 'block',
+                        border: `1.5px solid ${selected ? c.accent : 'var(--border-subtle)'}`,
+                      }}
+                    />
+                    {selected && (
                       <span
                         style={{
-                          fontSize: 10,
-                          padding: '2px 8px',
+                          position: 'absolute',
+                          top: -4,
+                          right: -4,
+                          width: 16,
+                          height: 16,
                           borderRadius: 999,
-                          fontWeight: 700,
-                          background: c.badgeBg,
-                          color: 'var(--text-main)',
-                          border: `1px solid ${c.accent}55`,
-                          flexShrink: 0,
+                          background: c.accent,
+                          color: '#fff',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          boxShadow: '0 2px 5px rgba(0,0,0,0.35)',
                         }}
                       >
-                        {c.enName}
+                        <Icon name="check" size={10} />
                       </span>
                     )}
                   </div>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-gold-accent)' }}>{c.roleTag}</div>
-                  {/* 3-Tier Class Evolution Path Preview */}
-                  <div
+                  <span
                     style={{
-                      marginTop: 2,
-                      padding: '5px 8px',
-                      borderRadius: 9,
-                      background: 'var(--bg-inset)',
-                      border: '1px solid var(--border-subtle)',
-                      fontSize: 10,
-                      lineHeight: 1.45,
-                      color: 'var(--text-secondary)',
+                      width: '100%',
+                      fontSize: 9.5,
+                      fontWeight: selected ? 800 : 600,
+                      color: selected ? 'var(--text-main)' : 'var(--text-secondary)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      textAlign: 'center',
+                      lineHeight: 1.2,
                     }}
                   >
-                    <strong style={{ color: 'var(--text-gold-accent)' }}>{tx(lang, 'สายพัฒนาอาชีพ:', 'Evolution:')}</strong>{' '}
-                    Lv.5 <strong>{evo2.name}</strong>
-                    {lang !== 'en' ? ` (${evo2.enName})` : ''} → Lv.10 <strong>{evo3.name}</strong>
-                    {lang !== 'en' ? ` (${evo3.enName})` : ''}
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.4, marginTop: 2 }}>
-                    <strong style={{ color: 'var(--text-main)' }}>Passive:</strong> {c.passiveDesc}
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-sky-accent)', lineHeight: 1.4 }}>
-                    <strong>Active ({c.activeSpell.manaCost} MP):</strong> {c.activeSpell.name} — {c.activeSpell.desc}
-                  </div>
-                  <div style={{ fontSize: 10, color: 'var(--text-ult-accent)', lineHeight: 1.4 }}>
-                    <strong>Ultimate Lv.{c.ultimateSpell.unlockLevel} ({c.ultimateSpell.manaCost} MP):</strong> {c.ultimateSpell.name} — {c.ultimateSpell.desc}
-                  </div>
-                  <div style={{ fontSize: 10, color: 'var(--text-emerald-accent)', lineHeight: 1.4 }}>
-                    <strong>{c.masteryName}:</strong> {c.masteryDesc}
-                  </div>
-                  {(() => {
-                    const rs = getClassRankSkills(c.id);
-                    const r2p = getRankPassiveLabel(rs.rank2Passive, lang);
-                    const r2a = getRankActiveLabel(rs.rank2Active, lang);
-                    const r3p = getRankPassiveLabel(rs.rank3Passive, lang);
-                    const r3a = getRankActiveLabel(rs.rank3Active, lang);
-                    return (
-                      <div
-                        style={{
-                          marginTop: 3,
-                          padding: '6px 8px',
-                          borderRadius: 9,
-                          background: 'rgba(139, 92, 246, 0.08)',
-                          border: '1px solid rgba(139, 92, 246, 0.22)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 3,
-                          fontSize: 10,
-                          lineHeight: 1.4,
-                        }}
-                      >
-                        <div style={{ color: '#a78bfa' }}>
-                          <strong>Rank II (Lv.5):</strong> Passive {r2p.name} · Active {r2a.name} ({rs.rank2Active.manaCost} MP)
-                        </div>
-                        <div style={{ color: 'var(--text-gold-accent)' }}>
-                          <strong>Rank III (Lv.10):</strong> Passive {r3p.name} · Ascended {r3a.name} ({rs.rank3Active.manaCost} MP)
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </div>
-              </button>
-            );
-          })}
+                    {shortName}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div style={{ padding: '12px 16px 14px', borderTop: '1px solid var(--divider-color)', background: 'var(--modal-footer-bg)' }}>
+        {/* Single Selected Class Spotlight Detail Card */}
+        <div
+          style={{
+            padding: '10px 13px',
+            borderTop: '1px solid var(--divider-color)',
+            background: 'var(--bg-inset)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
+          {/* Spotlight Header */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <img
+              src={sel.image}
+              alt={sel.name}
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 12,
+                objectFit: 'cover',
+                flexShrink: 0,
+                border: `2px solid ${sel.accent}`,
+              }}
+            />
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <span className="font-display" style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-main)' }}>
+                  {sel.name}
+                </span>
+                {lang !== 'en' && (
+                  <span
+                    style={{
+                      fontSize: 9.5,
+                      padding: '1px 7px',
+                      borderRadius: 999,
+                      fontWeight: 700,
+                      background: sel.badgeBg,
+                      color: 'var(--text-main)',
+                      border: `1px solid ${sel.accent}55`,
+                    }}
+                  >
+                    {sel.enName}
+                  </span>
+                )}
+              </div>
+              <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-gold-accent)', marginTop: 1 }}>
+                {sel.roleTag}
+              </div>
+            </div>
+          </div>
+
+          {/* 2-Tab Detail Switcher */}
+          <div className="segmented-bar" style={{ gridTemplateColumns: '1fr 1fr', padding: 2 }}>
+            <button
+              type="button"
+              onClick={() => setDetailTab('base')}
+              className={`segmented-btn ${detailTab === 'base' ? 'active' : ''}`}
+              style={{ fontSize: 10, padding: '5px 6px' }}
+            >
+              {tx(lang, '✦ สกิลพื้นฐาน (Lv.1–5)', '✦ Core Skills (Lv.1–5)')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDetailTab('ranks')}
+              className={`segmented-btn ${detailTab === 'ranks' ? 'active' : ''}`}
+              style={{ fontSize: 10, padding: '5px 6px' }}
+            >
+              {tx(lang, '👑 ขั้นพัฒนา (Rank II & III)', '👑 Evolution (Rank II & III)')}
+            </button>
+          </div>
+
+          {/* Spotlight Body (Fixed compact height, scrollable if needed) */}
+          <div
+            style={{
+              maxHeight: 112,
+              overflowY: 'auto',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 4,
+              fontSize: 10.5,
+              lineHeight: 1.4,
+              padding: '6px 8px',
+              borderRadius: 10,
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            {detailTab === 'base' ? (
+              <>
+                <div style={{ color: 'var(--text-secondary)' }}>
+                  <strong style={{ color: 'var(--text-main)' }}>Passive:</strong> {sel.passiveDesc}
+                </div>
+                <div style={{ color: 'var(--text-sky-accent)' }}>
+                  <strong>Active ({sel.activeSpell.manaCost} MP):</strong> {sel.activeSpell.name} — {sel.activeSpell.desc}
+                </div>
+                <div style={{ color: 'var(--text-emerald-accent)' }}>
+                  <strong>{sel.masteryName}:</strong> {sel.masteryDesc}
+                </div>
+                <div style={{ color: 'var(--text-ult-accent)' }}>
+                  <strong>Ultimate Lv.{sel.ultimateSpell.unlockLevel} ({sel.ultimateSpell.manaCost} MP):</strong>{' '}
+                  {sel.ultimateSpell.name} — {sel.ultimateSpell.desc}
+                </div>
+              </>
+            ) : (
+              <>
+                <div style={{ color: '#a78bfa' }}>
+                  <strong>Rank II (Lv.{evo2.unlockLevel}) · {evo2.name}:</strong> {evo2.bonusText}
+                  <div style={{ color: 'var(--text-secondary)', fontSize: 10, marginTop: 1 }}>
+                    • Passive: {r2p.name} · Active: {r2a.name} ({rs.rank2Active.manaCost} MP)
+                  </div>
+                </div>
+                <div style={{ color: 'var(--text-gold-accent)', marginTop: 2 }}>
+                  <strong>Rank III (Lv.{evo3.unlockLevel}) · {evo3.name}:</strong> {evo3.bonusText}
+                  <div style={{ color: 'var(--text-secondary)', fontSize: 10, marginTop: 1 }}>
+                    • Passive: {r3p.name} · Ascended: {r3a.name} ({rs.rank3Active.manaCost} MP)
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Footer Confirm CTA */}
+        <div style={{ padding: '10px 14px 12px', borderTop: '1px solid var(--divider-color)', background: 'var(--modal-footer-bg)' }}>
           <button
             id="confirmClassBtn"
             className="btn-gold"
@@ -247,8 +351,8 @@ export const ClassModal: React.FC<ClassModalProps> = ({
             <Icon name="sparkles" size={16} />
             <span>
               {allowClose
-                ? tx(lang, 'เปลี่ยนสายจอมเวทย์นี้', 'Switch to This Class')
-                : tx(lang, 'เริ่มต้นการเดินทาง', 'Begin Your Journey')}
+                ? tx(lang, `เปลี่ยนเป็น ${sel.name}`, `Switch to ${sel.enName}`)
+                : tx(lang, `เริ่มการเดินทาง (${sel.name})`, `Begin as ${sel.enName}`)}
             </span>
           </button>
         </div>

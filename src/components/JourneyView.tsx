@@ -108,7 +108,7 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
     <div className="tab-enter" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <header>
         <p className="eyebrow">
-          {tx(lang, 'WORLD RAID · หอคอยอนันต์ · 5 บท & หมู่บ้าน', 'WORLD RAID · ENDLESS TOWER · 5 CHAPTERS & TOWN')}
+          {tx(lang, 'WORLD RAID · หอคอยอนันต์ · 10 บท (60 ด่าน) & หมู่บ้าน', 'WORLD RAID · ENDLESS TOWER · 10 CHAPTERS (60 STAGES)')}
         </p>
         <h1 className="font-display page-title">{tx(lang, 'แผนที่ผจญภัย', 'Adventure Map')}</h1>
       </header>
@@ -584,7 +584,7 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
           })}
 
           <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', color: 'var(--text-gold-accent)', marginTop: 6 }}>
-            🗺️ {tx(lang, `อสูรเนื้อเรื่องหลัก 5 บท (${discoveredCount}/${allFlat.length})`, `MAIN CAMPAIGN CREATURES (${discoveredCount}/${allFlat.length})`)}
+            🗺️ {tx(lang, `อสูรเนื้อเรื่องหลัก 10 บท (${discoveredCount}/${allFlat.length})`, `MAIN CAMPAIGN CREATURES · 10 CH (${discoveredCount}/${allFlat.length})`)}
           </div>
 
           {allFlat.map((enc) => {

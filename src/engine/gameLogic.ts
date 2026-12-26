@@ -6,6 +6,7 @@ import {
 } from '../data/expansionData';
 import {
   ARMORY_ITEMS,
+  ARMORY_SETS,
   CHAPTERS,
   ENEMY_IMAGES,
   FOCUS_CATEGORIES,
@@ -35,6 +36,7 @@ import type {
   AdventureMode,
   AppLanguage,
   ArmoryItem,
+  ArmorySetDef,
   ChestDropReward,
   ClassEvolutionStage,
   ClassRank,
@@ -253,6 +255,12 @@ export function createInitialState(): GameState {
       berserk_dragon_elixir: 0,
       scholar_grand_scroll: 0,
       mana_crystal_surge: 0,
+      raid_breaker_elixir: 0,
+      ascension_tonic: 0,
+      runic_fortune_scroll: 0,
+      immortal_mana_nectar: 0,
+      gilded_sovereign_brew: 0,
+      eclipse_crit_scroll: 0,
     },
     armedPotionId: null,
     focusMinutes: 25,
@@ -666,6 +674,11 @@ const CUSTOM_ENEMY_PORTRAIT_IDS = new Set([
   'c3_m1', 'c3_m2', 'c3_m3', 'c3_mb', 'c3_e1', 'c3_boss',
   'c4_m1', 'c4_m2', 'c4_m3', 'c4_mb', 'c4_e1', 'c4_boss',
   'c5_m1', 'c5_m2', 'c5_m3', 'c5_mb', 'c5_e1', 'c5_boss',
+  'c6_m1', 'c6_m2', 'c6_m3', 'c6_mb', 'c6_e1', 'c6_boss',
+  'c7_m1', 'c7_m2', 'c7_m3', 'c7_mb', 'c7_e1', 'c7_boss',
+  'c8_m1', 'c8_m2', 'c8_m3', 'c8_mb', 'c8_e1', 'c8_boss',
+  'c9_m1', 'c9_m2', 'c9_m3', 'c9_mb', 'c9_e1', 'c9_boss',
+  'c10_m1', 'c10_m2', 'c10_m3', 'c10_mb', 'c10_e1', 'c10_boss',
   'et_astral_sentinel', 'et_void_weaver', 'et_chrono_wraith',
   'et_starlight_phoenix', 'et_eclipse_warden', 'et_aether_wyrm', 'et_nebula_archon',
   'raid_abyssal_kraken', 'raid_magma_colossus', 'raid_eclipse_seraph',
@@ -739,12 +752,30 @@ export function getEquippedItems(state: GameState): ArmoryItem[] {
   return items;
 }
 
+export function getActiveThemedSetBonus(state: GameState): ArmorySetDef | null {
+  const equipped = getEquippedItems(state);
+  if (equipped.length < 3) return null;
+  const setId = equipped[0]?.setId;
+  if (!setId) return null;
+  if (equipped.every((it) => it.setId === setId)) {
+    return ARMORY_SETS.find((s) => s.id === setId) || null;
+  }
+  return null;
+}
+
 export function isItemUnlocked(item: ArmoryItem, state: GameState): boolean {
   if (state.ownedItems.includes(item.id)) return true;
   if (item.source === 'progression') {
     if (item.unlockType === 'free') return true;
     if (item.unlockType === 'level') return state.level >= Number(item.unlockValue || 1);
     if (item.unlockType === 'boss') return state.defeatedBossIds.includes(String(item.unlockValue));
+  }
+  if (item.source === 'raid' && item.unlockType === 'raid' && item.unlockValue) {
+    return (state.raidBossClears?.[item.unlockValue as RaidBossId] || 0) >= 1;
+  }
+  if (item.source === 'endless' && item.unlockType === 'endless_floor') {
+    const highestCleared = Math.max(state.endlessClearedCount || 0, Math.max(0, (state.endlessFloor || 1) - 1));
+    return highestCleared >= Number(item.unlockValue || 1);
   }
   return false;
 }
@@ -761,6 +792,7 @@ export function calculateSessionRewards(
   const classRank = getClassRank(state);
   const activeEvo = getActiveEvolution(cls, classRank);
   const equipped = getEquippedItems(state);
+  const activeThemedSet = getActiveThemedSetBonus(state);
   const enc = getCurrentEncounter(state);
   const isMastery = state.level >= 3;
   const hasFullSetBonus = equipped.length === 3;
@@ -792,6 +824,7 @@ export function calculateSessionRewards(
   const talentManaRegen = (state.talents.mana_reservoir || 0) * 5;
   const talentCritChance = (state.talents.critical_eye || 0) * 0.06;
   const talentBossDmg = isBossOrMini ? (state.talents.boss_slayer || 0) * 0.08 : 0;
+  const setBossDmg = activeThemedSet && (isBossOrMini || enc.isRaid) ? activeThemedSet.bossDmgBonus : 0;
 
   let xpMult =
     1 +
@@ -802,6 +835,7 @@ export function calculateSessionRewards(
     villageBonus.xpBonus +
     (equippedTitle?.xpBonus || 0) +
     (hasFullSetBonus ? 0.1 : 0) +
+    (activeThemedSet?.xpBonus || 0) +
     (activeEvo?.xpBonus || 0);
   let dmgMult =
     1 +
@@ -810,10 +844,12 @@ export function calculateSessionRewards(
     equipDmg +
     talentDmg +
     talentBossDmg +
+    setBossDmg +
     petInfo.dmgBonus +
     villageBonus.dmgBonus +
     (equippedTitle?.dmgBonus || 0) +
     (hasFullSetBonus ? 0.1 : 0) +
+    (activeThemedSet?.dmgBonus || 0) +
     (activeEvo?.dmgBonus || 0);
   let shardMult =
     1 +
@@ -824,18 +860,29 @@ export function calculateSessionRewards(
     villageBonus.shardBonus +
     (equippedTitle?.shardBonus || 0) +
     (hasFullSetBonus ? 0.1 : 0) +
+    (activeThemedSet?.shardBonus || 0) +
     (activeEvo?.shardBonus || 0);
   let flatDmg = 0;
   let flatXp = 0;
   let flatShards = 0;
-  let bonusManaRestore = talentManaRegen;
+  let bonusManaRestore = talentManaRegen + (activeThemedSet?.manaRegen || 0);
   let bonusRuneChance = 0;
   let isCrit = false;
-  let critChance = talentCritChance + (activeEvo?.critBonus || 0);
+  let critChance = talentCritChance + (activeEvo?.critBonus || 0) + (activeThemedSet?.critBonus || 0);
   let critMultiplier = 1.5;
   const notes: string[] = [];
   const curLang: AppLanguage = state.language === 'en' ? 'en' : 'th';
   const rankSkills = getClassRankSkills(cls.id);
+
+  if (activeThemedSet) {
+    notes.push(
+      tx(
+        curLang,
+        `👑 โบนัสชุดเซ็ตตำนาน [${activeThemedSet.thName}]: ${activeThemedSet.thBonus}`,
+        `👑 Set Synergy [${activeThemedSet.enName}]: ${activeThemedSet.enBonus}`
+      )
+    );
+  }
 
   if (durationBonus > 0) {
     const pct = Math.round(durationBonus * 100);
@@ -1379,6 +1426,38 @@ export function calculateSessionRewards(
         notes.push(
           `👑 ${potName}: +${Math.round(40 * potMult)}% XP, +${Math.round(30 * potMult)}% ${tx(state.language || 'th', 'ดาเมจ', 'DMG')}, +${Math.round(35 * potMult)}% Shards`
         );
+      } else if (potionId === 'raid_breaker_elixir') {
+        const gain = (isBossOrMini || enc.isRaid ? 0.65 : 0.4) * potMult;
+        dmgMult += gain;
+        xpMult += 0.2 * potMult;
+        notes.push(
+          `🔥 ${potName}: +${Math.round(gain * 100)}% ${tx(state.language || 'th', 'ดาเมจ', 'DMG')}, +${Math.round(20 * potMult)}% XP`
+        );
+      } else if (potionId === 'ascension_tonic') {
+        const xpGain = 0.6 * potMult;
+        const mpGain = Math.round(30 * potMult);
+        xpMult += xpGain;
+        bonusManaRestore += mpGain;
+        notes.push(`✨ ${potName}: +${Math.round(xpGain * 100)}% XP, +${mpGain} MP`);
+      } else if (potionId === 'runic_fortune_scroll') {
+        shardMult += 0.35 * potMult;
+        notes.push(
+          `🪨 ${potName}: ${tx(state.language || 'th', `การันตี +2 หินรูน, +${Math.round(35 * potMult)}% Shards`, `Guaranteed +2 Runes, +${Math.round(35 * potMult)}% Shards`)}`
+        );
+      } else if (potionId === 'gilded_sovereign_brew') {
+        const shGain = 0.85 * potMult;
+        shardMult += shGain;
+        dmgMult += 0.2 * potMult;
+        notes.push(
+          `👑 ${potName}: +${Math.round(shGain * 100)}% Shards, +${Math.round(20 * potMult)}% ${tx(state.language || 'th', 'ดาเมจ', 'DMG')}`
+        );
+      } else if (potionId === 'eclipse_crit_scroll') {
+        isCrit = true;
+        dmgMult += 0.35 * potMult;
+        critMultiplier = Math.max(critMultiplier, Number((1.8 + (potMult - 1) * 0.4).toFixed(2)));
+        notes.push(
+          `🌑 ${potName}: ${tx(state.language || 'th', `+${Math.round(35 * potMult)}% ดาเมจ + การันตีคริ x${critMultiplier}`, `+${Math.round(35 * potMult)}% DMG + Guaranteed Crit x${critMultiplier}`)}`
+        );
       }
     }
   }
@@ -1605,9 +1684,13 @@ export function applyXpAndLevelUp(state: GameState, amount: number): { leveledUp
 
   state.maxMana = getEffectiveMaxMana(state);
 
-  // Auto-unlock progression items
+  // Auto-unlock progression, raid, and endless milestone items
   ARMORY_ITEMS.forEach((it) => {
-    if (it.source === 'progression' && isItemUnlocked(it, state) && !state.ownedItems.includes(it.id)) {
+    if (
+      (it.source === 'progression' || it.source === 'raid' || it.source === 'endless') &&
+      isItemUnlocked(it, state) &&
+      !state.ownedItems.includes(it.id)
+    ) {
       state.ownedItems.push(it.id);
     }
   });
