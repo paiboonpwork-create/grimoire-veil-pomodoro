@@ -1925,8 +1925,8 @@ export function drawPixelTravelProp64(
     const nY = by - 26 + bob;
     px(ctx, bx + 14, nY, 3, 9, '#fde68a');
     px(ctx, bx + 11, nY + 6, 6, 4, '#fde68a');
-  } else if (propKind === 'fountain') {
-    // Moonlit Marble Wishing Fountain
+  } else if (propKind === 'fountain' || propKind === 'magic_fountain') {
+    // Moonlit Marble / Arcane Magic Fountain
     pxOut(ctx, bx - 18, by - 2, 36, 12, '#94a3b8');
     px(ctx, bx - 15, by, 30, 5, '#38bdf8'); // shimmering basin water
     pxOut(ctx, bx - 5, by - 20, 10, 20, '#cbd5e1'); // central column
@@ -1936,6 +1936,10 @@ export function drawPixelTravelProp64(
     px(ctx, bx - 3, by - 29 - splash, 6, 8 + splash, '#7dd3fc');
     px(ctx, bx - 11, by - 17 + splash, 4, 16 - splash, '#38bdf8');
     px(ctx, bx + 7, by - 17 + splash, 4, 16 - splash, '#38bdf8');
+    if (propKind === 'magic_fountain') {
+      px(ctx, bx - 3, by - 37 + bob, 6, 6, '#c084fc');
+      px(ctx, bx - 1, by - 35 + bob, 2, 2, '#e0f2fe');
+    }
   } else if (propKind === 'obelisk') {
     // Towering Obsidian Starlight Rune Obelisk
     pxOut(ctx, bx - 14, by + 2, 28, 8, '#1e293b');

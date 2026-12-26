@@ -95,7 +95,43 @@ export function isLargeBossSprite(spriteId: Pixel32EnemySpriteId): boolean {
   return spriteId === 'boss_dragon' || spriteId === 'boss_hydra' || spriteId === 'boss_demon';
 }
 
+const ENCOUNTER_SPRITE_MAP: Record<string, Pixel32EnemySpriteId> = {
+  c1_m1: 'monster_slime',
+  c1_m2: 'monster_bat',
+  c1_m3: 'monster_ghost',
+  c1_mb: 'boss_lich',
+  c1_e1: 'elite_skeleton',
+  c1_boss: 'miniboss_knight',
+  c2_m1: 'monster_ghost',
+  c2_m2: 'boss_hydra',
+  c2_m3: 'monster_goblin',
+  c2_mb: 'boss_lich',
+  c2_e1: 'elite_mimic',
+  c2_boss: 'miniboss_knight',
+  c3_m1: 'monster_ghost',
+  c3_m2: 'miniboss_vampire',
+  c3_m3: 'elite_mimic',
+  c3_mb: 'boss_lich',
+  c3_e1: 'elite_skeleton',
+  c3_boss: 'boss_demon',
+  c4_m1: 'monster_ghost',
+  c4_m2: 'elite_golem',
+  c4_m3: 'monster_bat',
+  c4_mb: 'boss_lich',
+  c4_e1: 'boss_hydra',
+  c4_boss: 'boss_demon',
+  c5_m1: 'boss_dragon',
+  c5_m2: 'elite_golem',
+  c5_m3: 'miniboss_knight',
+  c5_mb: 'boss_lich',
+  c5_e1: 'miniboss_vampire',
+  c5_boss: 'boss_dragon',
+};
+
 export function resolveEnemySpriteId(artKind: EnemyArtKind, encounterId: string): Pixel32EnemySpriteId {
+  if (ENCOUNTER_SPRITE_MAP[encounterId]) {
+    return ENCOUNTER_SPRITE_MAP[encounterId];
+  }
   let hash = 0;
   for (let i = 0; i < encounterId.length; i++) {
     hash = (hash * 31 + encounterId.charCodeAt(i)) | 0;
@@ -239,6 +275,7 @@ export function preloadCorePixel32Assets(
   for (const v of villageSprites) getVillageSprite(v);
 
   const scenicLandmarks: TravelPropKind[] = [
+    'magic_fountain',
     'observatory',
     'windmill',
     'stone_bridge',
@@ -262,6 +299,7 @@ export function preloadCorePixel32Assets(
     'explosion',
     'sparkle',
     'heal_aura',
+    'water_splash',
     'portal',
     'coin_spin',
   ];

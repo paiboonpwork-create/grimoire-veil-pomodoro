@@ -671,6 +671,32 @@ export function drawTravelProp32(
   } else if (prop === 'bell_tower' && tick % 28 < 10) {
     lpx(ctx, centerX - 9, feetY - 14, 2, 1, '#fef08a');
     lpx(ctx, centerX + 8, feetY - 15, 2, 1, '#fef08a');
+  } else if (prop === 'magic_fountain') {
+    // Pulsing arcane aura halo + dancing fountain crest + rising cyan/violet mana motes
+    const pulse = 0.22 + 0.16 * Math.sin(tick * 0.12);
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    lpx(ctx, centerX - 11, feetY - 10, 22, 4, '#38bdf8');
+    lpx(ctx, centerX - 4, feetY - 29, 8, 6, '#c084fc');
+    ctx.restore();
+
+    // Animated water splash crest & pool shimmer
+    const splashShift = (tick % 12) < 6 ? 0 : 1;
+    lpx(ctx, centerX - 2, feetY - 22 - splashShift, 4, 1, '#e0f2fe');
+    lpx(ctx, centerX - 9 + splashShift, feetY - 8, 3, 1, '#e0f2fe');
+    lpx(ctx, centerX + 6 - splashShift, feetY - 8, 3, 1, '#7dd3fc');
+
+    // Rising arcane mana motes
+    for (let i = 0; i < 3; i++) {
+      const phase = (tick + i * 11) % 28;
+      const mx = centerX - 7 + i * 7 + Math.round(Math.sin((tick + i * 9) * 0.15) * 2);
+      const my = feetY - 9 - Math.floor(phase * 0.85);
+      const col = i === 1 ? '#e879f9' : phase % 6 < 3 ? '#e0f2fe' : '#38bdf8';
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.15, 1 - phase / 28);
+      lpx(ctx, mx, my, 1, 1, col);
+      ctx.restore();
+    }
   }
 
   if (hasQuestMarker) {
@@ -979,12 +1005,20 @@ export function drawMiniHealthBar32(
   y: number,
   logicalWidth: number,
   ratio: number,
-  fillColor: string
+  fillColor: string,
+  trailRatio?: number
 ): void {
   const clamped = Math.max(0, Math.min(1, ratio));
   const x0 = Math.round(centerX - logicalWidth / 2);
   lpx(ctx, x0 - 1, y - 1, logicalWidth + 2, 4, '#181425');
   lpx(ctx, x0, y, logicalWidth, 2, '#332940');
+  if (trailRatio !== undefined) {
+    const clampedTrail = Math.max(clamped, Math.min(1, trailRatio));
+    const trailW = Math.round(logicalWidth * clampedTrail);
+    if (trailW > 0) {
+      lpx(ctx, x0, y, trailW, 2, '#fef08a');
+    }
+  }
   const fillW = Math.round(logicalWidth * clamped);
   if (fillW > 0) {
     lpx(ctx, x0, y, fillW, 2, fillColor);

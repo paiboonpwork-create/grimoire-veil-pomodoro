@@ -88,7 +88,8 @@ export type TravelPropKind =
   | 'fortune_tent'
   | 'crystal_cave'
   | 'lighthouse'
-  | 'portal_gate';
+  | 'portal_gate'
+  | 'magic_fountain';
 
 export type TabId = 'home' | 'focus' | 'journey' | 'armory' | 'profile';
 
@@ -324,6 +325,7 @@ export interface GameState {
   ambientVolume: number;
   sfxEnabled: boolean;
   keepAwakeEnabled: boolean;
+  reduceMotion?: boolean;
   notificationsEnabled: boolean;
   themeMode: ThemeMode;
   language: AppLanguage;

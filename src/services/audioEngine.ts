@@ -145,15 +145,20 @@ class AudioEngineService {
     this.ensureContext();
   }
 
+  private perceptualAmbientGain(): number {
+    const v = Math.max(0, Math.min(1, this.ambientVolume));
+    return v <= 0.001 ? 0 : Math.pow(v, 1.45);
+  }
+
   private targetCustomAmbientVol(): number {
-    return Math.max(0, Math.min(1, this.ambientVolume * 0.85));
+    return Math.max(0, Math.min(1, this.perceptualAmbientGain() * 0.88));
   }
 
   public setVolume(vol: number) {
     this.ambientVolume = Math.max(0, Math.min(1, vol));
     if (this.ambientMasterGain && this.ctx) {
       this.ambientMasterGain.gain.setTargetAtTime(
-        this.ambientVolume * this.ambientGainScale,
+        this.perceptualAmbientGain() * this.ambientGainScale,
         this.ctx.currentTime,
         0.08
       );
@@ -447,7 +452,7 @@ class AudioEngineService {
         master.gain.cancelScheduledValues(now);
         master.gain.setValueAtTime(0.0001, now);
         master.gain.linearRampToValueAtTime(
-          Math.max(0.0001, this.ambientVolume * this.ambientGainScale),
+          Math.max(0.0001, this.perceptualAmbientGain() * this.ambientGainScale),
           now + 0.38
         );
       } catch {
@@ -718,7 +723,7 @@ class AudioEngineService {
       const master = ctx.createGain();
       master.gain.setValueAtTime(0.0001, ctx.currentTime);
       master.gain.linearRampToValueAtTime(
-        Math.max(0.0001, this.ambientVolume * this.ambientGainScale),
+        Math.max(0.0001, this.perceptualAmbientGain() * this.ambientGainScale),
         ctx.currentTime + 0.55
       );
       master.connect(ctx.destination);
@@ -1046,14 +1051,15 @@ class AudioEngineService {
   }
 
   // =========================================================================
-  // RPG SOUND EFFECTS (SFX)
+  // RPG SOUND EFFECTS (SFX — Organic Pitch/Gain Variation + BGM Ducking)
   // =========================================================================
   private playTone(
     freq: number,
     startOffset: number,
     duration: number,
     type: OscillatorType = 'sine',
-    peakGain = 0.08
+    peakGain = 0.08,
+    pitchJitter = 0
   ) {
     if (!this.sfxEnabled) return;
     const ctx = this.ensureContext();
@@ -1063,10 +1069,12 @@ class AudioEngineService {
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
+    const jitterMult = pitchJitter > 0 ? 1 + (Math.random() * 2 - 1) * pitchJitter : 1;
+    const gainJitter = 0.94 + Math.random() * 0.12;
+    osc.frequency.setValueAtTime(freq * jitterMult, now);
 
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.exponentialRampToValueAtTime(peakGain, now + 0.025);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peakGain * gainJitter), now + 0.025);
     g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(g);
@@ -1076,20 +1084,24 @@ class AudioEngineService {
   }
 
   public playChime() {
+    this.lofiBgm.duck(0.38, 900, 550);
     [523.25, 659.25, 783.99].forEach((freq, i) => {
-      this.playTone(freq, i * 0.11, 0.85, 'sine', 0.085);
+      this.playTone(freq, i * 0.11, 0.85, 'sine', 0.085, 0.008);
     });
   }
 
   public playBreakChime() {
+    this.lofiBgm.duck(0.42, 950, 600);
     [440, 554.37, 659.25, 880].forEach((freq, i) => {
-      this.playTone(freq, i * 0.14, 1.0, 'sine', 0.065);
+      this.playTone(freq, i * 0.14, 1.0, 'sine', 0.065, 0.008);
     });
   }
 
   public playSpellCast() {
+    // Organic pitch shift per cast (±5%) so repeated spells feel alive
+    const castTranspose = 0.95 + Math.random() * 0.1;
     [392, 523.25, 659.25, 987.77].forEach((freq, i) => {
-      this.playTone(freq, i * 0.055, 0.45, 'triangle', 0.075);
+      this.playTone(freq * castTranspose, i * 0.055, 0.45, 'triangle', 0.075, 0.012);
     });
   }
 
@@ -1098,13 +1110,15 @@ class AudioEngineService {
     const ctx = this.ensureContext();
     if (!ctx) return;
 
+    const pitchVar = 0.92 + Math.random() * 0.16;
+    const gainVar = 0.92 + Math.random() * 0.14;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(isCrit ? 210 : 150, now);
-    osc.frequency.exponentialRampToValueAtTime(42, now + 0.18);
-    g.gain.setValueAtTime(0.11, now);
+    osc.frequency.setValueAtTime((isCrit ? 210 : 150) * pitchVar, now);
+    osc.frequency.exponentialRampToValueAtTime(42 * pitchVar, now + 0.18);
+    g.gain.setValueAtTime(0.11 * gainVar, now);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
     osc.connect(g);
     g.connect(ctx.destination);
@@ -1112,26 +1126,30 @@ class AudioEngineService {
     osc.stop(now + 0.24);
 
     if (isCrit) {
-      this.playTone(880, 0.04, 0.35, 'triangle', 0.08);
-      this.playTone(1318.5, 0.09, 0.4, 'sine', 0.07);
+      this.lofiBgm.duck(0.55, 320, 350);
+      this.playTone(880 * pitchVar, 0.04, 0.35, 'triangle', 0.08);
+      this.playTone(1318.5 * pitchVar, 0.09, 0.4, 'sine', 0.07);
     }
   }
 
   public playBossDefeat() {
+    this.lofiBgm.duck(0.32, 1200, 650);
     [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
-      this.playTone(freq, i * 0.12, 0.9, 'triangle', 0.09);
+      this.playTone(freq, i * 0.12, 0.9, 'triangle', 0.09, 0.006);
     });
   }
 
   public playLevelUp() {
+    this.lofiBgm.duck(0.34, 1050, 600);
     [440, 554.37, 659.25, 880, 1108.73].forEach((freq, i) => {
-      this.playTone(freq, i * 0.09, 0.7, 'sine', 0.08);
+      this.playTone(freq, i * 0.09, 0.7, 'sine', 0.08, 0.006);
     });
   }
 
   public playPotion() {
+    const pitchVar = 0.96 + Math.random() * 0.08;
     [349.23, 440, 587.33].forEach((freq, i) => {
-      this.playTone(freq, i * 0.07, 0.35, 'sine', 0.07);
+      this.playTone(freq * pitchVar, i * 0.07, 0.35, 'sine', 0.07);
     });
   }
 }

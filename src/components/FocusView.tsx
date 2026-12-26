@@ -121,6 +121,9 @@ export const FocusView: React.FC<FocusViewProps> = ({
     ? 'custom'
     : AMBIENT_SOUNDS.find((s) => s.id === state.ambientSound)?.category || 'noise';
   const [soundCat, setSoundCat] = useState<AmbientCategoryId | 'custom'>(initialSoundCat);
+  const [openDrawer, setOpenDrawer] = useState<'spells' | 'potions' | 'focus' | 'audio' | null>(null);
+  const toggleDrawer = (id: 'spells' | 'potions' | 'focus' | 'audio') =>
+    setOpenDrawer((prev) => (prev === id ? null : id));
 
   const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
   const classInfo = getClassDisplayInfo(state);
@@ -164,8 +167,34 @@ export const FocusView: React.FC<FocusViewProps> = ({
   const cycleDotIndex = state.pomodoroCycleCount % 4;
   const weaknessLabel = getCategoryLabel(enc.weaknessCategory, lang);
 
+  // Compact summaries shown on collapsed drawer headers
+  const armedSpellLabel =
+    state.armedSpellSlot === 'rank3'
+      ? `👑 ${rank3ActiveLoc.name}`
+      : state.armedSpellSlot === 'ultimate'
+        ? `✦ ${cls.ultimateSpell.name}`
+        : state.armedSpellSlot === 'rank2'
+          ? `✦ ${rank2ActiveLoc.name}`
+          : state.armedSpellSlot === 'basic'
+            ? `✦ ${cls.activeSpell.name}`
+            : null;
+  const totalPotionCount = POTIONS.reduce((sum, p) => sum + (state.potions[p.id] || 0), 0);
+  const armedPotionDef = state.armedPotionId ? POTIONS.find((p) => p.id === state.armedPotionId) : null;
+  const armedPotionLabel = armedPotionDef ? localizePotion(armedPotionDef, lang).name : null;
+  const selectedCategoryDef = FOCUS_CATEGORIES.find((c) => c.id === state.focusCategory);
+  const selectedCategoryLabel = selectedCategoryDef
+    ? localizeFocusCategory(selectedCategoryDef.id, selectedCategoryDef.label, selectedCategoryDef.en, lang)
+    : tx(lang, 'โฟกัส', 'Focus');
+  const activeCustomAmb = customAmbientTracks.find((t) => t.id === state.ambientSound);
+  const activeRawAmb = AMBIENT_SOUNDS.find((s) => s.id === state.ambientSound && s.id !== 'off');
+  const activeSoundShortLabel = activeCustomAmb
+    ? activeCustomAmb.name
+    : activeRawAmb
+      ? localizeAmbient(activeRawAmb, lang).shortLabel
+      : tx(lang, 'ปิดเสียง', 'Off');
+
   return (
-    <div className="tab-enter" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="tab-enter" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {/* Header */}
       <header style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 }}>
         <div>
@@ -227,9 +256,9 @@ export const FocusView: React.FC<FocusViewProps> = ({
       </div>
 
       {/* Main Pixel Battle Arena & Timer Card */}
-      <section className="surface-card" style={{ padding: 15, textAlign: 'center' }}>
+      <section className="surface-card" style={{ padding: '12px 13px', textAlign: 'center' }}>
         {/* Top badges row */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
           <span
             style={{
               display: 'inline-flex',
@@ -307,6 +336,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
           mageClass={cls}
           classRank={classInfo.rank}
           heroLevel={state.level}
+          heroMana={state.mana}
+          heroMaxMana={state.maxMana}
           heroAttackPower={Math.max(24, preview.damage)}
           encounter={enc}
           heroName={state.heroName}
@@ -325,6 +356,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
           isBreak={isBreak}
           armedSpellSlot={state.armedSpellSlot}
           themeMode={state.themeMode}
+          reduceMotion={Boolean(state.reduceMotion)}
           lang={lang}
           activeQuestProp={isBreak ? null : activeJourneyQuest?.quest.propKind || null}
           travelLootEffect={travelLootEffect}
@@ -572,22 +604,22 @@ export const FocusView: React.FC<FocusViewProps> = ({
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 6,
-              padding: '4px 11px',
+              gap: 5,
+              padding: '3px 10px',
               borderRadius: 999,
-              marginBottom: 10,
-              fontSize: 11,
+              marginBottom: 6,
+              fontSize: 10.5,
               fontWeight: 700,
               background: preview.weaknessHit ? 'var(--chip-emerald-bg)' : 'var(--bg-inset)',
               border: `1px solid ${preview.weaknessHit ? 'var(--chip-emerald-border)' : 'var(--border-subtle)'}`,
               color: preview.weaknessHit ? 'var(--chip-emerald-text)' : 'var(--text-secondary)',
             }}
           >
-            <Icon name="swords" size={12} />
+            <Icon name="swords" size={11} />
             <span>
               {preview.weaknessHit
-                ? tx(lang, `จุดอ่อนทำงาน! แพ้ทาง "${weaknessLabel}" (+20% ดาเมจ)`, `Weakness Active! "${weaknessLabel}" (+20% Damage)`)
-                : tx(lang, `จุดอ่อนศัตรู: โหมด "${weaknessLabel}" (+20% ดาเมจ)`, `Enemy Weakness: "${weaknessLabel}" (+20% Damage)`)}
+                ? tx(lang, `จุดอ่อนทำงาน! "${weaknessLabel}" (+20% DMG)`, `Weakness Active! "${weaknessLabel}" (+20% DMG)`)
+                : tx(lang, `จุดอ่อน: "${weaknessLabel}" (+20% DMG)`, `Weakness: "${weaknessLabel}" (+20% DMG)`)}
             </span>
           </div>
         )}
@@ -597,7 +629,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
           id="timerClockText"
           className="font-display tabular-nums"
           style={{
-            fontSize: 60,
+            fontSize: 48,
             fontWeight: 700,
             lineHeight: 1,
             letterSpacing: '0.04em',
@@ -607,7 +639,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
         >
           {formatClock(remainingSeconds)}
         </div>
-        <p style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.16em', color: 'var(--text-muted)', fontWeight: 700, margin: '4px 0 0' }}>
+        <p style={{ fontSize: 9.5, textTransform: 'uppercase', letterSpacing: '0.15em', color: 'var(--text-muted)', fontWeight: 700, margin: '3px 0 0' }}>
           {timerRunning
             ? timerPaused
               ? tx(lang, 'หยุดเวลาชั่วคราว', 'PAUSED')
@@ -621,7 +653,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
 
         {/* Active Progress Bar or Focus Duration Presets */}
         {timerRunning ? (
-          <div className="progress-track" style={{ marginTop: 14 }}>
+          <div className="progress-track" style={{ marginTop: 10 }}>
             <div
               id="timerProgressBar"
               className="progress-fill"
@@ -632,49 +664,86 @@ export const FocusView: React.FC<FocusViewProps> = ({
             />
           </div>
         ) : !isBreak ? (
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 7, marginTop: 14 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 10 }}>
             {presets.map((m) => (
               <button
                 key={m}
                 onClick={() => onSetFocusMinutes(m)}
                 style={{
-                  padding: '8px 14px',
-                  borderRadius: 11,
-                  fontSize: 12,
+                  padding: '6px 11px',
+                  borderRadius: 10,
+                  fontSize: 11.5,
                   fontWeight: 700,
                   background: state.focusMinutes === m ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
                   color: state.focusMinutes === m ? 'var(--chip-gold-text)' : 'var(--text-secondary)',
                   border: `1px solid ${state.focusMinutes === m ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
                 }}
               >
-                {tx(lang, `${m} นาที`, `${m} min`)}
+                {tx(lang, `${m} นาที`, `${m}m`)}
               </button>
             ))}
             <button
               id="openCustomMinBtn"
               onClick={onOpenCustomMinutes}
               style={{
-                padding: '8px 13px',
-                borderRadius: 11,
-                fontSize: 12,
+                padding: '6px 11px',
+                borderRadius: 10,
+                fontSize: 11.5,
                 fontWeight: 700,
                 background: !presets.includes(state.focusMinutes) ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
                 color: !presets.includes(state.focusMinutes) ? 'var(--chip-gold-text)' : 'var(--text-secondary)',
                 border: `1px solid ${!presets.includes(state.focusMinutes) ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
               }}
             >
-              {!presets.includes(state.focusMinutes) ? tx(lang, `${state.focusMinutes} นาที`, `${state.focusMinutes} min`) : tx(lang, 'กำหนดเอง', 'Custom')}
+              {!presets.includes(state.focusMinutes) ? tx(lang, `${state.focusMinutes} นาที`, `${state.focusMinutes}m`) : tx(lang, 'กำหนดเอง', 'Custom')}
             </button>
           </div>
         ) : null}
+
+        {/* Primary Focus Action Controls — Immediately Accessible Without Scrolling! */}
+        <div style={{ marginTop: 12 }}>
+          {timerRunning ? (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <button id="pauseTimerBtn" className="btn-outline-gold" onClick={onTogglePause} style={{ padding: '10px 12px' }}>
+                <Icon name={timerPaused ? 'play' : 'pause'} size={15} />
+                <span>{timerPaused ? tx(lang, 'เดินเวลาต่อ', 'Resume') : tx(lang, 'พักชั่วคราว', 'Pause')}</span>
+              </button>
+              <button id="abandonTimerBtn" className="btn-danger" onClick={onAbandon} style={{ padding: '10px 12px' }}>
+                <Icon name="square" size={14} />
+                <span>{tx(lang, 'หยุดรอบนี้', 'Abandon')}</span>
+              </button>
+            </div>
+          ) : (
+            <button id="beginFocusBtn" className="btn-gold" onClick={onStart} style={{ padding: '11px 16px' }}>
+              <Icon name={isBreak ? 'coffee' : 'play'} size={15} />
+              <span>{isBreak ? tx(lang, 'เริ่มเวลาพัก · เติมมานา', 'Start Break · Restore Mana') : tx(lang, 'เริ่มโฟกัสและต่อสู้!', 'Begin Focus Battle!')}</span>
+            </button>
+          )}
+        </div>
+
+        {/* Compact Single-Line Reward Preview */}
+        {!isBreak && (
+          <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <p className="tabular-nums" style={{ fontSize: 11.5, margin: 0, color: 'var(--text-secondary)', fontWeight: 600 }}>
+              <span style={{ color: 'var(--text-gold-accent)', fontWeight: 800 }}>+{preview.xp} XP</span> ·{' '}
+              <span style={{ color: 'var(--text-crimson-accent)', fontWeight: 800 }}>
+                {preview.damage} DMG{preview.isCrit ? ' (CRIT!)' : preview.critChance > 0 ? ` (${preview.critChance}%)` : ''}
+              </span>{' '}
+              · <span style={{ color: 'var(--text-sky-accent)', fontWeight: 800 }}>+{preview.shards} Shards</span>
+            </p>
+            <p style={{ fontSize: 10.5, color: 'var(--text-muted)', margin: 0 }}>
+              {tx(lang, 'เป้าหมาย', 'Target')} ({tierMeta.label}): {encLoc.name}
+            </p>
+          </div>
+        )}
       </section>
 
-      {/* 4-Tier Class Spell Selector (Basic + Rank II Active + Ultimate + Rank III Ascended) + Potions */}
+      {/* Collapsible 1: Class Spells (เวทย์ประจำสาย) */}
       {!isBreak && (
         <section
           className="surface-card"
           style={{
-            padding: 14,
+            padding: openDrawer === 'spells' ? '11px 13px 13px' : '10px 13px',
             borderColor:
               state.armedSpellSlot === 'rank3'
                 ? '#f59e0b'
@@ -690,296 +759,402 @@ export const FocusView: React.FC<FocusViewProps> = ({
             gap: 9,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--sky)' }}>
-              <Icon name="wand-2" size={15} />
-              <span>{tx(lang, `เวทย์ประจำสาย (${cls.enName})`, `Class Spells (${cls.enName})`)}</span>
+          <button
+            type="button"
+            id="toggleSpellsDrawerBtn"
+            aria-expanded={openDrawer === 'spells'}
+            onClick={() => toggleDrawer('spells')}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              background: 'transparent',
+              padding: 0,
+              textAlign: 'left',
+            }}
+          >
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 700, color: 'var(--sky)', minWidth: 0 }}>
+              <Icon name="wand-2" size={15} style={{ flexShrink: 0 }} />
+              <span style={{ whiteSpace: 'nowrap' }}>{tx(lang, 'เวทย์ประจำสาย', 'Class Spells')}</span>
+              {armedSpellLabel && (
+                <span
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    padding: '2px 7px',
+                    borderRadius: 999,
+                    background: 'var(--chip-sky-bg)',
+                    color: 'var(--chip-sky-text)',
+                    border: '1px solid var(--chip-sky-border)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    maxWidth: 120,
+                  }}
+                >
+                  {armedSpellLabel}
+                </span>
+              )}
             </div>
-            <span className="tabular-nums" style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-              Mana: <strong style={{ color: 'var(--sky)' }}>{state.mana}</strong>/{state.maxMana}
-            </span>
-          </div>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+              <span className="tabular-nums" style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 700 }}>
+                <strong style={{ color: 'var(--sky)' }}>{state.mana}</strong>/{state.maxMana} MP
+              </span>
+              <Icon
+                name={openDrawer === 'spells' ? 'chevron-up' : 'chevron-down'}
+                size={15}
+                style={{ color: 'var(--text-muted)' }}
+              />
+            </div>
+          </button>
 
-          {/* Active Rank II / Rank III Passive Strip (when promoted!) */}
-          {(rank2Unlocked || rank3Unlocked) && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {rank2Unlocked && (
-                <div
-                  style={{
-                    fontSize: 10,
-                    padding: '5px 9px',
-                    borderRadius: 8,
-                    background: 'rgba(16, 185, 129, 0.1)',
-                    border: '1px solid rgba(16, 185, 129, 0.25)',
-                    color: 'var(--text-emerald-accent)',
-                  }}
-                >
-                  <strong>✦ Rank II Passive · {rank2PassiveLoc.name}:</strong> {rank2PassiveLoc.desc}
+          {openDrawer === 'spells' && (
+            <div className="tab-enter" style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 2 }}>
+              {/* Active Rank II / Rank III Passive Strip (when promoted!) */}
+              {(rank2Unlocked || rank3Unlocked) && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {rank2Unlocked && (
+                    <div
+                      style={{
+                        fontSize: 10,
+                        padding: '5px 9px',
+                        borderRadius: 8,
+                        background: 'rgba(16, 185, 129, 0.1)',
+                        border: '1px solid rgba(16, 185, 129, 0.25)',
+                        color: 'var(--text-emerald-accent)',
+                      }}
+                    >
+                      <strong>✦ Rank II Passive · {rank2PassiveLoc.name}:</strong> {rank2PassiveLoc.desc}
+                    </div>
+                  )}
+                  {rank3Unlocked && (
+                    <div
+                      style={{
+                        fontSize: 10,
+                        padding: '5px 9px',
+                        borderRadius: 8,
+                        background: 'rgba(245, 158, 11, 0.11)',
+                        border: '1px solid rgba(245, 158, 11, 0.3)',
+                        color: 'var(--text-gold-accent)',
+                      }}
+                    >
+                      <strong>👑 Rank III Passive · {rank3PassiveLoc.name}:</strong> {rank3PassiveLoc.desc}
+                    </div>
+                  )}
                 </div>
               )}
-              {rank3Unlocked && (
-                <div
+
+              {/* Spell 1: Basic Active Spell */}
+              <div
+                className="surface-inset"
+                style={{
+                  padding: '8px 10px',
+                  background: state.armedSpellSlot === 'basic' ? 'var(--chip-sky-bg)' : 'var(--bg-inset)',
+                  borderColor: state.armedSpellSlot === 'basic' ? 'var(--chip-sky-border)' : 'var(--border-subtle)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-sky-accent)' }}>{cls.activeSpell.name}</div>
+                  <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>{cls.activeSpell.desc}</div>
+                </div>
+                <button
+                  id="toggleActiveSpellBtn"
+                  disabled={timerRunning || (!canCastBasic && state.armedSpellSlot !== 'basic')}
+                  onClick={() => onSelectSpellSlot(state.armedSpellSlot === 'basic' ? 'none' : 'basic')}
                   style={{
-                    fontSize: 10,
-                    padding: '5px 9px',
-                    borderRadius: 8,
-                    background: 'rgba(245, 158, 11, 0.11)',
-                    border: '1px solid rgba(245, 158, 11, 0.3)',
-                    color: 'var(--text-gold-accent)',
+                    padding: '6px 11px',
+                    borderRadius: 9,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    flexShrink: 0,
+                    background:
+                      state.armedSpellSlot === 'basic'
+                        ? 'var(--chip-sky-active-bg)'
+                        : canCastBasic
+                          ? 'var(--chip-sky-bg)'
+                          : 'var(--chip-muted-bg)',
+                    color:
+                      state.armedSpellSlot === 'basic'
+                        ? 'var(--chip-sky-active-text)'
+                        : canCastBasic
+                          ? 'var(--chip-sky-text)'
+                          : 'var(--text-muted)',
                   }}
                 >
-                  <strong>👑 Rank III Passive · {rank3PassiveLoc.name}:</strong> {rank3PassiveLoc.desc}
+                  {state.armedSpellSlot === 'basic' ? tx(lang, '✦ เตรียมแล้ว', '✦ Armed') : `${basicCost} MP`}
+                </button>
+              </div>
+
+              {/* Spell 2: Rank II Active Spell */}
+              <div
+                className="surface-inset"
+                style={{
+                  padding: '8px 10px',
+                  background: state.armedSpellSlot === 'rank2' ? 'rgba(139, 92, 246, 0.16)' : 'var(--bg-inset)',
+                  borderColor: state.armedSpellSlot === 'rank2' ? 'rgba(167, 139, 250, 0.6)' : 'var(--border-subtle)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: rank2Unlocked ? '#a78bfa' : 'var(--text-muted)' }}>
+                      {rank2ActiveLoc.name}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 9,
+                        fontWeight: 800,
+                        padding: '1px 6px',
+                        borderRadius: 99,
+                        background: rank2Unlocked ? 'rgba(139, 92, 246, 0.18)' : 'var(--chip-muted-bg)',
+                        color: rank2Unlocked ? '#c4b5fd' : 'var(--text-muted)',
+                      }}
+                    >
+                      RANK II
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>{rank2ActiveLoc.desc}</div>
                 </div>
-              )}
+                <button
+                  id="toggleRank2SpellBtn"
+                  disabled={timerRunning || !rank2Unlocked || (!canCastRank2 && state.armedSpellSlot !== 'rank2')}
+                  onClick={() => onSelectSpellSlot(state.armedSpellSlot === 'rank2' ? 'none' : 'rank2')}
+                  style={{
+                    padding: '6px 11px',
+                    borderRadius: 9,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    flexShrink: 0,
+                    background:
+                      state.armedSpellSlot === 'rank2'
+                        ? '#7c3aed'
+                        : canCastRank2
+                          ? 'rgba(139, 92, 246, 0.2)'
+                          : 'var(--chip-muted-bg)',
+                    color:
+                      state.armedSpellSlot === 'rank2'
+                        ? '#ffffff'
+                        : canCastRank2
+                          ? '#c4b5fd'
+                          : 'var(--text-muted)',
+                  }}
+                >
+                  {!rank2Unlocked
+                    ? 'Rank II'
+                    : state.armedSpellSlot === 'rank2'
+                      ? tx(lang, '✦ พร้อมร่าย', '✦ Armed')
+                      : `${rank2Cost} MP`}
+                </button>
+              </div>
+
+              {/* Spell 3: Ultimate Lv.5 */}
+              <div
+                className="surface-inset"
+                style={{
+                  padding: '8px 10px',
+                  background: state.armedSpellSlot === 'ultimate' ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
+                  borderColor: state.armedSpellSlot === 'ultimate' ? 'var(--chip-gold-border)' : 'var(--border-subtle)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: ultUnlocked ? 'var(--text-gold-accent)' : 'var(--text-muted)' }}>
+                      {cls.ultimateSpell.name}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 9,
+                        fontWeight: 800,
+                        padding: '1px 6px',
+                        borderRadius: 99,
+                        background: ultUnlocked ? 'var(--chip-gold-bg)' : 'var(--chip-muted-bg)',
+                        color: ultUnlocked ? 'var(--chip-gold-text)' : 'var(--text-muted)',
+                      }}
+                    >
+                      ULT Lv.{cls.ultimateSpell.unlockLevel}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>{cls.ultimateSpell.desc}</div>
+                </div>
+                <button
+                  id="toggleUltimateSpellBtn"
+                  disabled={timerRunning || !ultUnlocked || (!canCastUlt && state.armedSpellSlot !== 'ultimate')}
+                  onClick={() => onSelectSpellSlot(state.armedSpellSlot === 'ultimate' ? 'none' : 'ultimate')}
+                  style={{
+                    padding: '6px 11px',
+                    borderRadius: 9,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    flexShrink: 0,
+                    background:
+                      state.armedSpellSlot === 'ultimate'
+                        ? 'var(--chip-gold-active-bg)'
+                        : canCastUlt
+                          ? 'var(--chip-gold-bg)'
+                          : 'var(--chip-muted-bg)',
+                    color:
+                      state.armedSpellSlot === 'ultimate'
+                        ? 'var(--chip-gold-active-text)'
+                        : canCastUlt
+                          ? 'var(--chip-gold-text)'
+                          : 'var(--text-muted)',
+                  }}
+                >
+                  {!ultUnlocked
+                    ? `Lv.${cls.ultimateSpell.unlockLevel}`
+                    : state.armedSpellSlot === 'ultimate'
+                      ? tx(lang, '✦ ไม้ตายพร้อม', '✦ Ult Ready')
+                      : `${ultCost} MP`}
+                </button>
+              </div>
+
+              {/* Spell 4: Rank III Ascended Mythic Spell */}
+              <div
+                className="surface-inset"
+                style={{
+                  padding: '8px 10px',
+                  background: state.armedSpellSlot === 'rank3' ? 'rgba(245, 158, 11, 0.18)' : 'var(--bg-inset)',
+                  borderColor: state.armedSpellSlot === 'rank3' ? '#f59e0b' : 'var(--border-subtle)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: rank3Unlocked ? '#f59e0b' : 'var(--text-muted)' }}>
+                      👑 {rank3ActiveLoc.name}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 9,
+                        fontWeight: 800,
+                        padding: '1px 6px',
+                        borderRadius: 99,
+                        background: rank3Unlocked ? 'rgba(245, 158, 11, 0.2)' : 'var(--chip-muted-bg)',
+                        color: rank3Unlocked ? '#fbbf24' : 'var(--text-muted)',
+                      }}
+                    >
+                      RANK III · ASCENDED
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>{rank3ActiveLoc.desc}</div>
+                </div>
+                <button
+                  id="toggleRank3SpellBtn"
+                  disabled={timerRunning || !rank3Unlocked || (!canCastRank3 && state.armedSpellSlot !== 'rank3')}
+                  onClick={() => onSelectSpellSlot(state.armedSpellSlot === 'rank3' ? 'none' : 'rank3')}
+                  style={{
+                    padding: '6px 11px',
+                    borderRadius: 9,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    flexShrink: 0,
+                    background:
+                      state.armedSpellSlot === 'rank3'
+                        ? 'linear-gradient(135deg, #f59e0b, #ea580c)'
+                        : canCastRank3
+                          ? 'rgba(245, 158, 11, 0.2)'
+                          : 'var(--chip-muted-bg)',
+                    color:
+                      state.armedSpellSlot === 'rank3'
+                        ? '#ffffff'
+                        : canCastRank3
+                          ? '#fbbf24'
+                          : 'var(--text-muted)',
+                  }}
+                >
+                  {!rank3Unlocked
+                    ? 'Rank III'
+                    : state.armedSpellSlot === 'rank3'
+                      ? tx(lang, '👑 มหาเวทย์พร้อม', '👑 Mythic Ready')
+                      : `${rank3Cost} MP`}
+                </button>
+              </div>
             </div>
           )}
+        </section>
+      )}
 
-          {/* Spell 1: Basic Active Spell */}
-          <div
-            className="surface-inset"
+      {/* Collapsible 2: Potions Pouch (น้ำยาบัฟในกระเป๋า) */}
+      {!isBreak && (
+        <section
+          className="surface-card"
+          style={{
+            padding: openDrawer === 'potions' ? '11px 13px 13px' : '10px 13px',
+            borderColor: armedPotionLabel ? 'var(--chip-gold-border)' : 'var(--border-subtle)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 9,
+          }}
+        >
+          <button
+            type="button"
+            id="togglePotionsDrawerBtn"
+            aria-expanded={openDrawer === 'potions'}
+            onClick={() => toggleDrawer('potions')}
             style={{
-              padding: '9px 11px',
-              background: state.armedSpellSlot === 'basic' ? 'var(--chip-sky-bg)' : 'var(--bg-inset)',
-              borderColor: state.armedSpellSlot === 'basic' ? 'var(--chip-sky-border)' : 'var(--border-subtle)',
+              width: '100%',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: 10,
+              gap: 8,
+              background: 'transparent',
+              padding: 0,
+              textAlign: 'left',
             }}
           >
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-sky-accent)' }}>{cls.activeSpell.name}</div>
-              <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>{cls.activeSpell.desc}</div>
-            </div>
-            <button
-              id="toggleActiveSpellBtn"
-              disabled={timerRunning || (!canCastBasic && state.armedSpellSlot !== 'basic')}
-              onClick={() => onSelectSpellSlot(state.armedSpellSlot === 'basic' ? 'none' : 'basic')}
-              style={{
-                padding: '6px 11px',
-                borderRadius: 9,
-                fontSize: 11,
-                fontWeight: 700,
-                flexShrink: 0,
-                background:
-                  state.armedSpellSlot === 'basic'
-                    ? 'var(--chip-sky-active-bg)'
-                    : canCastBasic
-                      ? 'var(--chip-sky-bg)'
-                      : 'var(--chip-muted-bg)',
-                color:
-                  state.armedSpellSlot === 'basic'
-                    ? 'var(--chip-sky-active-text)'
-                    : canCastBasic
-                      ? 'var(--chip-sky-text)'
-                      : 'var(--text-muted)',
-              }}
-            >
-              {state.armedSpellSlot === 'basic' ? tx(lang, '✦ เตรียมแล้ว', '✦ Armed') : `${basicCost} MP`}
-            </button>
-          </div>
-
-          {/* Spell 2: Rank II Active Spell (Unlocks on Rank II Promotion) */}
-          <div
-            className="surface-inset"
-            style={{
-              padding: '9px 11px',
-              background: state.armedSpellSlot === 'rank2' ? 'rgba(139, 92, 246, 0.16)' : 'var(--bg-inset)',
-              borderColor: state.armedSpellSlot === 'rank2' ? 'rgba(167, 139, 250, 0.6)' : 'var(--border-subtle)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-            }}
-          >
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: rank2Unlocked ? '#a78bfa' : 'var(--text-muted)' }}>
-                  {rank2ActiveLoc.name}
-                </span>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 700, color: 'var(--text-gold-accent)', minWidth: 0 }}>
+              <Icon name="flask-conical" size={15} style={{ flexShrink: 0 }} />
+              <span style={{ whiteSpace: 'nowrap' }}>{tx(lang, 'น้ำยาบัฟในกระเป๋า', 'Potions Pouch')}</span>
+              {armedPotionLabel && (
                 <span
                   style={{
-                    fontSize: 9,
-                    fontWeight: 800,
-                    padding: '1px 6px',
-                    borderRadius: 99,
-                    background: rank2Unlocked ? 'rgba(139, 92, 246, 0.18)' : 'var(--chip-muted-bg)',
-                    color: rank2Unlocked ? '#c4b5fd' : 'var(--text-muted)',
+                    fontSize: 10,
+                    fontWeight: 700,
+                    padding: '2px 7px',
+                    borderRadius: 999,
+                    background: 'var(--chip-gold-bg)',
+                    color: 'var(--chip-gold-text)',
+                    border: '1px solid var(--chip-gold-border)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    maxWidth: 125,
                   }}
                 >
-                  RANK II
+                  ✦ {armedPotionLabel}
                 </span>
-              </div>
-              <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>{rank2ActiveLoc.desc}</div>
+              )}
             </div>
-            <button
-              id="toggleRank2SpellBtn"
-              disabled={timerRunning || !rank2Unlocked || (!canCastRank2 && state.armedSpellSlot !== 'rank2')}
-              onClick={() => onSelectSpellSlot(state.armedSpellSlot === 'rank2' ? 'none' : 'rank2')}
-              style={{
-                padding: '6px 11px',
-                borderRadius: 9,
-                fontSize: 11,
-                fontWeight: 700,
-                flexShrink: 0,
-                background:
-                  state.armedSpellSlot === 'rank2'
-                    ? '#7c3aed'
-                    : canCastRank2
-                      ? 'rgba(139, 92, 246, 0.2)'
-                      : 'var(--chip-muted-bg)',
-                color:
-                  state.armedSpellSlot === 'rank2'
-                    ? '#ffffff'
-                    : canCastRank2
-                      ? '#c4b5fd'
-                      : 'var(--text-muted)',
-              }}
-            >
-              {!rank2Unlocked
-                ? 'Rank II'
-                : state.armedSpellSlot === 'rank2'
-                  ? tx(lang, '✦ พร้อมร่าย', '✦ Armed')
-                  : `${rank2Cost} MP`}
-            </button>
-          </div>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+              <span className="tabular-nums" style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 700 }}>
+                {tx(lang, `มี ${totalPotionCount} ขวด`, `${totalPotionCount} owned`)}
+              </span>
+              <Icon
+                name={openDrawer === 'potions' ? 'chevron-up' : 'chevron-down'}
+                size={15}
+                style={{ color: 'var(--text-muted)' }}
+              />
+            </div>
+          </button>
 
-          {/* Spell 3: Ultimate Lv.5 */}
-          <div
-            className="surface-inset"
-            style={{
-              padding: '9px 11px',
-              background: state.armedSpellSlot === 'ultimate' ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
-              borderColor: state.armedSpellSlot === 'ultimate' ? 'var(--chip-gold-border)' : 'var(--border-subtle)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-            }}
-          >
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: ultUnlocked ? 'var(--text-gold-accent)' : 'var(--text-muted)' }}>
-                  {cls.ultimateSpell.name}
-                </span>
-                <span
-                  style={{
-                    fontSize: 9,
-                    fontWeight: 800,
-                    padding: '1px 6px',
-                    borderRadius: 99,
-                    background: ultUnlocked ? 'var(--chip-gold-bg)' : 'var(--chip-muted-bg)',
-                    color: ultUnlocked ? 'var(--chip-gold-text)' : 'var(--text-muted)',
-                  }}
-                >
-                  ULT Lv.{cls.ultimateSpell.unlockLevel}
-                </span>
-              </div>
-              <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>{cls.ultimateSpell.desc}</div>
-            </div>
-            <button
-              id="toggleUltimateSpellBtn"
-              disabled={timerRunning || !ultUnlocked || (!canCastUlt && state.armedSpellSlot !== 'ultimate')}
-              onClick={() => onSelectSpellSlot(state.armedSpellSlot === 'ultimate' ? 'none' : 'ultimate')}
-              style={{
-                padding: '6px 11px',
-                borderRadius: 9,
-                fontSize: 11,
-                fontWeight: 700,
-                flexShrink: 0,
-                background:
-                  state.armedSpellSlot === 'ultimate'
-                    ? 'var(--chip-gold-active-bg)'
-                    : canCastUlt
-                      ? 'var(--chip-gold-bg)'
-                      : 'var(--chip-muted-bg)',
-                color:
-                  state.armedSpellSlot === 'ultimate'
-                    ? 'var(--chip-gold-active-text)'
-                    : canCastUlt
-                      ? 'var(--chip-gold-text)'
-                      : 'var(--text-muted)',
-              }}
-            >
-              {!ultUnlocked
-                ? `Lv.${cls.ultimateSpell.unlockLevel}`
-                : state.armedSpellSlot === 'ultimate'
-                  ? tx(lang, '✦ ไม้ตายพร้อม', '✦ Ult Ready')
-                  : `${ultCost} MP`}
-            </button>
-          </div>
-
-          {/* Spell 4: Rank III Ascended Mythic Spell (Unlocks on Rank III Ascension) */}
-          <div
-            className="surface-inset"
-            style={{
-              padding: '9px 11px',
-              background: state.armedSpellSlot === 'rank3' ? 'rgba(245, 158, 11, 0.18)' : 'var(--bg-inset)',
-              borderColor: state.armedSpellSlot === 'rank3' ? '#f59e0b' : 'var(--border-subtle)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-            }}
-          >
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: rank3Unlocked ? '#f59e0b' : 'var(--text-muted)' }}>
-                  👑 {rank3ActiveLoc.name}
-                </span>
-                <span
-                  style={{
-                    fontSize: 9,
-                    fontWeight: 800,
-                    padding: '1px 6px',
-                    borderRadius: 99,
-                    background: rank3Unlocked ? 'rgba(245, 158, 11, 0.2)' : 'var(--chip-muted-bg)',
-                    color: rank3Unlocked ? '#fbbf24' : 'var(--text-muted)',
-                  }}
-                >
-                  RANK III · ASCENDED
-                </span>
-              </div>
-              <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>{rank3ActiveLoc.desc}</div>
-            </div>
-            <button
-              id="toggleRank3SpellBtn"
-              disabled={timerRunning || !rank3Unlocked || (!canCastRank3 && state.armedSpellSlot !== 'rank3')}
-              onClick={() => onSelectSpellSlot(state.armedSpellSlot === 'rank3' ? 'none' : 'rank3')}
-              style={{
-                padding: '6px 11px',
-                borderRadius: 9,
-                fontSize: 11,
-                fontWeight: 700,
-                flexShrink: 0,
-                background:
-                  state.armedSpellSlot === 'rank3'
-                    ? 'linear-gradient(135deg, #f59e0b, #ea580c)'
-                    : canCastRank3
-                      ? 'rgba(245, 158, 11, 0.2)'
-                      : 'var(--chip-muted-bg)',
-                color:
-                  state.armedSpellSlot === 'rank3'
-                    ? '#ffffff'
-                    : canCastRank3
-                      ? '#fbbf24'
-                      : 'var(--text-muted)',
-              }}
-            >
-              {!rank3Unlocked
-                ? 'Rank III'
-                : state.armedSpellSlot === 'rank3'
-                  ? tx(lang, '👑 มหาเวทย์พร้อม', '👑 Mythic Ready')
-                  : `${rank3Cost} MP`}
-            </button>
-          </div>
-
-          {/* Quick Potion Strip (6 Potions) */}
-          <div className="divider-line" style={{ paddingTop: 10 }}>
-            <div style={{ fontSize: 10, letterSpacing: '0.12em', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 7 }}>
-              {tx(lang, 'น้ำยาบัฟในกระเป๋า (6 ชนิด)', 'Potion Pouch (6 Types)')}
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}>
+          {openDrawer === 'potions' && (
+            <div className="tab-enter" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, paddingTop: 2 }}>
               {POTIONS.map((pot) => {
                 const count = state.potions[pot.id] || 0;
                 const armed = state.armedPotionId === pot.id;
@@ -1013,94 +1188,199 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 );
               })}
             </div>
-          </div>
+          )}
         </section>
       )}
 
-      {/* Linked Task & Focus Category */}
+      {/* Collapsible 3: Focus Category & Linked Task (หมวดโฟกัส & งานที่ทำ) */}
       {!isBreak && (
-        <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {openTasks.length > 0 && (
-            <div className="surface-card" style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', flexShrink: 0 }}>
-                <Icon name="list-todo" size={15} style={{ color: 'var(--gold)' }} />
-                <span>{tx(lang, 'งานที่ทำ', 'Active Task')}</span>
-              </div>
-              <select
-                disabled={timerRunning}
-                value={activeTask ? activeTask.id : ''}
-                onChange={(e) => onSelectTask(e.target.value || null)}
-                className="text-input"
-                style={{ width: 'auto', maxWidth: '68%', padding: '6px 10px', fontSize: 12 }}
+        <section
+          className="surface-card"
+          style={{
+            padding: openDrawer === 'focus' ? '11px 13px 13px' : '10px 13px',
+            borderColor: preview.weaknessHit ? 'var(--chip-emerald-border)' : 'var(--border-subtle)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 9,
+          }}
+        >
+          <button
+            type="button"
+            id="toggleFocusCatDrawerBtn"
+            aria-expanded={openDrawer === 'focus'}
+            onClick={() => toggleDrawer('focus')}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              background: 'transparent',
+              padding: 0,
+              textAlign: 'left',
+            }}
+          >
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 700, color: 'var(--text-main)', minWidth: 0 }}>
+              <Icon name="list-todo" size={15} style={{ color: 'var(--gold)', flexShrink: 0 }} />
+              <span style={{ whiteSpace: 'nowrap' }}>{tx(lang, 'โฟกัส & งาน', 'Focus & Task')}</span>
+              {activeTask && (
+                <span
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 600,
+                    color: 'var(--text-muted)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    maxWidth: 96,
+                  }}
+                >
+                  · {activeTask.title}
+                </span>
+              )}
+            </div>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+              <span
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                  background: preview.weaknessHit ? 'var(--chip-emerald-bg)' : 'var(--chip-gold-bg)',
+                  color: preview.weaknessHit ? 'var(--chip-emerald-text)' : 'var(--chip-gold-text)',
+                  border: `1px solid ${preview.weaknessHit ? 'var(--chip-emerald-border)' : 'var(--chip-gold-border)'}`,
+                }}
               >
-                <option value="">{tx(lang, 'ไม่ระบุงาน', 'No linked task')}</option>
-                {openTasks.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.title} ({t.completedPomodoros}/{t.targetPomodoros})
-                  </option>
-                ))}
-              </select>
+                {selectedCategoryLabel}
+                {preview.weaknessHit ? ' +20%' : ''}
+              </span>
+              <Icon
+                name={openDrawer === 'focus' ? 'chevron-up' : 'chevron-down'}
+                size={15}
+                style={{ color: 'var(--text-muted)' }}
+              />
+            </div>
+          </button>
+
+          {openDrawer === 'focus' && (
+            <div className="tab-enter" style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 2 }}>
+              {openTasks.length > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)', flexShrink: 0 }}>
+                    {tx(lang, 'งานที่ทำ', 'Active Task')}
+                  </span>
+                  <select
+                    disabled={timerRunning}
+                    value={activeTask ? activeTask.id : ''}
+                    onChange={(e) => onSelectTask(e.target.value || null)}
+                    className="text-input"
+                    style={{ width: 'auto', maxWidth: '70%', padding: '6px 10px', fontSize: 12 }}
+                  >
+                    <option value="">{tx(lang, 'ไม่ระบุงาน', 'No linked task')}</option>
+                    {openTasks.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.title} ({t.completedPomodoros}/{t.targetPomodoros})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <p className="eyebrow" style={{ color: 'var(--text-muted)', marginBottom: 7 }}>
+                  {tx(lang, 'จะโฟกัสเรื่องอะไร?', 'FOCUS CATEGORY')}
+                </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {FOCUS_CATEGORIES.map((cat) => {
+                    const selected = state.focusCategory === cat.id;
+                    const isWeakness = enc.weaknessCategory === cat.id;
+                    const label = localizeFocusCategory(cat.id, cat.label, cat.en, lang);
+                    return (
+                      <button
+                        key={cat.id}
+                        disabled={timerRunning}
+                        onClick={() => onSelectCategory(cat.id)}
+                        style={{
+                          padding: '7px 11px',
+                          borderRadius: 10,
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
+                          background: selected ? 'var(--chip-gold-bg)' : 'var(--card-item-bg)',
+                          color: selected ? 'var(--chip-gold-text)' : 'var(--text-secondary)',
+                          border: `1px solid ${selected ? 'var(--chip-gold-border)' : isWeakness ? 'var(--chip-emerald-border)' : 'var(--border-subtle)'}`,
+                        }}
+                      >
+                        <span>{label}</span>
+                        {isWeakness && <span style={{ fontSize: 9, color: 'var(--text-emerald-accent)', fontWeight: 800 }}>+20%</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           )}
-
-          <div>
-            <p className="eyebrow" style={{ color: 'var(--text-muted)', marginBottom: 8 }}>
-              {tx(lang, 'จะโฟกัสเรื่องอะไร?', 'FOCUS CATEGORY')}
-            </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
-              {FOCUS_CATEGORIES.map((cat) => {
-                const selected = state.focusCategory === cat.id;
-                const isWeakness = enc.weaknessCategory === cat.id;
-                const label = localizeFocusCategory(cat.id, cat.label, cat.en, lang);
-                return (
-                  <button
-                    key={cat.id}
-                    disabled={timerRunning}
-                    onClick={() => onSelectCategory(cat.id)}
-                    style={{
-                      padding: '8px 12px',
-                      borderRadius: 11,
-                      fontSize: 12,
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      background: selected ? 'var(--chip-gold-bg)' : 'var(--card-item-bg)',
-                      color: selected ? 'var(--chip-gold-text)' : 'var(--text-secondary)',
-                      border: `1px solid ${selected ? 'var(--chip-gold-border)' : isWeakness ? 'var(--chip-emerald-border)' : 'var(--border-subtle)'}`,
-                    }}
-                  >
-                    <span>{label}</span>
-                    {isWeakness && <span style={{ fontSize: 9, color: 'var(--text-emerald-accent)', fontWeight: 800 }}>+20%</span>}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
         </section>
       )}
 
-      {/* Ambient Sound & RPG BGM Quick Studio */}
+      {/* Collapsible 4: Ambient Sound & RPG BGM Quick Studio (เสียงบรรยากาศ & BGM) */}
       <section
         className="surface-card"
-        style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10, overflow: 'hidden' }}
+        style={{
+          padding: openDrawer === 'audio' ? '11px 13px 13px' : '10px 13px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10,
+          overflow: 'hidden',
+        }}
       >
-        {/* Top Row: Title + Single-line Controls */}
+        {/* Top Row: Collapsible Title + Single-line Quick Controls */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 700, minWidth: 0 }}>
+          <button
+            type="button"
+            id="toggleAudioDrawerBtn"
+            aria-expanded={openDrawer === 'audio'}
+            onClick={() => toggleDrawer('audio')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 7,
+              fontSize: 12,
+              fontWeight: 700,
+              minWidth: 0,
+              flex: 1,
+              background: 'transparent',
+              padding: 0,
+              textAlign: 'left',
+              color: 'var(--text-main)',
+            }}
+          >
             <Icon name="headphones" size={15} style={{ color: 'var(--text-sky-accent)', flexShrink: 0 }} />
-            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {tx(lang, 'เสียงบรรยากาศโหมดโฟกัส', 'Focus Soundscape')}
+            <span style={{ whiteSpace: 'nowrap' }}>{tx(lang, 'เสียงบรรยากาศ', 'Soundscape')}</span>
+            <span
+              style={{
+                fontSize: 10.5,
+                fontWeight: 600,
+                color: 'var(--text-muted)',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              · {activeSoundShortLabel}
             </span>
-          </div>
+          </button>
+
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
             <button
               id="focusToggleAmbientBtn"
               onClick={onToggleAmbientEnabled}
               style={{
-                padding: '4px 10px',
+                padding: '3px 9px',
                 borderRadius: 999,
-                fontSize: 11,
+                fontSize: 10.5,
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
                 background: state.ambientEnabled ? 'var(--chip-sky-bg)' : 'var(--bg-inset)',
@@ -1114,375 +1394,339 @@ export const FocusView: React.FC<FocusViewProps> = ({
               id="focusOpenMixerBtn"
               onClick={onOpenAudioMixer}
               className="btn-subtle"
-              style={{ padding: '4px 9px', fontSize: 11, color: 'var(--text-gold-accent)', whiteSpace: 'nowrap' }}
+              style={{ padding: '3px 8px', fontSize: 10.5, color: 'var(--text-gold-accent)', whiteSpace: 'nowrap' }}
             >
-              <Icon name="sliders" size={12} />
-              <span>{tx(lang, 'มิกซ์เสียง', 'Mixer')}</span>
+              <Icon name="sliders" size={11} />
+              <span>{tx(lang, 'มิกซ์', 'Mixer')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => toggleDrawer('audio')}
+              aria-label={tx(lang, 'ย่อ/ขยายแผงเสียง', 'Toggle soundscape panel')}
+              style={{ background: 'transparent', padding: 2, color: 'var(--text-muted)', display: 'inline-flex' }}
+            >
+              <Icon name={openDrawer === 'audio' ? 'chevron-up' : 'chevron-down'} size={15} />
             </button>
           </div>
         </div>
 
-        {/* Distinct Segmented Category Header Bar (Gold Tab Style vs Sky Audio Cards) */}
-        {(() => {
-          const catTabs: { id: AmbientCategoryId | 'custom'; label: string; count: number; icon: string }[] = [
-            { id: 'noise', label: 'Noise', count: 12, icon: 'radio' },
-            { id: 'brainwave', label: tx(lang, 'คลื่นสมอง', 'Waves'), count: 6, icon: 'brain' },
-            { id: 'nature', label: tx(lang, 'ธรรมชาติ', 'Nature'), count: 12, icon: 'trees' },
-            { id: 'places', label: tx(lang, 'สถานที่', 'Places'), count: 10, icon: 'coffee' },
-          ];
-          if (customAmbientTracks.length > 0) {
-            catTabs.push({
-              id: 'custom',
-              label: tx(lang, 'ส่วนตัว', 'Custom'),
-              count: customAmbientTracks.length,
-              icon: 'music',
-            });
-          }
-          const effectiveCat: AmbientCategoryId | 'custom' =
-            soundCat === 'custom' && customAmbientTracks.length === 0 ? 'noise' : soundCat;
-          return (
-            <>
-              <div
-                role="tablist"
-                aria-label={tx(lang, 'หมวดหมู่เสียงบรรยากาศ', 'Ambient sound categories')}
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: `repeat(${catTabs.length}, minmax(0, 1fr))`,
-                  gap: 4,
-                  padding: 4,
-                  borderRadius: 13,
-                  background: 'var(--bg-inset)',
-                  border: '1px solid var(--border-gold)',
-                }}
-              >
-                {catTabs.map((cat) => {
-                  const active = effectiveCat === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setSoundCat(cat.id)}
-                      style={{
-                        minWidth: 0,
-                        padding: '6px 2px',
-                        borderRadius: 9,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 2,
-                        background: active ? 'var(--chip-gold-active-bg)' : 'transparent',
-                        border: active ? '1px solid var(--chip-gold-border)' : '1px solid transparent',
-                        color: active ? 'var(--chip-gold-active-text)' : 'var(--text-secondary)',
-                        boxShadow: active ? '0 2px 8px rgba(217, 119, 6, 0.22)' : 'none',
-                        transition: 'all 0.16s ease',
-                      }}
-                    >
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 3, maxWidth: '100%' }}>
-                        <Icon name={cat.icon} size={11} style={{ flexShrink: 0 }} />
-                        <span style={{ fontSize: 9.5, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {cat.label}
-                        </span>
-                      </div>
-                      <span
-                        style={{
-                          fontSize: 8.5,
-                          fontWeight: 700,
-                          opacity: active ? 0.92 : 0.72,
-                          lineHeight: 1,
-                        }}
-                      >
-                        {tx(lang, `${cat.count} เสียง`, `${cat.count} tracks`)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+        {openDrawer === 'audio' && (
+          <div className="tab-enter" style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+            {/* Distinct Segmented Category Header Bar */}
+            {(() => {
+              const catTabs: { id: AmbientCategoryId | 'custom'; label: string; count: number; icon: string }[] = [
+                { id: 'noise', label: 'Noise', count: 12, icon: 'radio' },
+                { id: 'brainwave', label: tx(lang, 'คลื่นสมอง', 'Waves'), count: 6, icon: 'brain' },
+                { id: 'nature', label: tx(lang, 'ธรรมชาติ', 'Nature'), count: 12, icon: 'trees' },
+                { id: 'places', label: tx(lang, 'สถานที่', 'Places'), count: 10, icon: 'coffee' },
+              ];
+              if (customAmbientTracks.length > 0) {
+                catTabs.push({
+                  id: 'custom',
+                  label: tx(lang, 'ส่วนตัว', 'Custom'),
+                  count: customAmbientTracks.length,
+                  icon: 'music',
+                });
+              }
+              const effectiveCat: AmbientCategoryId | 'custom' =
+                soundCat === 'custom' && customAmbientTracks.length === 0 ? 'noise' : soundCat;
+              return (
+                <>
+                  <div
+                    role="tablist"
+                    aria-label={tx(lang, 'หมวดหมู่เสียงบรรยากาศ', 'Ambient sound categories')}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: `repeat(${catTabs.length}, minmax(0, 1fr))`,
+                      gap: 4,
+                      padding: 4,
+                      borderRadius: 13,
+                      background: 'var(--bg-inset)',
+                      border: '1px solid var(--border-gold)',
+                    }}
+                  >
+                    {catTabs.map((cat) => {
+                      const active = effectiveCat === cat.id;
+                      return (
+                        <button
+                          key={cat.id}
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setSoundCat(cat.id)}
+                          style={{
+                            minWidth: 0,
+                            padding: '6px 2px',
+                            borderRadius: 9,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 2,
+                            background: active ? 'var(--chip-gold-active-bg)' : 'transparent',
+                            border: active ? '1px solid var(--chip-gold-border)' : '1px solid transparent',
+                            color: active ? 'var(--chip-gold-active-text)' : 'var(--text-secondary)',
+                            boxShadow: active ? '0 2px 8px rgba(217, 119, 6, 0.22)' : 'none',
+                            transition: 'all 0.16s ease',
+                          }}
+                        >
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 3, maxWidth: '100%' }}>
+                            <Icon name={cat.icon} size={11} style={{ flexShrink: 0 }} />
+                            <span style={{ fontSize: 9.5, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {cat.label}
+                            </span>
+                          </div>
+                          <span style={{ fontSize: 8.5, fontWeight: 700, opacity: active ? 0.92 : 0.72, lineHeight: 1 }}>
+                            {tx(lang, `${cat.count} เสียง`, `${cat.count} tracks`)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-              {/* Framed Inner Audio Tray — Zero Overflow, Clean Card Elevation */}
-              <div
-                style={{
-                  padding: 8,
-                  borderRadius: 14,
-                  background: 'var(--bg-inset)',
-                  border: '1px solid var(--border-subtle)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 8,
-                  overflow: 'hidden',
-                }}
-              >
-                {/* Active sound description bar inside the tray */}
-                {(() => {
-                  const customActive = customAmbientTracks.find((t) => t.id === state.ambientSound);
-                  if (customActive) {
-                    return (
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 8,
-                          padding: '5px 8px',
-                          borderRadius: 9,
-                          background: 'var(--card-item-bg)',
-                          border: '1px solid var(--border-subtle)',
-                          fontSize: 10,
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0, flex: 1 }}>
-                          <Icon name="headphones" size={12} style={{ color: 'var(--text-sky-accent)', flexShrink: 0 }} />
-                          <span style={{ fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap' }}>
-                            {customActive.name}:
-                          </span>
-                          <span style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {tx(lang, 'ไฟล์ MP3 ส่วนตัว', 'Custom MP3 Loop')} · {formatAudioSize(customActive.sizeBytes)}
-                          </span>
+                  {/* Framed Inner Audio Tray */}
+                  <div
+                    style={{
+                      padding: 8,
+                      borderRadius: 14,
+                      background: 'var(--bg-inset)',
+                      border: '1px solid var(--border-subtle)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {(() => {
+                      const customActive = customAmbientTracks.find((t) => t.id === state.ambientSound);
+                      if (customActive) {
+                        return (
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 8,
+                              padding: '5px 8px',
+                              borderRadius: 9,
+                              background: 'var(--card-item-bg)',
+                              border: '1px solid var(--border-subtle)',
+                              fontSize: 10,
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0, flex: 1 }}>
+                              <Icon name="headphones" size={12} style={{ color: 'var(--text-sky-accent)', flexShrink: 0 }} />
+                              <span style={{ fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap' }}>
+                                {customActive.name}:
+                              </span>
+                              <span style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {tx(lang, 'ไฟล์ MP3 ส่วนตัว', 'Custom MP3 Loop')} · {formatAudioSize(customActive.sizeBytes)}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      }
+                      const rawDef = AMBIENT_SOUNDS.find((s) => s.id === state.ambientSound && s.id !== 'off');
+                      if (!rawDef) return null;
+                      const currentDef = localizeAmbient(rawDef, lang);
+                      return (
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                            padding: '5px 8px',
+                            borderRadius: 9,
+                            background: 'var(--card-item-bg)',
+                            border: '1px solid var(--border-subtle)',
+                            fontSize: 10,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0, flex: 1 }}>
+                            <Icon name={currentDef.icon} size={12} style={{ color: 'var(--text-sky-accent)', flexShrink: 0 }} />
+                            <span style={{ fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap' }}>
+                              {currentDef.shortLabel}:
+                            </span>
+                            <span style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {currentDef.desc}
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  }
-                  const rawDef = AMBIENT_SOUNDS.find((s) => s.id === state.ambientSound && s.id !== 'off');
-                  if (!rawDef) return null;
-                  const currentDef = localizeAmbient(rawDef, lang);
-                  return (
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 8,
-                        padding: '5px 8px',
-                        borderRadius: 9,
-                        background: 'var(--card-item-bg)',
-                        border: '1px solid var(--border-subtle)',
-                        fontSize: 10,
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0, flex: 1 }}>
-                        <Icon name={currentDef.icon} size={12} style={{ color: 'var(--text-sky-accent)', flexShrink: 0 }} />
-                        <span style={{ fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap' }}>
-                          {currentDef.shortLabel}:
-                        </span>
-                        <span style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {currentDef.desc}
-                        </span>
-                      </div>
+                      );
+                    })()}
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+                      {effectiveCat === 'custom'
+                        ? customAmbientTracks.map((track) => {
+                            const selected = state.ambientSound === track.id;
+                            const isActive = selected && state.ambientEnabled;
+                            return (
+                              <button
+                                key={track.id}
+                                onClick={() => onChangeAmbient(track.id as AmbientSoundId)}
+                                style={{
+                                  minWidth: 0,
+                                  width: '100%',
+                                  padding: '8px 6px',
+                                  borderRadius: 11,
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: 4,
+                                  overflow: 'hidden',
+                                  background: isActive ? 'var(--chip-sky-bg)' : 'var(--card-item-bg)',
+                                  border: `1.5px solid ${isActive ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
+                                  color: isActive ? 'var(--chip-sky-text)' : 'var(--text-main)',
+                                  boxShadow: isActive ? '0 2px 8px rgba(2, 132, 199, 0.16)' : '0 1px 2px rgba(0, 0, 0, 0.03)',
+                                }}
+                                title={track.name}
+                              >
+                                <Icon
+                                  name="headphones"
+                                  size={14}
+                                  style={{ color: isActive ? 'var(--text-sky-accent)' : 'var(--text-muted)', flexShrink: 0 }}
+                                />
+                                <span
+                                  style={{
+                                    fontSize: 10.5,
+                                    fontWeight: 700,
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    maxWidth: '100%',
+                                    display: 'block',
+                                  }}
+                                >
+                                  {track.name}
+                                </span>
+                              </button>
+                            );
+                          })
+                        : AMBIENT_SOUNDS.filter((s) => s.id !== 'off' && s.category === effectiveCat).map((rawSound) => {
+                            const sound = localizeAmbient(rawSound, lang);
+                            const selected = state.ambientSound === sound.id;
+                            const isActive = selected && state.ambientEnabled;
+                            return (
+                              <button
+                                key={sound.id}
+                                onClick={() => onChangeAmbient(sound.id)}
+                                style={{
+                                  minWidth: 0,
+                                  width: '100%',
+                                  padding: '8px 6px',
+                                  borderRadius: 11,
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: 4,
+                                  overflow: 'hidden',
+                                  background: isActive ? 'var(--chip-sky-bg)' : 'var(--card-item-bg)',
+                                  border: `1.5px solid ${isActive ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
+                                  color: isActive ? 'var(--chip-sky-text)' : 'var(--text-main)',
+                                  boxShadow: isActive ? '0 2px 8px rgba(2, 132, 199, 0.16)' : '0 1px 2px rgba(0, 0, 0, 0.03)',
+                                }}
+                                title={sound.desc}
+                              >
+                                <Icon
+                                  name={sound.icon}
+                                  size={14}
+                                  style={{ color: isActive ? 'var(--text-sky-accent)' : 'var(--text-muted)', flexShrink: 0 }}
+                                />
+                                <span
+                                  style={{
+                                    fontSize: 10.5,
+                                    fontWeight: 700,
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    maxWidth: '100%',
+                                    display: 'block',
+                                  }}
+                                >
+                                  {sound.shortLabel}
+                                </span>
+                              </button>
+                            );
+                          })}
                     </div>
-                  );
-                })()}
+                  </div>
+                </>
+              );
+            })()}
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
-                  {effectiveCat === 'custom'
-                    ? customAmbientTracks.map((track) => {
-                        const selected = state.ambientSound === track.id;
-                        const isActive = selected && state.ambientEnabled;
-                        return (
-                          <button
-                            key={track.id}
-                            onClick={() => onChangeAmbient(track.id as AmbientSoundId)}
-                            style={{
-                              minWidth: 0,
-                              width: '100%',
-                              padding: '9px 6px',
-                              borderRadius: 11,
-                              display: 'flex',
-                              flexDirection: 'column',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: 4,
-                              overflow: 'hidden',
-                              background: isActive ? 'var(--chip-sky-bg)' : 'var(--card-item-bg)',
-                              border: `1.5px solid ${isActive ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
-                              color: isActive ? 'var(--chip-sky-text)' : 'var(--text-main)',
-                              boxShadow: isActive ? '0 2px 8px rgba(2, 132, 199, 0.16)' : '0 1px 2px rgba(0, 0, 0, 0.03)',
-                            }}
-                            title={track.name}
-                          >
-                            <Icon
-                              name="headphones"
-                              size={15}
-                              style={{ color: isActive ? 'var(--text-sky-accent)' : 'var(--text-muted)', flexShrink: 0 }}
-                            />
-                            <span
-                              style={{
-                                fontSize: 10.5,
-                                fontWeight: 700,
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                maxWidth: '100%',
-                                display: 'block',
-                              }}
-                            >
-                              {track.name}
-                            </span>
-                          </button>
-                        );
-                      })
-                    : AMBIENT_SOUNDS.filter((s) => s.id !== 'off' && s.category === effectiveCat).map((rawSound) => {
-                        const sound = localizeAmbient(rawSound, lang);
-                        const selected = state.ambientSound === sound.id;
-                        const isActive = selected && state.ambientEnabled;
-                        return (
-                          <button
-                            key={sound.id}
-                            onClick={() => onChangeAmbient(sound.id)}
-                            style={{
-                              minWidth: 0,
-                              width: '100%',
-                              padding: '9px 6px',
-                              borderRadius: 11,
-                              display: 'flex',
-                              flexDirection: 'column',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: 4,
-                              overflow: 'hidden',
-                              background: isActive ? 'var(--chip-sky-bg)' : 'var(--card-item-bg)',
-                              border: `1.5px solid ${isActive ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
-                              color: isActive ? 'var(--chip-sky-text)' : 'var(--text-main)',
-                              boxShadow: isActive ? '0 2px 8px rgba(2, 132, 199, 0.16)' : '0 1px 2px rgba(0, 0, 0, 0.03)',
-                            }}
-                            title={sound.desc}
-                          >
-                            <Icon
-                              name={sound.icon}
-                              size={15}
-                              style={{ color: isActive ? 'var(--text-sky-accent)' : 'var(--text-muted)', flexShrink: 0 }}
-                            />
-                            <span
-                              style={{
-                                fontSize: 10.5,
-                                fontWeight: 700,
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                maxWidth: '100%',
-                                display: 'block',
-                              }}
-                            >
-                              {sound.shortLabel}
-                            </span>
-                          </button>
-                        );
-                      })}
-                </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button
+                id="focusPreviewAmbientBtn"
+                disabled={timerRunning}
+                onClick={onToggleAmbientPreview}
+                className="btn-subtle"
+                style={{
+                  padding: '6px 10px',
+                  fontSize: 11,
+                  background: ambientPreviewing ? 'var(--chip-sky-bg)' : undefined,
+                  borderColor: ambientPreviewing ? 'var(--chip-sky-border)' : undefined,
+                  color: ambientPreviewing ? 'var(--chip-sky-text)' : undefined,
+                  flexShrink: 0,
+                }}
+              >
+                <Icon name={ambientPreviewing ? 'square' : 'play'} size={12} />
+                <span>
+                  {timerRunning
+                    ? tx(lang, 'กำลังเล่น', 'Playing')
+                    : ambientPreviewing
+                      ? tx(lang, 'หยุดฟัง', 'Stop')
+                      : tx(lang, 'ลองฟัง', 'Preview')}
+                </span>
+              </button>
+
+              <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(state.ambientVolume * 100)}
+                  onChange={(e) => onChangeVolume(Number(e.target.value) / 100)}
+                  className="gold-slider"
+                  aria-label={tx(lang, 'ระดับเสียงบรรยากาศ', 'Ambient volume')}
+                />
               </div>
-            </>
-          );
-        })()}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button
-            id="focusPreviewAmbientBtn"
-            disabled={timerRunning}
-            onClick={onToggleAmbientPreview}
-            className="btn-subtle"
-            style={{
-              padding: '6px 10px',
-              fontSize: 11,
-              background: ambientPreviewing ? 'var(--chip-sky-bg)' : undefined,
-              borderColor: ambientPreviewing ? 'var(--chip-sky-border)' : undefined,
-              color: ambientPreviewing ? 'var(--chip-sky-text)' : undefined,
-              flexShrink: 0,
-            }}
-          >
-            <Icon name={ambientPreviewing ? 'square' : 'play'} size={12} />
-            <span>
-              {timerRunning
-                ? tx(lang, 'กำลังเล่น', 'Playing')
-                : ambientPreviewing
-                  ? tx(lang, 'หยุดฟัง', 'Stop')
-                  : tx(lang, 'ลองฟัง', 'Preview')}
-            </span>
-          </button>
+              <button
+                onClick={onToggleBgm}
+                className="btn-subtle"
+                style={{
+                  padding: '6px 9px',
+                  fontSize: 11,
+                  background: state.bgmEnabled ? 'var(--chip-gold-bg)' : undefined,
+                  borderColor: state.bgmEnabled ? 'var(--chip-gold-border)' : undefined,
+                  color: state.bgmEnabled ? 'var(--chip-gold-text)' : undefined,
+                  flexShrink: 0,
+                }}
+                title={tx(lang, 'เปิด/ปิดเพลงประกอบ RPG', 'Toggle RPG BGM')}
+              >
+                <Icon name="music" size={12} />
+                <span>BGM</span>
+              </button>
 
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 6 }}>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={Math.round(state.ambientVolume * 100)}
-              onChange={(e) => onChangeVolume(Number(e.target.value) / 100)}
-              className="gold-slider"
-              aria-label={tx(lang, 'ระดับเสียงบรรยากาศ', 'Ambient volume')}
-            />
+              <button
+                onClick={onToggleSfx}
+                className="btn-subtle"
+                style={{
+                  padding: '6px 9px',
+                  fontSize: 11,
+                  color: state.sfxEnabled ? 'var(--text-gold-accent)' : 'var(--text-muted)',
+                  flexShrink: 0,
+                }}
+                title={tx(lang, 'เปิด/ปิดเสียงเอฟเฟกต์', 'Toggle sound effects')}
+              >
+                <Icon name={state.sfxEnabled ? 'volume-2' : 'volume-x'} size={13} />
+              </button>
+            </div>
           </div>
-
-          <button
-            onClick={onToggleBgm}
-            className="btn-subtle"
-            style={{
-              padding: '6px 9px',
-              fontSize: 11,
-              background: state.bgmEnabled ? 'var(--chip-gold-bg)' : undefined,
-              borderColor: state.bgmEnabled ? 'var(--chip-gold-border)' : undefined,
-              color: state.bgmEnabled ? 'var(--chip-gold-text)' : undefined,
-              flexShrink: 0,
-            }}
-            title={tx(lang, 'เปิด/ปิดเพลงประกอบ RPG', 'Toggle RPG BGM')}
-          >
-            <Icon name="music" size={12} />
-            <span>BGM</span>
-          </button>
-
-          <button
-            onClick={onToggleSfx}
-            className="btn-subtle"
-            style={{
-              padding: '6px 9px',
-              fontSize: 11,
-              color: state.sfxEnabled ? 'var(--text-gold-accent)' : 'var(--text-muted)',
-              flexShrink: 0,
-            }}
-            title={tx(lang, 'เปิด/ปิดเสียงเอฟเฟกต์', 'Toggle sound effects')}
-          >
-            <Icon name={state.sfxEnabled ? 'volume-2' : 'volume-x'} size={13} />
-          </button>
-        </div>
+        )}
       </section>
-
-      {/* Action Controls */}
-      {timerRunning ? (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-          <button id="pauseTimerBtn" className="btn-outline-gold" onClick={onTogglePause}>
-            <Icon name={timerPaused ? 'play' : 'pause'} size={16} />
-            <span>{timerPaused ? tx(lang, 'เดินเวลาต่อ', 'Resume') : tx(lang, 'พักชั่วคราว', 'Pause')}</span>
-          </button>
-          <button id="abandonTimerBtn" className="btn-danger" onClick={onAbandon}>
-            <Icon name="square" size={15} />
-            <span>{tx(lang, 'หยุดรอบนี้', 'Abandon')}</span>
-          </button>
-        </div>
-      ) : (
-        <button id="beginFocusBtn" className="btn-gold" onClick={onStart}>
-          <Icon name={isBreak ? 'coffee' : 'play'} size={16} />
-          <span>{isBreak ? tx(lang, 'เริ่มเวลาพัก · เติมมานา', 'Start Break · Restore Mana') : tx(lang, 'เริ่มโฟกัสและต่อสู้!', 'Begin Focus Battle!')}</span>
-        </button>
-      )}
-
-      {/* Reward Preview */}
-      {!isBreak && (
-        <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <p className="tabular-nums" style={{ fontSize: 12, margin: 0, color: 'var(--text-secondary)', fontWeight: 600 }}>
-            <span style={{ color: 'var(--text-gold-accent)', fontWeight: 800 }}>+{preview.xp} XP</span> ·{' '}
-            <span style={{ color: 'var(--text-crimson-accent)', fontWeight: 800 }}>
-              {preview.damage} Damage{preview.isCrit ? ' (CRIT!)' : preview.critChance > 0 ? ` (${preview.critChance}% ${tx(lang, 'คริ', 'Crit')})` : ''}
-            </span>{' '}
-            · <span style={{ color: 'var(--text-sky-accent)', fontWeight: 800 }}>+{preview.shards} Shards</span>
-          </p>
-          <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: 0 }}>
-            {tx(lang, 'เป้าหมาย', 'Target')} ({tierMeta.label}): {encLoc.name}
-          </p>
-          {preview.notes.slice(0, 2).map((n, i) => (
-            <p key={i} style={{ fontSize: 11, color: 'var(--gold-dim)', fontWeight: 600, margin: 0 }}>
-              {n}
-            </p>
-          ))}
-        </div>
-      )}
     </div>
   );
 };

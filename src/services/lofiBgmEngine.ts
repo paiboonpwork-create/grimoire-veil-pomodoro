@@ -81,12 +81,16 @@ export class LofiBgmEngine {
 
   private currentTrack: BgmTrackId = 'off';
   private volume = 0.45;
+  private duckMultiplier = 1;
+  private duckRaf: number | null = null;
   private running = false;
   private playGeneration = 0;
 
   private targetGain(): number {
-    // Map user slider 0..1 cleanly to 0..0.9 for comfortable headroom with ambient/SFX
-    return clamp01(this.volume * 0.9);
+    // Perceptual volume curve (smooth at low study volumes, clean mute at 0, headroom for SFX)
+    const v = clamp01(this.volume);
+    if (v <= 0.001) return 0;
+    return clamp01(Math.pow(v, 1.5) * 0.9 * this.duckMultiplier);
   }
 
   public setVolume(vol: number) {
@@ -95,6 +99,48 @@ export class LofiBgmEngine {
     if (this.activeAudio && this.activeFadeRaf === null) {
       this.activeAudio.volume = this.targetGain();
     }
+  }
+
+  /**
+   * Temporarily duck BGM volume under celebratory SFX/fanfares, then smoothly release back.
+   */
+  public duck(minMultiplier = 0.36, holdMs = 850, releaseMs = 550) {
+    if (!this.activeAudio || this.activeAudio.paused) return;
+    if (this.duckRaf !== null) {
+      window.cancelAnimationFrame(this.duckRaf);
+      this.duckRaf = null;
+    }
+    const attackMs = 70;
+    const startMult = this.duckMultiplier;
+    const targetMin = clamp01(minMultiplier);
+    const t0 = performance.now();
+
+    const step = (now: number) => {
+      const elapsed = now - t0;
+      if (elapsed < attackMs) {
+        const p = elapsed / attackMs;
+        this.duckMultiplier = startMult + (targetMin - startMult) * p;
+      } else if (elapsed < attackMs + holdMs) {
+        this.duckMultiplier = targetMin;
+      } else if (elapsed < attackMs + holdMs + releaseMs) {
+        const p = (elapsed - attackMs - holdMs) / releaseMs;
+        // Ease-out smooth release
+        const eased = 1 - (1 - p) * (1 - p);
+        this.duckMultiplier = targetMin + (1 - targetMin) * eased;
+      } else {
+        this.duckMultiplier = 1;
+        if (this.activeAudio && this.activeFadeRaf === null) {
+          this.activeAudio.volume = this.targetGain();
+        }
+        this.duckRaf = null;
+        return;
+      }
+      if (this.activeAudio && this.activeFadeRaf === null) {
+        this.activeAudio.volume = this.targetGain();
+      }
+      this.duckRaf = window.requestAnimationFrame(step);
+    };
+    this.duckRaf = window.requestAnimationFrame(step);
   }
 
   public isPlaying(): boolean {
@@ -109,6 +155,11 @@ export class LofiBgmEngine {
     if (this.activeFadeRaf !== null) {
       window.cancelAnimationFrame(this.activeFadeRaf);
       this.activeFadeRaf = null;
+    }
+    if (this.duckRaf !== null) {
+      window.cancelAnimationFrame(this.duckRaf);
+      this.duckRaf = null;
+      this.duckMultiplier = 1;
     }
   }
 

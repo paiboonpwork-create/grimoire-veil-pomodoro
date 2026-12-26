@@ -181,7 +181,7 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
                       width: '92%',
                       height: '92%',
                       objectFit: 'contain',
-                      filter: seen ? enc.chapterTint : 'brightness(0.14)',
+                      filter: seen ? (enc.isEndless ? enc.chapterTint : undefined) : 'brightness(0.14)',
                     }}
                   />
                 </div>
@@ -382,7 +382,7 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
                   width: '100%',
                   height: '100%',
                   objectFit: 'contain',
-                  filter: isFeaturedLocked ? 'grayscale(1) opacity(0.45)' : featuredEnc.chapterTint,
+                  filter: isFeaturedLocked ? 'grayscale(1) opacity(0.45)' : featuredEnc.isEndless ? featuredEnc.chapterTint : undefined,
                 }}
               />
             </div>

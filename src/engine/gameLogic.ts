@@ -45,6 +45,8 @@ import type {
 } from '../types/game';
 
 export const STORAGE_KEY_V3 = 'grimoire_veil_rpg_pomodoro_v3';
+export const STORAGE_KEY_V3_BACKUP = 'grimoire_veil_rpg_pomodoro_v3_backup';
+export const CURRENT_SAVE_SCHEMA_VERSION = 6;
 const LEGACY_STORAGE_KEY_V2 = 'grimoire_veil_rpg_pomodoro_v2';
 
 export function getTodayStr(dateObj = new Date()): string {
@@ -352,24 +354,54 @@ function normalizeAndMigrate(rawObj: Record<string, unknown>): GameState {
     merged.claimedQuests = {};
   }
 
+  merged.reduceMotion = Boolean(rawObj.reduceMotion);
   merged.maxMana = getEffectiveMaxMana(merged);
-  merged.mana = Math.min(merged.mana, merged.maxMana);
-  merged.schemaVersion = 5;
+  merged.mana = Math.max(0, Math.min(merged.mana, merged.maxMana));
+  merged.level = Math.max(1, Math.floor(Number(merged.level) || 1));
+  merged.shards = Math.max(0, Math.floor(Number(merged.shards) || 0));
+  merged.schemaVersion = CURRENT_SAVE_SCHEMA_VERSION;
   return merged;
+}
+
+function tryParseSaveRecord(raw: string | null): Record<string, unknown> | null {
+  if (!raw || raw.trim().length < 2) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const obj = parsed as Record<string, unknown>;
+    if (typeof obj.heroName !== 'string' && typeof obj.level !== 'number') return null;
+    return obj;
+  } catch {
+    return null;
+  }
 }
 
 export function loadGameState(): GameState {
   try {
-    const rawV3 = localStorage.getItem(STORAGE_KEY_V3);
-    if (rawV3) {
-      return normalizeAndMigrate(JSON.parse(rawV3));
+    const primaryObj = tryParseSaveRecord(localStorage.getItem(STORAGE_KEY_V3));
+    if (primaryObj) {
+      return normalizeAndMigrate(primaryObj);
     }
-    const rawV2 = localStorage.getItem(LEGACY_STORAGE_KEY_V2);
-    if (rawV2) {
-      const migrated = normalizeAndMigrate(JSON.parse(rawV2));
+
+    // Automatic crash-recovery fallback to rolling backup if primary save is corrupted
+    const backupObj = tryParseSaveRecord(localStorage.getItem(STORAGE_KEY_V3_BACKUP));
+    if (backupObj) {
+      const recovered = normalizeAndMigrate(backupObj);
+      try {
+        localStorage.setItem(STORAGE_KEY_V3, JSON.stringify(recovered));
+      } catch {
+        // ignore quota error
+      }
+      return recovered;
+    }
+
+    const legacyObj = tryParseSaveRecord(localStorage.getItem(LEGACY_STORAGE_KEY_V2));
+    if (legacyObj) {
+      const migrated = normalizeAndMigrate(legacyObj);
       saveGameState(migrated);
       return migrated;
     }
+
     return createInitialState();
   } catch {
     return createInitialState();
@@ -378,20 +410,31 @@ export function loadGameState(): GameState {
 
 export function saveGameState(state: GameState): void {
   try {
-    localStorage.setItem(STORAGE_KEY_V3, JSON.stringify(state));
+    const payload = JSON.stringify({
+      ...state,
+      schemaVersion: CURRENT_SAVE_SCHEMA_VERSION,
+    });
+    if (!payload || payload.length < 10) return;
+
+    // Preserve previous valid primary save in rolling backup before overwriting
+    const prevPrimary = localStorage.getItem(STORAGE_KEY_V3);
+    if (prevPrimary && prevPrimary !== payload && tryParseSaveRecord(prevPrimary)) {
+      try {
+        localStorage.setItem(STORAGE_KEY_V3_BACKUP, prevPrimary);
+      } catch {
+        // backup write failure should not block primary save
+      }
+    }
+    localStorage.setItem(STORAGE_KEY_V3, payload);
   } catch {
     // ignore quota error
   }
 }
 
 export function parseImportedSave(jsonText: string): GameState | null {
-  try {
-    const parsed = JSON.parse(jsonText);
-    if (!parsed || typeof parsed !== 'object' || !('heroName' in parsed)) return null;
-    return normalizeAndMigrate(parsed as Record<string, unknown>);
-  } catch {
-    return null;
-  }
+  const parsed = tryParseSaveRecord(jsonText);
+  if (!parsed || !('heroName' in parsed)) return null;
+  return normalizeAndMigrate(parsed);
 }
 
 export function getMageClass(id: MageClassId): MageClass {
@@ -500,7 +543,33 @@ export function isStoryCompleted(state: GameState): boolean {
   return state.defeatedBossIds.length >= getAllEncountersFlat().length;
 }
 
-export function getEncounterImage(enc: { tier: EnemyTier; artKind?: EnemyArtKind }): string {
+const CAMPAIGN_ENEMY_PORTRAIT_IDS = new Set([
+  'c1_m1', 'c1_m2', 'c1_m3', 'c1_mb', 'c1_e1', 'c1_boss',
+  'c2_m1', 'c2_m2', 'c2_m3', 'c2_mb', 'c2_e1', 'c2_boss',
+  'c3_m1', 'c3_m2', 'c3_m3', 'c3_mb', 'c3_e1', 'c3_boss',
+  'c4_m1', 'c4_m2', 'c4_m3', 'c4_mb', 'c4_e1', 'c4_boss',
+  'c5_m1', 'c5_m2', 'c5_m3', 'c5_mb', 'c5_e1', 'c5_boss',
+]);
+
+const ENDLESS_PORTRAIT_IDS = ['c3_boss', 'c5_m3', 'c3_m2', 'c4_boss', 'c5_boss'];
+
+export function getEncounterImage(enc: {
+  id?: string;
+  tier: EnemyTier;
+  artKind?: EnemyArtKind;
+  isEndless?: boolean;
+  endlessFloor?: number;
+}): string {
+  const base = import.meta.env.BASE_URL || '/';
+  const prefix = base.endsWith('/') ? `${base}images/enemies/` : `${base}/images/enemies/`;
+
+  if (enc.id && CAMPAIGN_ENEMY_PORTRAIT_IDS.has(enc.id)) {
+    return `${prefix}${enc.id}.jpg`;
+  }
+  if (enc.isEndless && enc.endlessFloor) {
+    const pick = ENDLESS_PORTRAIT_IDS[(enc.endlessFloor - 1) % ENDLESS_PORTRAIT_IDS.length];
+    return `${prefix}${pick}.jpg`;
+  }
   if (enc.artKind && ENEMY_IMAGES[enc.artKind]) {
     return ENEMY_IMAGES[enc.artKind];
   }

@@ -394,6 +394,17 @@ export function App() {
   const handleRoadsideReward = useCallback(
     (reward: RoadsideRewardEvent) => {
       if (!reward.won) return;
+      if (reward.kind === 'magic_fountain') {
+        const gain = Math.max(0, reward.manaGain || 0);
+        if (gain > 0) {
+          setState((prev) => ({
+            ...prev,
+            mana: Math.min(prev.maxMana, prev.mana + gain),
+          }));
+          audioEngine.playSpellCast();
+        }
+        return;
+      }
       let leveledUpTo: number | null = null;
       setState((prev) => {
         const enc = getCurrentEncounter(prev);
@@ -406,6 +417,7 @@ export function App() {
           ...prev,
           shards: prev.shards + reward.shards,
           runeStones: (prev.runeStones || 0) + (reward.runeStones || 0),
+          mana: Math.min(prev.maxMana, prev.mana + (reward.manaGain || 0)),
           roadsideKills: (prev.roadsideKills || 0) + 1,
           petXp: nextPetXp,
           currentBossDamage: Math.min(Math.max(0, enc.maxHp - 1), prev.currentBossDamage + reward.bossChipDmg),

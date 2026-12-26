@@ -1074,6 +1074,26 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600 }}>
+              <Icon name="sparkles" size={15} style={{ color: 'var(--gold)' }} />
+              <span>{tx(lang, 'ลดการสั่นและแสงกะพริบ (Reduce Motion)', 'Reduce Screen Shake & Flash')}</span>
+            </div>
+            <button
+              onClick={() => onUpdateProfile({ reduceMotion: !state.reduceMotion })}
+              className="btn-subtle"
+              style={{
+                padding: '5px 10px',
+                fontSize: 11,
+                background: state.reduceMotion ? 'var(--chip-gold-bg)' : undefined,
+                borderColor: state.reduceMotion ? 'var(--chip-gold-border)' : undefined,
+                color: state.reduceMotion ? 'var(--chip-gold-text)' : undefined,
+              }}
+            >
+              {state.reduceMotion ? tx(lang, 'เปิด', 'ON') : tx(lang, 'ปิด', 'OFF')}
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600 }}>
               <Icon name="bell" size={15} style={{ color: 'var(--gold)' }} />
               <span>{tx(lang, 'แจ้งเตือนเมื่อครบเวลา (Notification)', 'Timer Completion Alerts')}</span>
             </div>
