@@ -4,8 +4,10 @@ import { getClassRankSkills } from '../data/rankSkillsData';
 import { getEncounterXpModifier, getHeroMaxHp } from '../engine/gameLogic';
 import { localizeEncounter, tx } from '../i18n/translations';
 import {
+  getBattleBackground,
   isLargeBossSprite,
   preloadCorePixel32Assets,
+  resolveBattleBackgroundId,
   resolveEnemySpriteId,
   type Pixel32EnemySpriteId,
   type Pixel32VfxKind,
@@ -36,6 +38,8 @@ import {
   drawVfxFrame32,
   drawVillageScene32,
   FLOOR_Y_32,
+  getEnemyLogicalSize32,
+  getPropAtmosphere32,
   getPropLogicalSize32,
   getSubZoneInfo32,
   LOGICAL_W,
@@ -212,12 +216,16 @@ interface HudSnapshot {
   logEn: string;
 }
 
-// Logical 192x102 coordinates
-const HERO_X = 48;
-const PET_X = 24;
-const HERO_FEET_Y = FLOOR_Y_32 + 2;
-const ENEMY_X = 146;
-const ENEMY_FEET_Y = FLOOR_Y_32 + 2;
+// Logical 384x204 32-bit JRPG stage coordinates (768x408 internal)
+const HERO_X = 96;
+const PET_X = 48;
+const HERO_FEET_Y = FLOOR_Y_32 + 4;
+const ENEMY_X = 286;
+const ENEMY_FEET_Y = FLOOR_Y_32 + 4;
+const VILLAGE_REST_X = 228;
+const QUEST_PARK_X = 276;
+const LOOT_PARK_X = 236;
+const FOUNTAIN_PARK_X = 236;
 
 export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   isVisible = true,
@@ -405,7 +413,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         : 'town_idle';
     let phaseTimer = 0;
     let travelFramesUntilEvent = 320;
-    let villageAnchorX = 114;
+    let villageAnchorX = VILLAGE_REST_X;
     let heroHp = calcHeroMaxHp();
     let skirmishWins = 0;
     let prevRunning = propsRef.current.timerRunning;
@@ -656,7 +664,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     const enterInnRest = (fromDefeat: boolean, defeatedByBoss = false) => {
       phase = 'inn_rest';
       phaseTimer = 0;
-      villageAnchorX = 114;
+      villageAnchorX = VILLAGE_REST_X;
       projectiles.length = 0;
       activeCasts.length = 0;
       spawnVfxBurst(HERO_X, HERO_FEET_Y - 14, 'portal', 34, 24);
@@ -800,7 +808,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         heroHp = maxHp;
         phase = running ? 'town_depart' : 'town_idle';
         phaseTimer = 0;
-        villageAnchorX = 114;
+        villageAnchorX = VILLAGE_REST_X;
         latestLogTh = '🏡 พักเสร็จแล้ว! พร้อมออกเดินทางจากหมู่บ้าน';
         latestLogEn = '🏡 Rested! Ready to leave the village';
         pushHud();
@@ -813,7 +821,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         if (phase === 'town_idle') {
           phase = 'town_depart';
           phaseTimer = 0;
-          villageAnchorX = 114;
+          villageAnchorX = VILLAGE_REST_X;
           latestLogTh = '🚪 ออกจากหมู่บ้าน มุ่งหน้าสู่เส้นทางผจญภัย!';
           latestLogEn = '🚪 Departing the village onto the adventure road!';
           pushHud();
@@ -825,7 +833,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         sessionBossOutcome = 'none';
         phase = 'town_depart';
         phaseTimer = 0;
-        villageAnchorX = 114;
+        villageAnchorX = VILLAGE_REST_X;
         latestLogTh = '🚪 ออกจากหมู่บ้าน มุ่งหน้าสู่เส้นทางผจญภัย!';
         latestLogEn = '🚪 Departing the village onto the adventure road!';
         pushHud();
@@ -833,7 +841,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         prevRunning = false;
         if (!breakNow) {
           phase = 'town_idle';
-          villageAnchorX = 114;
+          villageAnchorX = VILLAGE_REST_X;
           projectiles.length = 0;
           activeCasts.length = 0;
           latestLogTh = '🏡 จบรอบโฟกัส! กลับเข้าสู่หมู่บ้านอย่างปลอดภัย';
@@ -993,13 +1001,13 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         // Hold combat pose during hit-stop freeze frames
       } else if (breakNow) {
         phase = 'inn_rest';
-        villageAnchorX = 114;
+        villageAnchorX = VILLAGE_REST_X;
         if (heroHp < maxHp && tick % 8 === 0) {
           heroHp = Math.min(maxHp, heroHp + Math.max(2, Math.ceil(maxHp * 0.04)));
           if (tick % 32 === 0) pushHud();
         }
       } else if (phase === 'town_idle') {
-        villageAnchorX = 114;
+        villageAnchorX = VILLAGE_REST_X;
         if (heroHp < maxHp && tick % 12 === 0) {
           heroHp = Math.min(maxHp, heroHp + 2);
           if (tick % 36 === 0) pushHud();
@@ -1010,8 +1018,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           isScrollingRoad = true;
           heroAction = castAnimFrames > 0 ? 'cast' : 'walk';
           scrollX += 0.72;
-          villageAnchorX -= 0.95;
-          if (villageAnchorX < -86 || phaseTimer > 200) {
+          villageAnchorX -= 1.85;
+          if (villageAnchorX < -160 || phaseTimer > 200) {
             phase = 'travel';
             phaseTimer = 0;
             travelFramesUntilEvent = 260 + Math.floor(Math.random() * 190);
@@ -1021,13 +1029,13 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           }
         }
       } else if (phase === 'travel') {
-        const questParked = Boolean(curQuestProp && questPropX <= 138);
+        const questParked = Boolean(curQuestProp && questPropX <= QUEST_PARK_X);
         if (isActive && !questParked) {
           isScrollingRoad = true;
           heroAction = castAnimFrames > 0 ? 'cast' : 'walk';
           scrollX += 0.75;
-          if (curQuestProp && questPropX > 138) {
-            questPropX = Math.max(138, questPropX - 1.3);
+          if (curQuestProp && questPropX > QUEST_PARK_X) {
+            questPropX = Math.max(QUEST_PARK_X, questPropX - 2.4);
           }
 
           if (!curQuestProp) {
@@ -1098,16 +1106,16 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               }
             }
           }
-        } else if (curQuestProp && questPropX > 138) {
-          questPropX = Math.max(138, questPropX - 1.3);
+        } else if (curQuestProp && questPropX > QUEST_PARK_X) {
+          questPropX = Math.max(QUEST_PARK_X, questPropX - 2.4);
         }
       } else if (phase === 'loot_stop') {
         if (isActive) {
-          if (lootPropX > 118) {
+          if (lootPropX > LOOT_PARK_X) {
             isScrollingRoad = true;
             heroAction = 'walk';
             scrollX += 0.74;
-            lootPropX = Math.max(118, lootPropX - 1.15);
+            lootPropX = Math.max(LOOT_PARK_X, lootPropX - 2.2);
           } else {
             phaseTimer += 1;
             heroAction = phaseTimer >= 16 && phaseTimer <= 75 ? 'cast' : 'idle';
@@ -1163,11 +1171,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         }
       } else if (phase === 'village_return') {
         if (isActive) {
-          if (villageAnchorX > 114) {
+          if (villageAnchorX > VILLAGE_REST_X) {
             isScrollingRoad = true;
             heroAction = 'walk';
             scrollX += 0.78;
-            villageAnchorX = Math.max(114, villageAnchorX - 1.05);
+            villageAnchorX = Math.max(VILLAGE_REST_X, villageAnchorX - 2.0);
           } else {
             phaseTimer += 1;
             heroAction = 'idle';
@@ -1197,11 +1205,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         }
       } else if (phase === 'fountain_rest') {
         if (isActive) {
-          if (fountainX > 116) {
+          if (fountainX > FOUNTAIN_PARK_X) {
             isScrollingRoad = true;
             heroAction = 'walk';
             scrollX += 0.72;
-            fountainX = Math.max(116, fountainX - 1.1);
+            fountainX = Math.max(FOUNTAIN_PARK_X, fountainX - 2.1);
           } else {
             phaseTimer += 1;
             heroAction = phaseTimer >= 16 && phaseTimer <= 96 ? 'cast' : 'idle';
@@ -1258,11 +1266,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         }
       } else if (phase === 'village_stop') {
         if (isActive) {
-          if (villageAnchorX > 118) {
+          if (villageAnchorX > VILLAGE_REST_X) {
             isScrollingRoad = true;
             heroAction = 'walk';
             scrollX += 0.72;
-            villageAnchorX = Math.max(118, villageAnchorX - 0.9);
+            villageAnchorX = Math.max(VILLAGE_REST_X, villageAnchorX - 1.8);
           } else {
             phaseTimer += 1;
             heroAction = 'idle';
@@ -1287,7 +1295,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       } else if (phase === 'skirmish') {
         if (isActive) {
           if (monsterX > ENEMY_X) {
-            monsterX = Math.max(ENEMY_X, monsterX - 1.6);
+            monsterX = Math.max(ENEMY_X, monsterX - 2.6);
             heroAction = 'idle';
           } else {
             heroAction = castAnimFrames > 0 ? 'cast' : 'idle';
@@ -1348,7 +1356,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                   projectiles.push({
                     x: PET_X + 10,
                     y: HERO_FEET_Y - 18,
-                    vx: 3.3,
+                    vx: 5.4,
                     vy: 0,
                     vfxKind: petId === 'ember_drake' || petId === 'mini_phoenix' ? 'fire' : 'sparkle',
                     color: '#38bdf8',
@@ -1367,7 +1375,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 projectiles.push({
                   x: monsterX - 14,
                   y: ENEMY_FEET_Y - 16,
-                  vx: -2.6,
+                  vx: -4.4,
                   vy: 0,
                   vfxKind: isLargeBossSprite(monsterSpriteId) ? 'fire' : 'magic_orb',
                   color: '#f43f5e',
@@ -1435,7 +1443,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 projectiles.push({
                   x: PET_X + 10,
                   y: HERO_FEET_Y - 18,
-                  vx: 3.3,
+                  vx: 5.4,
                   vy: 0,
                   vfxKind: petId === 'ember_drake' || petId === 'mini_phoenix' ? 'fire' : 'sparkle',
                   color: '#38bdf8',
@@ -1454,7 +1462,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               projectiles.push({
                 x: monsterX - 14,
                 y: ENEMY_FEET_Y - 18,
-                vx: -2.7,
+                vx: -4.5,
                 vy: 0,
                 vfxKind: isLargeBossSprite(monsterSpriteId) ? 'fire' : 'magic_orb',
                 color: '#f43f5e',
@@ -1470,7 +1478,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           }
         }
       } else if (phase === 'inn_rest') {
-        villageAnchorX = 114;
+        villageAnchorX = VILLAGE_REST_X;
         heroAction = 'idle';
         if (isActive) {
           phaseTimer += 1;
@@ -1683,7 +1691,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       } else if (scrollDelta > 0) {
         for (let i = passingProps.length - 1; i >= 0; i--) {
           passingProps[i].x -= scrollDelta;
-          if (passingProps[i].x < -46) {
+          if (passingProps[i].x < -80) {
             passingProps.splice(i, 1);
           }
         }
@@ -1708,12 +1716,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           phase === 'village_stop' ||
           phase === 'village_return' ||
           phase === 'town_depart';
-        const showVillageNow = inTownBackdrop && villageAnchorX > -105 && villageAnchorX < LOGICAL_W + 105 && finisherShowFrames <= 0;
+        const showVillageNow = inTownBackdrop && villageAnchorX > -180 && villageAnchorX < LOGICAL_W + 180 && finisherShowFrames <= 0;
 
         // 1. Collect collision-free exclusion zones for all major structures on the road
         const exclusionZones: SceneryExclusionZone32[] = [];
         if (showVillageNow) {
-          exclusionZones.push({ cx: villageAnchorX - 4, halfW: 90 });
+          exclusionZones.push({ cx: villageAnchorX - 4, halfW: 148 });
         }
         if (phase === 'fountain_rest') {
           exclusionZones.push({ cx: fountainX, halfW: Math.ceil(getPropLogicalSize32('magic_fountain') / 2) + 12 });
@@ -1785,13 +1793,13 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                   'fountain',
                   'archive',
                 ];
-          const scenicSpacing = 176;
+          const scenicSpacing = 280;
           const startIdx = Math.floor((scrollX - 56) / scenicSpacing);
           const endIdx = Math.ceil((scrollX + LOGICAL_W + 56) / scenicSpacing);
           for (let idx = startIdx; idx <= endIdx; idx++) {
             if (idx < 0) continue;
             const kind = scenicKinds[idx % scenicKinds.length];
-            const sx = Math.round(idx * scenicSpacing - scrollX + 196);
+            const sx = Math.round(idx * scenicSpacing - scrollX + 340);
             if (sx < -46 || sx > LOGICAL_W + 46) continue;
             const halfW = Math.ceil(getPropLogicalSize32(kind) / 2) + 10;
             let blocked = false;
@@ -1809,45 +1817,71 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         }
 
         // 3. Draw Backdrop + Ground-Locked Roadside Trees/Lamps (guaranteed zero overlap with any exclusionZone!)
+        const activeBgId = inTownBackdrop
+          ? 'village'
+          : resolveBattleBackgroundId(enc.chapterId, {
+              isEndless: Boolean(enc.isEndless),
+              isRaid: Boolean(enc.raidArenaTheme),
+            });
+        const activeBgImg = getBattleBackground(activeBgId);
+        const hasFullBleedBg = Boolean(activeBgImg && activeBgImg.naturalWidth > 0 && activeBgImg.naturalHeight > 0);
         const chapterPal = drawSceneBackdrop32(
           ctx,
           enc.chapterId,
           mode,
           scrollX,
           tick,
-          true,
+          isScrollingRoad,
           Boolean(enc.isEndless),
           exclusionZones,
           enc.raidArenaTheme,
-          enc.endlessRealmTheme
+          enc.endlessRealmTheme,
+          activeBgId
         );
 
         // Dynamic 32-Bit Pixel Weather synced to active White Noise / Ambient sound!
         const weatherKind = resolveSyncedWeather32(Boolean(ambOn), ambSnd || 'off', enc.chapterId);
         drawSyncedWeather32(ctx, weatherKind, tick, motes, isScrollingRoad, chapterPal.moteColor);
 
-        // Draw verified non-overlapping Scenic Landmarks
-        for (let i = 0; i < visibleLandmarks.length; i++) {
-          drawTravelProp32(ctx, visibleLandmarks[i].kind, visibleLandmarks[i].x, FLOOR_Y_32 + 2, tick, false);
+        const propAtmosphere = getPropAtmosphere32(enc.chapterId, Boolean(enc.isEndless), enc.raidArenaTheme);
+
+        // Draw verified non-overlapping Scenic Landmarks (only on procedural fallback so full-bleed FFV battle floors stay uncluttered)
+        if (!hasFullBleedBg) {
+          for (let i = 0; i < visibleLandmarks.length; i++) {
+            drawTravelProp32(ctx, visibleLandmarks[i].kind, visibleLandmarks[i].x, FLOOR_Y_32 + 2, tick, false, propAtmosphere);
+          }
         }
 
-        // Upgradable Village Skyline (Grand Inn + Library + Forge + Herb Garden!)
+        // Upgradable Village Skyline (procedural fallback, or lightweight zZZ indicator on full-bleed village.png)
         if (showVillageNow) {
-          drawVillageScene32(ctx, villageAnchorX, FLOOR_Y_32 + 2, tick, phase === 'inn_rest', vLevels);
+          if (!hasFullBleedBg) {
+            drawVillageScene32(ctx, villageAnchorX, FLOOR_Y_32 + 2, tick, phase === 'inn_rest', vLevels);
+          } else if (phase === 'inn_rest') {
+            const bob = Math.round(Math.sin(tick * 0.1) * 2);
+            const zPhase = Math.floor(tick / 18) % 3;
+            const zText = zPhase === 0 ? 'z' : zPhase === 1 ? 'zZ' : 'zZZ';
+            ctx.save();
+            ctx.font = 'bold 16px monospace';
+            ctx.fillStyle = '#09070f';
+            ctx.fillText(zText, Math.round((HERO_X + 18) * PIXEL_SCALE) + 2, Math.round((HERO_FEET_Y - 48 + bob) * PIXEL_SCALE) + 2);
+            ctx.fillStyle = '#bae6fd';
+            ctx.fillText(zText, Math.round((HERO_X + 18) * PIXEL_SCALE), Math.round((HERO_FEET_Y - 48 + bob) * PIXEL_SCALE));
+            ctx.restore();
+          }
         }
 
         // Passed interactive props still scrolling cleanly off the left side of the screen
         for (let i = 0; i < passingProps.length; i++) {
           const pp = passingProps[i];
-          if (pp.x > -46 && pp.x < LOGICAL_W + 46) {
-            drawTravelProp32(ctx, pp.kind, pp.x, FLOOR_Y_32 + 2, tick, false);
+          if (pp.x > -80 && pp.x < LOGICAL_W + 80) {
+            drawTravelProp32(ctx, pp.kind, pp.x, FLOOR_Y_32 + 2, tick, false, propAtmosphere);
           }
         }
 
         // Active Interactive Prop (Magic Fountain / Loot Asset / Mid-Focus Quest Prop)
         if (phase === 'fountain_rest') {
-          drawTravelProp32(ctx, 'magic_fountain', fountainX, FLOOR_Y_32 + 2, tick, false);
-          if (fountainX <= 118 && phaseTimer >= 16 && phaseTimer <= 105) {
+          drawTravelProp32(ctx, 'magic_fountain', fountainX, FLOOR_Y_32 + 2, tick, false, propAtmosphere);
+          if (fountainX <= FOUNTAIN_PARK_X && phaseTimer >= 16 && phaseTimer <= 105) {
             ctx.save();
             ctx.globalAlpha = 0.32 + 0.15 * Math.sin(tick * 0.2);
             lpx(ctx, HERO_X + 10, HERO_FEET_Y - 17, Math.max(8, fountainX - HERO_X - 16), 3, '#38bdf8');
@@ -1855,9 +1889,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             ctx.restore();
           }
         } else if (phase === 'loot_stop') {
-          drawTravelProp32(ctx, lootPropKind, lootPropX, FLOOR_Y_32 + 2, tick, phaseTimer < 24);
+          drawTravelProp32(ctx, lootPropKind, lootPropX, FLOOR_Y_32 + 2, tick, phaseTimer < 24, propAtmosphere);
         } else if (phase === 'travel' && curQuestProp) {
-          drawTravelProp32(ctx, curQuestProp, questPropX, FLOOR_Y_32 + 2, tick, true);
+          drawTravelProp32(ctx, curQuestProp, questPropX, FLOOR_Y_32 + 2, tick, true, propAtmosphere);
         }
 
         // Draw Active Arcane Pet Companion trailing behind Hero!
@@ -1928,12 +1962,13 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           drawEnemy32(ctx, drawMonsterX, ENEMY_FEET_Y, activeSpr, enemyAction, reducedMotion ? 0 : enemyHitFlash, tick, isBossVisual);
           ctx.restore();
           if (showActiveEnemy) {
-            const barY = isLargeBossSprite(activeSpr) ? ENEMY_FEET_Y - 52 : ENEMY_FEET_Y - 38;
+            const enemyLogicalH = getEnemyLogicalSize32(activeSpr, isBossVisual);
+            const barY = Math.max(8, ENEMY_FEET_Y - enemyLogicalH - 6);
             drawMiniHealthBar32(
               ctx,
               drawMonsterX,
               barY,
-              isBossVisual ? 32 : 26,
+              isBossVisual ? 52 : 38,
               monsterHp / Math.max(1, monsterMaxHp),
               isBossVisual ? '#f59e0b' : '#f43f5e',
               monsterTrailHp / Math.max(1, monsterMaxHp)
@@ -1949,7 +1984,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         // Draw active projectiles (pet support bolts & enemy counter spells)
         for (let i = 0; i < projectiles.length; i++) {
           const p = projectiles[i];
-          const sz = p.isUltimate ? 26 : 20;
+          const sz = p.isUltimate ? 42 : 30;
           drawVfxFrame32(ctx, p.vfxKind, p.x, p.y, Math.floor(p.age / 2) % 8, sz, 1);
         }
 
@@ -1997,7 +2032,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           const age = maxL - pop.life;
           // Snappy overshoot pop scale on spawn (eases back to 1.0)
           const popScale = age < 7 ? 0.85 + (age / 7) * (pop.isBig ? 0.55 : 0.3) : age < 13 ? (pop.isBig ? 1.4 - ((age - 7) / 6) * 0.22 : 1.15 - ((age - 7) / 6) * 0.15) : pop.isBig ? 1.18 : 1.0;
-          const fontPx = Math.round(12 * popScale);
+          const fontPx = Math.round(18 * popScale);
           ctx.font = `bold ${fontPx}px monospace`;
           const pxX = Math.round(pop.x * PIXEL_SCALE);
           const pxY = Math.round(pop.y * PIXEL_SCALE);

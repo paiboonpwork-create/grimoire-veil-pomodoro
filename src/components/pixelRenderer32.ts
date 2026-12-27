@@ -10,6 +10,7 @@ import type {
   VillageBuildingId,
 } from '../types/game';
 import {
+  getBattleBackground,
   getChapterGroundTile,
   getEnemySpriteSheet,
   getHeroSpriteSheet,
@@ -19,18 +20,20 @@ import {
   getVfxSpriteSheet,
   getVillageSprite,
   isLargeBossSprite,
+  resolveBattleBackgroundId,
+  type Pixel32BackgroundId,
   type Pixel32EnemySpriteId,
   type Pixel32VfxKind,
 } from '../services/pixel32Assets';
 
-// Logical 32-bit pixel resolution: 192x102 integer-scaled 2x onto a 384x204 canvas.
+// Logical 32-bit JRPG pixel resolution: 384x204 integer-scaled 2x onto a 768x408 canvas.
 // Every pixel in this renderer is a crisp 2x2 physical canvas block with zero anti-aliasing.
-export const LOGICAL_W = 192;
-export const LOGICAL_H = 102;
+export const LOGICAL_W = 384;
+export const LOGICAL_H = 204;
 export const PIXEL_SCALE = 2;
-export const CANVAS_W_32 = LOGICAL_W * PIXEL_SCALE; // 384
-export const CANVAS_H_32 = LOGICAL_H * PIXEL_SCALE; // 204
-export const FLOOR_Y_32 = 76; // Logical ground line (152px on 384x204 canvas)
+export const CANVAS_W_32 = LOGICAL_W * PIXEL_SCALE; // 768
+export const CANVAS_H_32 = LOGICAL_H * PIXEL_SCALE; // 408
+export const FLOOR_Y_32 = 158; // Logical ground contact line (316px on 768x408 canvas)
 
 // Ordered 4x4 Bayer threshold matrix (normalized 0..15) for authentic 32-bit dithered skies
 const BAYER_4X4 = [
@@ -1245,11 +1248,13 @@ function drawTiledGround32(
     ctx.rect(0, groundY, CANVAS_W_32, groundH);
     ctx.clip();
     ctx.imageSmoothingEnabled = false;
-    for (let x = startX; x < CANVAS_W_32 + tileDrawSize; x += tileDrawSize) {
-      ctx.drawImage(tileImg, x, groundY, tileDrawSize, tileDrawSize);
+    for (let y = groundY; y < CANVAS_H_32; y += tileDrawSize) {
+      for (let x = startX; x < CANVAS_W_32 + tileDrawSize; x += tileDrawSize) {
+        ctx.drawImage(tileImg, x, y, tileDrawSize, tileDrawSize);
+      }
     }
-    ctx.fillStyle = 'rgba(12, 10, 22, 0.24)';
-    ctx.fillRect(0, groundY + 26, CANVAS_W_32, groundH - 26);
+    ctx.fillStyle = 'rgba(12, 10, 22, 0.22)';
+    ctx.fillRect(0, groundY + 36, CANVAS_W_32, Math.max(0, groundH - 36));
     ctx.restore();
   }
 
@@ -1257,7 +1262,11 @@ function drawTiledGround32(
   lpx(ctx, 0, FLOOR_Y_32, LOGICAL_W, 1, pal.trimTop);
 }
 
-/** Full 32-bit scene backdrop (Bayer sky + celestial + 15 sub-zones / 3 Endless Realms / 5 Raid Arenas + non-overlapping scenery + tiled ground). */
+/**
+ * Full 32-bit JRPG scene backdrop at 384x204 logical resolution:
+ * Uses full-bleed indexed pixel-art PNG from public/sprites/backgrounds/{bgId}.png when loaded
+ * (scrolling seamlessly during travel mode), or gracefully falls back to the procedural Bayer sky + tiled ground.
+ */
 export function drawSceneBackdrop32(
   ctx: CanvasRenderingContext2D,
   chapterId: number,
@@ -1268,9 +1277,43 @@ export function drawSceneBackdrop32(
   isEndless?: boolean,
   exclusionZones: SceneryExclusionZone32[] = [],
   raidArenaTheme?: RaidArenaTheme,
-  endlessRealmTheme?: EndlessRealmTheme
+  endlessRealmTheme?: EndlessRealmTheme,
+  explicitBgId?: Pixel32BackgroundId
 ): ChapterPalette32 {
   const pal = getChapterPalette32(chapterId, mode, isEndless, raidArenaTheme, endlessRealmTheme);
+  const bgId =
+    explicitBgId ||
+    resolveBattleBackgroundId(chapterId, {
+      isEndless,
+      isRaid: Boolean(raidArenaTheme),
+    });
+  const bgImg = getBattleBackground(bgId);
+
+  if (bgImg && bgImg.naturalWidth > 0 && bgImg.naturalHeight > 0) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (isTravel) {
+      const offsetLogical = ((Math.floor(scrollX * 0.65) % LOGICAL_W) + LOGICAL_W) % LOGICAL_W;
+      const offsetPx = offsetLogical * PIXEL_SCALE;
+      ctx.drawImage(bgImg, 0, 0, bgImg.naturalWidth, bgImg.naturalHeight, -offsetPx, 0, CANVAS_W_32, CANVAS_H_32);
+      ctx.drawImage(
+        bgImg,
+        0,
+        0,
+        bgImg.naturalWidth,
+        bgImg.naturalHeight,
+        CANVAS_W_32 - offsetPx,
+        0,
+        CANVAS_W_32,
+        CANVAS_H_32
+      );
+    } else {
+      ctx.drawImage(bgImg, 0, 0, bgImg.naturalWidth, bgImg.naturalHeight, 0, 0, CANVAS_W_32, CANVAS_H_32);
+    }
+    ctx.restore();
+    return pal;
+  }
+
   drawBayerSky32(ctx, pal.skyBands);
   drawSkyDetails32(ctx, pal, mode, scrollX, tick, raidArenaTheme, endlessRealmTheme);
   drawParallaxHorizon32(ctx, chapterId, pal, scrollX, tick, isTravel, isEndless, raidArenaTheme, endlessRealmTheme);
@@ -1279,23 +1322,51 @@ export function drawSceneBackdrop32(
   return pal;
 }
 
-/** Draw crisp pixel ellipse ground shadow under sprites. */
+/** Draw soft dark-tinted pixel elliptical drop shadow directly beneath a sprite's foot anchor. */
 export function drawGroundShadow32(
   ctx: CanvasRenderingContext2D,
   cx: number,
   y: number,
   halfW: number
 ): void {
+  const hw = Math.max(4, Math.round(halfW));
+  const innerW = Math.max(2, hw - 3);
+  const coreW = Math.max(1, hw - 6);
   ctx.save();
-  ctx.globalAlpha = 0.36;
-  lpx(ctx, cx - halfW, y, halfW * 2, 2, '#090714');
-  lpx(ctx, cx - halfW + 2, y - 1, (halfW - 2) * 2, 4, '#090714');
+  ctx.globalAlpha = 0.24;
+  lpx(ctx, cx - hw, y - 1, hw * 2, 4, '#080612');
+  ctx.globalAlpha = 0.32;
+  lpx(ctx, cx - innerW, y - 2, innerW * 2, 6, '#080612');
+  ctx.globalAlpha = 0.22;
+  lpx(ctx, cx - coreW, y - 1, coreW * 2, 4, '#05040c');
   ctx.restore();
 }
 
+/** Resolve Hero logical draw size (48x48 on the 384x204 32-bit JRPG stage). */
+export function getHeroLogicalSize32(srcFrameW: number): number {
+  return srcFrameW >= 64 ? 56 : 48;
+}
+
+/** Resolve Enemy/Boss logical draw size cleanly by role (48 standard, 64 elite/miniboss, 96 large boss). */
+export function getEnemyLogicalSize32(spriteId: Pixel32EnemySpriteId, isStageBoss = false): number {
+  if (isLargeBossSprite(spriteId)) return 96;
+  if (
+    isStageBoss ||
+    spriteId === 'boss_lich' ||
+    spriteId.startsWith('elite_') ||
+    spriteId.startsWith('miniboss_') ||
+    spriteId.endsWith('_e1') ||
+    spriteId.endsWith('_mb') ||
+    spriteId.startsWith('et_')
+  ) {
+    return 64;
+  }
+  return 48;
+}
+
 /**
- * Draw animated 32-bit PixelForge Hero sprite sheet (192x96: 6 cols x 3 rows of 32x32).
- * Row 0: idle | Row 1: walk | Row 2: cast
+ * Draw animated 32-bit Hero sprite sheet (6 cols x 3 rows: idle, walk, cast).
+ * Auto-detects frame dimensions from naturalWidth/naturalHeight and anchors by bottom-center foot point.
  */
 export function drawHero32(
   ctx: CanvasRenderingContext2D,
@@ -1308,37 +1379,44 @@ export function drawHero32(
   spellSlot: SpellSlot
 ): void {
   const sheet = getHeroSpriteSheet(classId, rank);
-  drawGroundShadow32(ctx, centerX, feetY - 1, 9);
+  const srcW = sheet && sheet.naturalWidth > 0 ? Math.max(1, Math.floor(sheet.naturalWidth / 6)) : 32;
+  const srcH = sheet && sheet.naturalHeight > 0 ? Math.max(1, Math.floor(sheet.naturalHeight / 3)) : 32;
+  const drawSize = getHeroLogicalSize32(srcW);
 
-  // Rank II / III or Armed Spell animated PixelForge aura behind hero
+  drawGroundShadow32(ctx, centerX, feetY - 1, Math.round(drawSize * 0.34));
+
+  // Rank II / III or Armed Spell animated aura behind hero
   if (rank >= 2 || spellSlot !== 'none') {
     const highTierSpell = spellSlot === 'ultimate' || spellSlot === 'rank3';
     const auraKind: Pixel32VfxKind = highTierSpell || rank === 3 ? 'heal_aura' : 'sparkle';
     const auraSheet = getVfxSpriteSheet(auraKind);
-    if (auraSheet) {
+    if (auraSheet && auraSheet.naturalWidth > 0 && auraSheet.naturalHeight > 0) {
       const f = Math.floor(tick / 6) % 8;
+      const auraSrcW = Math.max(1, Math.floor(auraSheet.naturalWidth / 8));
+      const auraSrcH = Math.max(1, auraSheet.naturalHeight);
+      const auraSize = Math.round(drawSize * 1.15);
       ctx.save();
       ctx.globalAlpha = rank === 3 || highTierSpell ? 0.85 : spellSlot === 'rank2' ? 0.68 : 0.52;
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(
         auraSheet,
-        f * 32,
+        f * auraSrcW,
         0,
-        32,
-        32,
-        Math.round(centerX - 18) * PIXEL_SCALE,
-        Math.round(feetY - 34) * PIXEL_SCALE,
-        36 * PIXEL_SCALE,
-        36 * PIXEL_SCALE
+        auraSrcW,
+        auraSrcH,
+        Math.round(centerX - auraSize / 2) * PIXEL_SCALE,
+        Math.round(feetY - auraSize + 3) * PIXEL_SCALE,
+        auraSize * PIXEL_SCALE,
+        auraSize * PIXEL_SCALE
       );
       ctx.restore();
     }
   }
 
-  if (!sheet) {
+  if (!sheet || sheet.naturalWidth === 0) {
     // Lightweight crisp placeholder while sprite finishes first load (<10ms local)
-    lpx(ctx, centerX - 6, feetY - 22, 12, 20, '#818cf8');
-    lpx(ctx, centerX - 4, feetY - 26, 8, 6, '#f4d2b8');
+    lpx(ctx, centerX - 9, feetY - 34, 18, 32, '#818cf8');
+    lpx(ctx, centerX - 6, feetY - 40, 12, 9, '#f4d2b8');
     return;
   }
 
@@ -1349,20 +1427,20 @@ export function drawHero32(
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(
     sheet,
-    frameIdx * 32,
-    row * 32,
-    32,
-    32,
-    Math.round(centerX - 16) * PIXEL_SCALE,
-    Math.round(feetY - 31) * PIXEL_SCALE,
-    32 * PIXEL_SCALE,
-    32 * PIXEL_SCALE
+    frameIdx * srcW,
+    row * srcH,
+    srcW,
+    srcH,
+    Math.round(centerX - drawSize / 2) * PIXEL_SCALE,
+    Math.round(feetY - drawSize + 2) * PIXEL_SCALE,
+    drawSize * PIXEL_SCALE,
+    drawSize * PIXEL_SCALE
   );
 }
 
 /**
- * Draw animated 32-bit PixelForge Enemy sprite sheet (32x32 or 48x48 for Ancient Dragon).
- * Row 0: idle | Row 1: attack | Row 2: hurt
+ * Draw animated 32-bit Enemy/Boss sprite sheet (6 cols x 3 rows: idle, attack, hurt).
+ * Auto-detects frame dimensions from naturalWidth/naturalHeight and anchors by bottom-center foot point.
  */
 export function drawEnemy32(
   ctx: CanvasRenderingContext2D,
@@ -1375,39 +1453,38 @@ export function drawEnemy32(
   isStageBoss = false
 ): void {
   const isLarge = isLargeBossSprite(spriteId);
-  const frameSize = isLarge ? 48 : 32;
   const sheet = getEnemySpriteSheet(spriteId);
+  const drawLogicalSize = getEnemyLogicalSize32(spriteId, isStageBoss);
 
-  drawGroundShadow32(ctx, centerX, feetY - 1, isLarge ? 16 : 11);
+  drawGroundShadow32(ctx, centerX, feetY - 1, Math.round(drawLogicalSize * 0.34));
 
   if (isStageBoss) {
     // Pulsing crimson-gold arcane circle beneath the Stage Encounter Boss!
     const pulse = 0.35 + 0.2 * Math.sin(tick * 0.14);
-    const ringW = isLarge ? 20 : 14;
+    const ringW = Math.round(drawLogicalSize * 0.4);
     ctx.save();
     ctx.globalAlpha = pulse;
-    lpx(ctx, centerX - ringW, feetY - 2, ringW * 2, 3, '#f43f5e');
-    lpx(ctx, centerX - ringW + 3, feetY - 1, (ringW - 3) * 2, 1, '#fbbf24');
+    lpx(ctx, centerX - ringW, feetY - 2, ringW * 2, 4, '#f43f5e');
+    lpx(ctx, centerX - ringW + 4, feetY - 1, (ringW - 4) * 2, 2, '#fbbf24');
     ctx.restore();
   }
 
-  if (!sheet) {
-    lpx(ctx, centerX - 8, feetY - 24, 16, 22, '#f43f5e');
+  if (!sheet || sheet.naturalWidth === 0 || sheet.naturalHeight === 0) {
+    const pw = Math.round(drawLogicalSize * 0.5);
+    const ph = Math.round(drawLogicalSize * 0.65);
+    lpx(ctx, centerX - pw / 2, feetY - ph, pw, ph, '#f43f5e');
     return;
   }
 
+  const srcW = Math.max(1, Math.floor(sheet.naturalWidth / 6));
+  const srcH = Math.max(1, Math.floor(sheet.naturalHeight / 3));
   const row = hitFlashFrames > 0 || action === 'hurt' ? 2 : action === 'attack' ? 1 : 0;
   const fpsDiv = action === 'attack' ? 5 : 8;
   const frameIdx = Math.floor(tick / fpsDiv) % 6;
 
-  const drawLogicalSize = isLarge
-    ? 50
-    : spriteId === 'boss_lich' || spriteId === 'miniboss_knight' || spriteId === 'miniboss_vampire' || isStageBoss
-      ? 36
-      : 32;
-  const knockX = hitFlashFrames > 0 ? (hitFlashFrames % 2 === 0 ? 2 : 1) : 0;
+  const knockX = hitFlashFrames > 0 ? (hitFlashFrames % 2 === 0 ? 3 : 1) : 0;
   const dx = Math.round(centerX - drawLogicalSize / 2 + knockX);
-  const dy = Math.round(feetY - drawLogicalSize + (isLarge ? 4 : 1));
+  const dy = Math.round(feetY - drawLogicalSize + (isLarge ? 6 : 2));
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -1416,10 +1493,10 @@ export function drawEnemy32(
   }
   ctx.drawImage(
     sheet,
-    frameIdx * frameSize,
-    row * frameSize,
-    frameSize,
-    frameSize,
+    frameIdx * srcW,
+    row * srcH,
+    srcW,
+    srcH,
     dx * PIXEL_SCALE,
     dy * PIXEL_SCALE,
     drawLogicalSize * PIXEL_SCALE,
@@ -1429,7 +1506,8 @@ export function drawEnemy32(
 }
 
 /**
- * Draw 32x32 animated Arcane Familiar Pet companion (128x32 = 4 frames) trailing the Hero Mage.
+ * Draw animated Arcane Familiar Pet companion (4 cols x 1 row) trailing the Hero Mage.
+ * Auto-detects frame dimensions from naturalWidth/naturalHeight and anchors by bottom-center foot point.
  */
 export function drawPet32(
   ctx: CanvasRenderingContext2D,
@@ -1448,79 +1526,177 @@ export function drawPet32(
     petId === 'clockwork_owl' ||
     petId === 'lunar_dryad' ||
     petId === 'void_wyrmling';
-  const hoverOffset = isFlying ? Math.round(Math.sin(tick * 0.14) * 2.5) - 6 : 0;
-  drawGroundShadow32(ctx, centerX, feetY - 1, 5);
+  const drawSize = 36;
+  const hoverOffset = isFlying ? Math.round(Math.sin(tick * 0.14) * 3.5) - 9 : 0;
+  drawGroundShadow32(ctx, centerX, feetY - 1, Math.round(drawSize * 0.28));
 
-  if (!sheet) return;
+  if (!sheet || sheet.naturalWidth === 0 || sheet.naturalHeight === 0) return;
+  const srcW = Math.max(1, Math.floor(sheet.naturalWidth / 4));
+  const srcH = Math.max(1, sheet.naturalHeight);
   const frame = Math.floor(tick / 8) % 4;
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(
     sheet,
-    frame * 32,
+    frame * srcW,
     0,
-    32,
-    32,
-    Math.round(centerX - 13) * PIXEL_SCALE,
-    Math.round(feetY - 25 + hoverOffset) * PIXEL_SCALE,
-    26 * PIXEL_SCALE,
-    26 * PIXEL_SCALE
+    srcW,
+    srcH,
+    Math.round(centerX - drawSize / 2) * PIXEL_SCALE,
+    Math.round(feetY - drawSize + 2 + hoverOffset) * PIXEL_SCALE,
+    drawSize * PIXEL_SCALE,
+    drawSize * PIXEL_SCALE
   );
 }
 
 /**
- * Proportional logical display sizes (in 192x102 space, where Hero Mage is ~30px tall)
- * so towers, lighthouses, windmills, and waterfalls tower realistically above the character!
+ * Proportional logical display sizes (in 384x204 space, where Hero Mage is 48px tall)
+ * tuned so roadside structures sit naturally on the 3/4 battle floor without clashing with background architecture.
  */
 export function getPropLogicalSize32(prop: TravelPropKind): number {
   switch (prop) {
     case 'lighthouse':
-      return 62;
     case 'bell_tower':
-      return 60;
+      return 72;
     case 'windmill':
     case 'watchtower':
-      return 58;
     case 'waterfall_cliff':
     case 'fairy_tree':
-      return 56;
+      return 68;
     case 'observatory':
     case 'portal_gate':
     case 'lantern_arch':
-      return 54;
     case 'ancient_ruins':
     case 'crystal_cave':
-      return 52;
+      return 64;
     case 'stone_bridge':
-      return 50;
     case 'fortune_tent':
     case 'obelisk':
-      return 44;
+      return 58;
     case 'shrine':
-      return 42;
     case 'magic_fountain':
     case 'fountain':
-      return 40;
+      return 54;
     case 'archive':
     case 'dragon_nest':
-      return 38;
+      return 50;
     case 'merchant':
-      return 36;
     case 'rift':
-      return 34;
+      return 48;
     case 'campfire_npc':
-      return 30;
+      return 44;
     case 'anvil':
     case 'chest':
-      return 25;
+      return 36;
     case 'slime':
-      return 22;
-    default:
       return 34;
+    default:
+      return 48;
+  }
+}
+
+export interface PropAtmosphere32 {
+  filter: string;
+  baseTint: string;
+  baseTintAlpha: number;
+}
+
+/**
+ * Computes per-chapter / per-arena color-temperature and luminance harmonization
+ * so building & location props blend naturally into the 32-bit FFV battle backgrounds
+ * instead of looking overly bright or pasted on.
+ */
+export function getPropAtmosphere32(
+  chapterId: number,
+  isEndless?: boolean,
+  raidArenaTheme?: RaidArenaTheme
+): PropAtmosphere32 {
+  if (raidArenaTheme) {
+    return {
+      filter: 'brightness(0.82) contrast(0.95) saturate(0.78) sepia(0.16)',
+      baseTint: '#1c1512',
+      baseTintAlpha: 0.28,
+    };
+  }
+  if (isEndless) {
+    return {
+      filter: 'brightness(0.90) contrast(0.96) saturate(0.76) hue-rotate(8deg)',
+      baseTint: '#1a1b34',
+      baseTintAlpha: 0.24,
+    };
+  }
+  switch (chapterId) {
+    case 1:
+      return {
+        filter: 'brightness(0.90) contrast(0.95) saturate(0.80) sepia(0.16)',
+        baseTint: '#241c12',
+        baseTintAlpha: 0.22,
+      };
+    case 2:
+      return {
+        filter: 'brightness(0.90) contrast(0.96) saturate(0.80) sepia(0.20)',
+        baseTint: '#261e12',
+        baseTintAlpha: 0.24,
+      };
+    case 3:
+      return {
+        filter: 'brightness(0.83) contrast(0.98) saturate(0.84) sepia(0.22) hue-rotate(-14deg)',
+        baseTint: '#26120e',
+        baseTintAlpha: 0.28,
+      };
+    case 4:
+      return {
+        filter: 'brightness(0.94) contrast(0.95) saturate(0.80) sepia(0.24)',
+        baseTint: '#2c2012',
+        baseTintAlpha: 0.22,
+      };
+    case 5:
+      return {
+        filter: 'brightness(0.90) contrast(0.96) saturate(0.72) hue-rotate(14deg)',
+        baseTint: '#16202e',
+        baseTintAlpha: 0.24,
+      };
+    case 6:
+      return {
+        filter: 'brightness(0.87) contrast(0.96) saturate(0.78) hue-rotate(20deg)',
+        baseTint: '#0e242a',
+        baseTintAlpha: 0.26,
+      };
+    case 7:
+      return {
+        filter: 'brightness(0.96) contrast(0.95) saturate(0.82) sepia(0.10)',
+        baseTint: '#262218',
+        baseTintAlpha: 0.18,
+      };
+    case 8:
+      return {
+        filter: 'brightness(0.84) contrast(0.96) saturate(0.70) hue-rotate(16deg)',
+        baseTint: '#141824',
+        baseTintAlpha: 0.28,
+      };
+    case 9:
+      return {
+        filter: 'brightness(0.85) contrast(0.96) saturate(0.82) hue-rotate(-22deg)',
+        baseTint: '#1e142c',
+        baseTintAlpha: 0.28,
+      };
+    case 10:
+      return {
+        filter: 'brightness(0.83) contrast(0.98) saturate(0.84) hue-rotate(-16deg)',
+        baseTint: '#141226',
+        baseTintAlpha: 0.30,
+      };
+    default:
+      return {
+        filter: 'brightness(0.90) contrast(0.95) saturate(0.80) sepia(0.14)',
+        baseTint: '#201a14',
+        baseTintAlpha: 0.22,
+      };
   }
 }
 
 /**
- * Draw proportionally scaled PixelForge Roadside Travel Prop (32x32 or 64x64) + animated accents + optional quest marker.
+ * Draw proportionally scaled Roadside Travel Prop with chapter-harmonized atmospheric lighting,
+ * soft ground-contact AO shadow, animated accents, and optional quest marker.
  */
 export function drawTravelProp32(
   ctx: CanvasRenderingContext2D,
@@ -1528,20 +1704,27 @@ export function drawTravelProp32(
   centerX: number,
   feetY: number,
   tick: number,
-  hasQuestMarker: boolean
+  hasQuestMarker: boolean,
+  atmosphere?: PropAtmosphere32
 ): void {
   const img = getPropSprite(prop);
   const drawSize = getPropLogicalSize32(prop);
   const halfW = Math.round(drawSize / 2);
-  drawGroundShadow32(ctx, centerX, feetY - 1, Math.max(8, Math.round(drawSize * 0.34)));
+
+  // Wider, softer grounded ambient occlusion ellipse beneath the structure base
+  drawGroundShadow32(ctx, centerX, feetY, Math.max(10, Math.round(drawSize * 0.42)));
 
   const isFloatProp = prop === 'rift' || prop === 'archive' || prop === 'slime';
   const bob = isFloatProp ? Math.round(Math.sin(tick * 0.1) * 1.5) : 0;
 
-  if (img) {
-    const srcW = img.naturalWidth || 32;
-    const srcH = img.naturalHeight || 32;
+  if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+    const srcW = img.naturalWidth;
+    const srcH = img.naturalHeight;
+    ctx.save();
     ctx.imageSmoothingEnabled = false;
+    if (atmosphere?.filter) {
+      ctx.filter = atmosphere.filter;
+    }
     ctx.drawImage(
       img,
       0,
@@ -1553,6 +1736,15 @@ export function drawTravelProp32(
       drawSize * PIXEL_SCALE,
       drawSize * PIXEL_SCALE
     );
+    ctx.restore();
+
+    // Soft base contact grounding strip so structure base blends smoothly into the stone tiles
+    if (!isFloatProp) {
+      ctx.save();
+      ctx.globalAlpha = atmosphere?.baseTintAlpha ?? 0.22;
+      lpx(ctx, centerX - Math.round(drawSize * 0.34), feetY - 2, Math.round(drawSize * 0.68), 3, atmosphere?.baseTint || '#181425');
+      ctx.restore();
+    }
   } else {
     lpx(ctx, centerX - 6, feetY - 16, 12, 14, '#f59e0b');
   }
@@ -1633,7 +1825,7 @@ export function drawTravelProp32(
 }
 
 /**
- * Draw a single frame from an 8-frame 32x32 PixelForge VFX strip (256x32).
+ * Draw a single frame from an 8-frame horizontal VFX strip (auto-detects frame size from naturalWidth / 8).
  */
 export function drawVfxFrame32(
   ctx: CanvasRenderingContext2D,
@@ -1641,21 +1833,23 @@ export function drawVfxFrame32(
   centerX: number,
   centerY: number,
   frameIdx: number,
-  logicalSize = 26,
+  logicalSize = 42,
   alpha = 1
 ): void {
   const sheet = getVfxSpriteSheet(vfx);
-  if (!sheet) return;
+  if (!sheet || sheet.naturalWidth === 0 || sheet.naturalHeight === 0) return;
   const f = ((frameIdx % 8) + 8) % 8;
+  const srcW = Math.max(1, Math.floor(sheet.naturalWidth / 8));
+  const srcH = Math.max(1, sheet.naturalHeight);
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(
     sheet,
-    f * 32,
+    f * srcW,
     0,
-    32,
-    32,
+    srcW,
+    srcH,
     Math.round(centerX - logicalSize / 2) * PIXEL_SCALE,
     Math.round(centerY - logicalSize / 2) * PIXEL_SCALE,
     logicalSize * PIXEL_SCALE,
@@ -1665,7 +1859,7 @@ export function drawVfxFrame32(
 }
 
 /**
- * Draw 32-bit PixelForge Upgradable Village Skyline (scaled up to 56x56 logical px so homes tower over Hero Mage!):
+ * Draw 32-bit Upgradable Village Skyline (scaled cleanly to 88x88 logical px on the 384x204 stage):
  * Shows Village Inn (upgrades to Grand Royal Inn at Lv.3+), plus unlocked Library, Forge, or Garden!
  */
 export function drawVillageScene32(
@@ -1697,48 +1891,48 @@ export function drawVillageScene32(
   const signImg = getVillageSprite('village_sign');
 
   ctx.imageSmoothingEnabled = false;
-  const bSize = 56;
+  const bSize = 88;
 
   // Unlocked Arcane Library / Herb Garden tucked behind-left of the Inn
-  if (farLeftBuildingImg) {
+  if (farLeftBuildingImg && farLeftBuildingImg.naturalWidth > 0) {
     ctx.drawImage(
       farLeftBuildingImg,
       0,
       0,
-      48,
-      48,
-      Math.round(anchorX - 76) * PIXEL_SCALE,
-      Math.round(feetY - bSize + 3) * PIXEL_SCALE,
+      farLeftBuildingImg.naturalWidth,
+      farLeftBuildingImg.naturalHeight,
+      Math.round(anchorX - 118) * PIXEL_SCALE,
+      Math.round(feetY - bSize + 4) * PIXEL_SCALE,
       bSize * PIXEL_SCALE,
       bSize * PIXEL_SCALE
     );
   }
 
   // Right building: Runic Forge / Herb Garden / Cozy Blue Cottage
-  if (rightBuildingImg) {
+  if (rightBuildingImg && rightBuildingImg.naturalWidth > 0) {
     ctx.drawImage(
       rightBuildingImg,
       0,
       0,
-      48,
-      48,
-      Math.round(anchorX + 24) * PIXEL_SCALE,
-      Math.round(feetY - bSize + 3) * PIXEL_SCALE,
+      rightBuildingImg.naturalWidth,
+      rightBuildingImg.naturalHeight,
+      Math.round(anchorX + 38) * PIXEL_SCALE,
+      Math.round(feetY - bSize + 4) * PIXEL_SCALE,
       bSize * PIXEL_SCALE,
       bSize * PIXEL_SCALE
     );
   }
 
   // Main Village Inn (or Grand Royal Inn Lv.3+!)
-  if (innImg) {
+  if (innImg && innImg.naturalWidth > 0) {
     ctx.drawImage(
       innImg,
       0,
       0,
-      48,
-      48,
-      Math.round(anchorX - 28) * PIXEL_SCALE,
-      Math.round(feetY - bSize + 3) * PIXEL_SCALE,
+      innImg.naturalWidth,
+      innImg.naturalHeight,
+      Math.round(anchorX - 44) * PIXEL_SCALE,
+      Math.round(feetY - bSize + 4) * PIXEL_SCALE,
       bSize * PIXEL_SCALE,
       bSize * PIXEL_SCALE
     );
@@ -1747,52 +1941,53 @@ export function drawVillageScene32(
   // Warm pulsing lantern aura around the Inn doorway
   ctx.save();
   ctx.globalAlpha = 0.22 + 0.1 * Math.sin(tick * 0.12);
-  lpx(ctx, anchorX - 16, feetY - 19, 18, 16, '#fef08a');
+  lpx(ctx, anchorX - 24, feetY - 28, 26, 22, '#fef08a');
   ctx.restore();
 
   // Rising pixel chimney smoke puffs
   const smokePhase = (tick * 0.12) % 12;
   for (let i = 0; i < 3; i++) {
     const p = (smokePhase + i * 4) % 12;
-    const sx = anchorX + 14 + Math.round(Math.sin(p * 0.6 + i) * 2);
-    const sy = feetY - bSize + 2 - Math.round(p * 1.1);
+    const sx = anchorX + 20 + Math.round(Math.sin(p * 0.6 + i) * 3);
+    const sy = feetY - bSize + 3 - Math.round(p * 1.6);
     ctx.save();
     ctx.globalAlpha = Math.max(0.12, 0.72 - p / 14);
-    lpx(ctx, sx, sy, p > 6 ? 3 : 2, 2, '#e2e8f0');
+    lpx(ctx, sx, sy, p > 6 ? 4 : 3, 3, '#e2e8f0');
     ctx.restore();
   }
 
   // Wooden roadside signpost
-  if (signImg) {
+  if (signImg && signImg.naturalWidth > 0) {
+    const signSize = 46;
     ctx.drawImage(
       signImg,
       0,
       0,
-      32,
-      32,
-      Math.round(anchorX - 46) * PIXEL_SCALE,
-      Math.round(feetY - 29) * PIXEL_SCALE,
-      32 * PIXEL_SCALE,
-      32 * PIXEL_SCALE
+      signImg.naturalWidth,
+      signImg.naturalHeight,
+      Math.round(anchorX - 72) * PIXEL_SCALE,
+      Math.round(feetY - signSize + 4) * PIXEL_SCALE,
+      signSize * PIXEL_SCALE,
+      signSize * PIXEL_SCALE
     );
   }
 
   if (isInnRest) {
-    const bob = Math.round(Math.sin(tick * 0.1) * 1.5);
+    const bob = Math.round(Math.sin(tick * 0.1) * 2);
     const zPhase = Math.floor(tick / 18) % 3;
     ctx.save();
-    ctx.font = 'bold 11px monospace';
+    ctx.font = 'bold 16px monospace';
     ctx.fillStyle = '#09070f';
     ctx.fillText(
       zPhase === 0 ? 'z' : zPhase === 1 ? 'zZ' : 'zZZ',
-      Math.round((anchorX - 30) * PIXEL_SCALE) + 1,
-      Math.round((feetY - 34 + bob) * PIXEL_SCALE) + 1
+      Math.round((anchorX - 44) * PIXEL_SCALE) + 2,
+      Math.round((feetY - 50 + bob) * PIXEL_SCALE) + 2
     );
     ctx.fillStyle = '#bae6fd';
     ctx.fillText(
       zPhase === 0 ? 'z' : zPhase === 1 ? 'zZ' : 'zZZ',
-      Math.round((anchorX - 30) * PIXEL_SCALE),
-      Math.round((feetY - 34 + bob) * PIXEL_SCALE)
+      Math.round((anchorX - 44) * PIXEL_SCALE),
+      Math.round((feetY - 50 + bob) * PIXEL_SCALE)
     );
     ctx.restore();
   }
@@ -1855,12 +2050,12 @@ export function drawSyncedWeather32(
     }
     ctx.save();
     ctx.globalAlpha = weather === 'storm' ? 0.68 : 0.52;
-    const dropCount = weather === 'storm' ? 32 : 22;
+    const dropCount = weather === 'storm' ? 48 : 34;
     for (let i = 0; i < dropCount; i++) {
-      const rx = ((i * 29 - tick * (weather === 'storm' ? 3 : 2)) % LOGICAL_W + LOGICAL_W) % LOGICAL_W;
-      const ry = ((i * 19 + tick * (weather === 'storm' ? 5 : 4)) % (FLOOR_Y_32 + 4));
-      lpx(ctx, rx, ry, 1, 3, '#bae6fd');
-      lpx(ctx, rx - 1, ry + 2, 1, 2, '#7dd3fc');
+      const rx = ((i * 29 - tick * (weather === 'storm' ? 4 : 3)) % LOGICAL_W + LOGICAL_W) % LOGICAL_W;
+      const ry = ((i * 19 + tick * (weather === 'storm' ? 6 : 5)) % (FLOOR_Y_32 + 6));
+      lpx(ctx, rx, ry, 1, 4, '#bae6fd');
+      lpx(ctx, rx - 1, ry + 3, 1, 2, '#7dd3fc');
     }
     ctx.restore();
     return;
@@ -1868,11 +2063,11 @@ export function drawSyncedWeather32(
 
   if (weather === 'snow') {
     ctx.save();
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 38; i++) {
       const sx =
-        ((i * 23 - tick * (isScrolling ? 0.7 : 0.35) + Math.sin(tick * 0.05 + i) * 4) % LOGICAL_W + LOGICAL_W) %
+        ((i * 23 - tick * (isScrolling ? 1.1 : 0.5) + Math.sin(tick * 0.05 + i) * 5) % LOGICAL_W + LOGICAL_W) %
         LOGICAL_W;
-      const sy = ((i * 17 + tick * 0.65) % (FLOOR_Y_32 + 2));
+      const sy = ((i * 17 + tick * 0.9) % (FLOOR_Y_32 + 4));
       ctx.globalAlpha = i % 3 === 0 ? 0.92 : 0.65;
       lpx(ctx, sx, sy, i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1, i % 2 === 0 ? '#ffffff' : '#bae6fd');
     }
@@ -1882,9 +2077,9 @@ export function drawSyncedWeather32(
 
   if (weather === 'embers') {
     ctx.save();
-    for (let i = 0; i < 20; i++) {
-      const ex = ((i * 31 - tick * 0.35 + Math.sin(tick * 0.08 + i) * 3) % LOGICAL_W + LOGICAL_W) % LOGICAL_W;
-      const ey = FLOOR_Y_32 - ((i * 13 + tick * 0.7) % (FLOOR_Y_32 - 4));
+    for (let i = 0; i < 28; i++) {
+      const ex = ((i * 31 - tick * 0.5 + Math.sin(tick * 0.08 + i) * 4) % LOGICAL_W + LOGICAL_W) % LOGICAL_W;
+      const ey = FLOOR_Y_32 - ((i * 13 + tick * 0.95) % (FLOOR_Y_32 - 6));
       ctx.globalAlpha = 0.55 + 0.4 * Math.sin(tick * 0.14 + i);
       lpx(ctx, ex, ey, i % 3 === 0 ? 2 : 1, 1, i % 2 === 0 ? '#fb923c' : '#fef08a');
     }
@@ -1896,18 +2091,18 @@ export function drawSyncedWeather32(
     // Diagonal shooting stars streaking across the upper sky
     const cycle = tick % 110;
     if (cycle < 28) {
-      const mx = 165 - cycle * 4.2;
-      const my = 6 + cycle * 1.4;
-      lpx(ctx, mx, my, 2, 2, '#ffffff');
-      lpx(ctx, mx + 2, my - 1, 2, 1, '#fef08a');
-      lpx(ctx, mx + 5, my - 2, 2, 1, '#a5f3fc');
+      const mx = 330 - cycle * 6.5;
+      const my = 10 + cycle * 2.0;
+      lpx(ctx, mx, my, 3, 2, '#ffffff');
+      lpx(ctx, mx + 3, my - 1, 3, 1, '#fef08a');
+      lpx(ctx, mx + 7, my - 2, 3, 1, '#a5f3fc');
     }
     const cycle2 = (tick + 55) % 130;
     if (cycle2 < 24) {
-      const mx = 110 - cycle2 * 3.8;
-      const my = 10 + cycle2 * 1.2;
-      lpx(ctx, mx, my, 2, 1, '#fef08a');
-      lpx(ctx, mx + 3, my - 1, 2, 1, '#e879f9');
+      const mx = 220 - cycle2 * 5.8;
+      const my = 16 + cycle2 * 1.8;
+      lpx(ctx, mx, my, 2, 2, '#fef08a');
+      lpx(ctx, mx + 3, my - 1, 3, 1, '#e879f9');
     }
   }
 

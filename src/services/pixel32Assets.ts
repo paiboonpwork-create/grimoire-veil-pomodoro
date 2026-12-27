@@ -250,6 +250,40 @@ export function getVillageSprite(kind: VillagePropKind): HTMLImageElement | null
   return getPixel32Image(`props/${kind}.png`);
 }
 
+export type Pixel32BackgroundId =
+  | 'village'
+  | 'ch1_battle'
+  | 'ch2_battle'
+  | 'ch3_battle'
+  | 'ch4_battle'
+  | 'ch5_battle'
+  | 'ch6_battle'
+  | 'ch7_battle'
+  | 'ch8_battle'
+  | 'ch9_battle'
+  | 'ch10_battle'
+  | 'raid_arena'
+  | 'endless_tower';
+
+export function resolveBattleBackgroundId(
+  chapterId: number,
+  options?: {
+    isVillage?: boolean;
+    isEndless?: boolean;
+    isRaid?: boolean;
+  }
+): Pixel32BackgroundId {
+  if (options?.isVillage) return 'village';
+  if (options?.isRaid) return 'raid_arena';
+  if (options?.isEndless) return 'endless_tower';
+  const ch = Math.max(1, Math.min(10, Math.floor(chapterId || 1)));
+  return `ch${ch}_battle` as Pixel32BackgroundId;
+}
+
+export function getBattleBackground(bgId: Pixel32BackgroundId): HTMLImageElement | null {
+  return getPixel32Image(`backgrounds/${bgId}.png`);
+}
+
 export function getClassVfxKind(classId: MageClassId): Pixel32VfxKind {
   switch (classId) {
     case 'pyromancer':
@@ -399,6 +433,11 @@ export function preloadCorePixel32Assets(
   getTileSprite(getChapterGroundTile(chapterId, true));
   getTileSprite(getChapterGroundTile(chapterId, false));
   getTileSprite('cobblestone');
+
+  getBattleBackground('village');
+  getBattleBackground(resolveBattleBackgroundId(chapterId));
+  getBattleBackground('raid_arena');
+  getBattleBackground('endless_tower');
 
   const coreVfx: Pixel32VfxKind[] = [
     getClassVfxKind(classId),

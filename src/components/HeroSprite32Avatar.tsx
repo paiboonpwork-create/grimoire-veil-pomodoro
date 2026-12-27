@@ -34,9 +34,11 @@ export const HeroSprite32Avatar: React.FC<HeroSprite32AvatarProps> = ({
       const sheet = getHeroSpriteSheet(classId, rank);
       ctx.clearRect(0, 0, 64, 64);
       ctx.imageSmoothingEnabled = false;
-      if (sheet) {
+      if (sheet && sheet.naturalWidth > 0 && sheet.naturalHeight > 0) {
         const frame = Math.floor(tick / 10) % 6;
-        ctx.drawImage(sheet, frame * 32, row * 32, 32, 32, 0, 0, 64, 64);
+        const srcW = Math.max(1, Math.floor(sheet.naturalWidth / 6));
+        const srcH = Math.max(1, Math.floor(sheet.naturalHeight / 3));
+        ctx.drawImage(sheet, frame * srcW, row * srcH, srcW, srcH, 0, 0, 64, 64);
       }
       rafId = window.requestAnimationFrame(render);
     };
