@@ -1234,16 +1234,30 @@ export function pickRandomJourneyQuest(recentQuestIds: string[] = []): ActiveJou
 }
 
 function rollExpeditionGearDrop(state: GameState): ArmoryItem | null {
+  const lvl = Math.max(1, state.level || 1);
+  const itemPowerPct = (it: ArmoryItem) => Math.round((it.xpBonus + it.dmgBonus + it.shardBonus) * 100);
+  const canDropAtLevel = (it: ArmoryItem): boolean => {
+    const pwr = itemPowerPct(it);
+    if (lvl < 5) return (it.rarity === 'COMMON' || it.rarity === 'RARE') && pwr <= 45;
+    if (lvl < 10) return it.rarity !== 'LEGENDARY' && pwr <= 68;
+    if (lvl < 18) return pwr <= 88;
+    return true;
+  };
+
   const unownedExpedition = ARMORY_ITEMS.filter(
-    (item) => item.source === 'expedition' && !state.ownedItems.includes(item.id)
+    (item) => item.source === 'expedition' && !state.ownedItems.includes(item.id) && canDropAtLevel(item)
   );
   const unownedShop = ARMORY_ITEMS.filter(
-    (item) => item.source === 'shop' && !state.ownedItems.includes(item.id)
+    (item) =>
+      item.source === 'shop' &&
+      !state.ownedItems.includes(item.id) &&
+      canDropAtLevel(item) &&
+      (item.unlockType !== 'level' || lvl >= Number(item.unlockValue || 1))
   );
 
-  // Prioritize the 24 exclusive Journey-Drop weapons/armor/relics, with a chance to also discover unowned shop gear
+  // Prioritize exclusive Journey-Drop weapons/armor/relics, with a chance to also discover level-appropriate shop gear
   const pool =
-    unownedExpedition.length > 0 && (unownedShop.length === 0 || Math.random() < 0.82)
+    unownedExpedition.length > 0 && (unownedShop.length === 0 || Math.random() < 0.85)
       ? unownedExpedition
       : unownedShop.length > 0
         ? unownedShop
@@ -1252,12 +1266,11 @@ function rollExpeditionGearDrop(state: GameState): ArmoryItem | null {
   if (pool.length === 0) return null;
 
   // Weight rarity smoothly by player level
-  const lvl = state.level || 1;
   const weightFor = (rarity: ArmoryItem['rarity']): number => {
-    if (rarity === 'COMMON') return lvl >= 6 ? 12 : 34;
-    if (rarity === 'RARE') return lvl >= 6 ? 30 : 42;
-    if (rarity === 'EPIC') return lvl >= 5 ? 36 : 18;
-    return lvl >= 7 ? 24 : lvl >= 4 ? 11 : 5; // LEGENDARY
+    if (rarity === 'COMMON') return lvl >= 8 ? 8 : 34;
+    if (rarity === 'RARE') return lvl >= 10 ? 24 : 46;
+    if (rarity === 'EPIC') return lvl >= 12 ? 40 : 24;
+    return lvl >= 18 ? 28 : 14; // LEGENDARY (only in pool at Lv.10+)
   };
 
   const totalWeight = pool.reduce((sum, item) => sum + weightFor(item.rarity), 0);

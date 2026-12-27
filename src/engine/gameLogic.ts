@@ -889,6 +889,17 @@ export function isItemUnlocked(item: ArmoryItem, state: GameState): boolean {
   return false;
 }
 
+export function isShopItemPurchasable(item: ArmoryItem, state: GameState): boolean {
+  if (item.source !== 'shop') return false;
+  if (item.unlockType === 'level') {
+    return state.level >= Number(item.unlockValue || 1);
+  }
+  if (item.unlockType === 'boss' && item.unlockValue) {
+    return state.defeatedBossIds.includes(String(item.unlockValue));
+  }
+  return true;
+}
+
 export function calculateSessionRewards(
   state: GameState,
   minutes: number,

@@ -392,7 +392,9 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
               filteredItems.map((item) => {
                 const owned = isOwned(item);
                 const isEq = state.equippedSlots[item.slot] === item.id;
-                const canBuy = item.source === 'shop' && !owned && state.shards >= (item.cost || 0);
+                const shopLevelLocked =
+                  item.source === 'shop' && item.unlockType === 'level' && state.level < Number(item.unlockValue || 1);
+                const canBuy = item.source === 'shop' && !owned && !shopLevelLocked && state.shards >= (item.cost || 0);
                 const slotLabel = getSlotLabel(item.slot);
                 const itemLoc = localizeArmoryItem(item, lang);
                 const itemSetDef = item.setId ? ARMORY_SETS.find((s) => s.id === item.setId) || null : null;
@@ -574,20 +576,39 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                           {tx(lang, 'สวมใส่', 'Equip')}
                         </button>
                       ) : item.source === 'shop' ? (
-                        <button
-                          disabled={!canBuy}
-                          onClick={() => onBuyItem(item)}
-                          style={{
-                            padding: '5px 9px',
-                            borderRadius: 8,
-                            background: canBuy ? 'var(--chip-gold-active-bg)' : 'var(--chip-muted-bg)',
-                            color: canBuy ? 'var(--chip-gold-active-text)' : 'var(--text-muted)',
-                            fontSize: 10.5,
-                            fontWeight: 700,
-                          }}
-                        >
-                          {item.cost} ✦
-                        </button>
+                        shopLevelLocked ? (
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 3,
+                              padding: '4px 8px',
+                              borderRadius: 8,
+                              background: 'var(--chip-muted-bg)',
+                              color: 'var(--text-muted)',
+                              fontSize: 9.5,
+                              fontWeight: 700,
+                            }}
+                          >
+                            <Icon name="lock" size={10} />
+                            Lv.{item.unlockValue} · {item.cost}✦
+                          </span>
+                        ) : (
+                          <button
+                            disabled={!canBuy}
+                            onClick={() => onBuyItem(item)}
+                            style={{
+                              padding: '5px 9px',
+                              borderRadius: 8,
+                              background: canBuy ? 'var(--chip-gold-active-bg)' : 'var(--chip-muted-bg)',
+                              color: canBuy ? 'var(--chip-gold-active-text)' : 'var(--text-muted)',
+                              fontSize: 10.5,
+                              fontWeight: 700,
+                            }}
+                          >
+                            {item.cost} ✦
+                          </button>
+                        )
                       ) : (
                         <span
                           style={{

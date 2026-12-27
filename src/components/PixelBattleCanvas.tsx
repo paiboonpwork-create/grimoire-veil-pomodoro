@@ -413,6 +413,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         : 'town_idle';
     let phaseTimer = 0;
     let travelFramesUntilEvent = 320;
+    let villageStopCooldownEvents = 3;
     let villageAnchorX = VILLAGE_REST_X;
     let heroHp = calcHeroMaxHp();
     let skirmishWins = 0;
@@ -1042,21 +1043,24 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           if (!curQuestProp) {
             travelFramesUntilEvent -= 1;
             if (travelFramesUntilEvent <= 0) {
-              const needHeal = heroHp <= maxHp * 0.38;
+              const needHeal = heroHp <= maxHp * 0.30;
               const curMana = propsRef.current.heroMana ?? 100;
               const curMaxMana = Math.max(1, propsRef.current.heroMaxMana ?? 100);
               const manaRatio = curMana / curMaxMana;
               const fountainChance = manaRatio < 0.5 ? 0.38 : manaRatio < 0.9 ? 0.24 : 0.14;
+              const canRandomVillage = villageStopCooldownEvents <= 0 && heroHp < maxHp * 0.85;
               const roll = Math.random();
               if (needHeal) {
                 phase = 'village_stop';
                 phaseTimer = 0;
+                villageStopCooldownEvents = 5;
                 villageAnchorX = LOGICAL_W + 148;
                 latestLogTh = '🏡 เจอหมู่บ้านข้างทาง! กำลังแวะพักเติมพลัง...';
                 latestLogEn = '🏡 Spotted a roadside village! Stopping to rest...';
                 pushHud();
               } else if (sessionBossOutcome === 'won' && roll < 0.7) {
                 // Post-Boss Victory Patrol: discover roadside Treasure/Shrine/Merchant Loot Assets!
+                villageStopCooldownEvents = Math.max(0, villageStopCooldownEvents - 1);
                 activeLootDef = LOOT_ASSETS[Math.floor(Math.random() * LOOT_ASSETS.length)];
                 lootPropKind = activeLootDef.prop;
                 lootTitleTh = activeLootDef.th;
@@ -1068,21 +1072,24 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 latestLogEn = `🎁 Discovered ${lootTitleEn} on the road! Collecting loot...`;
                 pushHud();
               } else if (roll < fountainChance) {
+                villageStopCooldownEvents = Math.max(0, villageStopCooldownEvents - 1);
                 phase = 'fountain_rest';
                 phaseTimer = 0;
                 fountainX = LOGICAL_W + 60;
                 latestLogTh = '⛲ พบน้ำพุแห่งเวทย์มนตร์ข้างทาง! กำลังแวะเติมมานา...';
                 latestLogEn = '⛲ Spotted a Magic Fountain! Stopping to restore Mana...';
                 pushHud();
-              } else if (roll < fountainChance + 0.18) {
+              } else if (canRandomVillage && roll < fountainChance + 0.06) {
                 phase = 'village_stop';
                 phaseTimer = 0;
+                villageStopCooldownEvents = 5;
                 villageAnchorX = LOGICAL_W + 148;
                 latestLogTh = '🏡 เจอหมู่บ้านข้างทาง! กำลังแวะพักเติมพลัง...';
                 latestLogEn = '🏡 Spotted a roadside village! Stopping to rest...';
                 pushHud();
               } else if (sessionBossOutcome === 'won') {
                 // Peaceful patrol after winning: pick another loot asset instead of heavy combat
+                villageStopCooldownEvents = Math.max(0, villageStopCooldownEvents - 1);
                 activeLootDef = LOOT_ASSETS[Math.floor(Math.random() * LOOT_ASSETS.length)];
                 lootPropKind = activeLootDef.prop;
                 lootTitleTh = activeLootDef.th;
@@ -1094,6 +1101,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 latestLogEn = `🎁 Discovered ${lootTitleEn} on the road! Collecting loot...`;
                 pushHud();
               } else {
+                villageStopCooldownEvents = Math.max(0, villageStopCooldownEvents - 1);
                 pickRoadsideMonster();
                 phase = 'skirmish';
                 phaseTimer = 0;

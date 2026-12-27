@@ -1580,7 +1580,15 @@ export function App() {
   };
 
   const handleBuyItem = (item: ArmoryItem) => {
-    if (!item.cost || state.shards < item.cost || state.ownedItems.includes(item.id)) return;
+    if (!item.cost || state.ownedItems.includes(item.id)) return;
+    if (item.unlockType === 'level' && state.level < Number(item.unlockValue || 1)) {
+      showToast(
+        tx(lang, `ปลดล็อกให้ซื้อได้เมื่อถึงเลเวล ${item.unlockValue}`, `Unlocks for purchase at Lv.${item.unlockValue}`),
+        'lock'
+      );
+      return;
+    }
+    if (state.shards < item.cost) return;
     setState((prev) => ({
       ...prev,
       shards: prev.shards - (item.cost || 0),
