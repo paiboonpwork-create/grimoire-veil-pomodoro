@@ -2,6 +2,7 @@ import {
   getActivePetBonuses,
   getEnhancementMultiplier,
   getEquippedTitleDef,
+  getTodayDailyDungeon,
   getVillageBonuses,
 } from '../data/expansionData';
 import {
@@ -11,6 +12,7 @@ import {
   ENEMY_IMAGES,
   FOCUS_CATEGORIES,
   MAGE_CLASSES,
+  NEUTRAL_SPELLS,
   POTIONS,
 } from '../data/gameData';
 import {
@@ -48,6 +50,7 @@ import type {
   ItemSlot,
   MageClass,
   MageClassId,
+  NeutralSpellId,
   PotionId,
   RaidBossId,
   SessionRewardPreview,
@@ -293,6 +296,11 @@ export function createInitialState(): GameState {
       night_owl_curse: 0,
       mimic_whisper: 0,
       reality_glitch: 0,
+      neutral_bolt: 0,
+      neutral_nova: 0,
+      neutral_starfall: 0,
+      neutral_prism: 0,
+      neutral_eclipse: 0,
     },
     totalMinutes: 0,
     totalSessions: 0,
@@ -381,6 +389,7 @@ export function createInitialState(): GameState {
     armedDailyDungeonTier: null,
     demoFastMode: false,
     armedSpellSlot: 'none',
+    armedSpellSlots: [],
     tasks: [
       {
         id: 'starter_task_1',
@@ -490,6 +499,17 @@ function normalizeAndMigrate(rawObj: Record<string, unknown>): GameState {
   // Migrate legacy activeSpellArmed boolean -> armedSpellSlot
   if (rawObj.activeSpellArmed === true && !rawObj.armedSpellSlot) {
     merged.armedSpellSlot = 'basic';
+  }
+  const rawSlots = Array.isArray(rawObj.armedSpellSlots)
+    ? (rawObj.armedSpellSlots as SpellSlot[]).filter((sl) => sl && sl !== 'none').slice(0, MAX_ARMED_SPELLS)
+    : [];
+  if (rawSlots.length > 0) {
+    merged.armedSpellSlots = Array.from(new Set(rawSlots));
+    merged.armedSpellSlot = merged.armedSpellSlots[0];
+  } else if (merged.armedSpellSlot && merged.armedSpellSlot !== 'none') {
+    merged.armedSpellSlots = [merged.armedSpellSlot];
+  } else {
+    merged.armedSpellSlots = [];
   }
 
   // Migrate v2 single equippedItemId into appropriate slot
@@ -644,24 +664,49 @@ export function getMageClass(id: MageClassId): MageClass {
   return MAGE_CLASSES.find((c) => c.id === id) || MAGE_CLASSES[0];
 }
 
+export const MAX_ARMED_SPELLS = 3;
+
+export function isNeutralSpellSlot(slot: SpellSlot): slot is NeutralSpellId {
+  return (
+    slot === 'neutral_bolt' ||
+    slot === 'neutral_nova' ||
+    slot === 'neutral_starfall' ||
+    slot === 'neutral_prism' ||
+    slot === 'neutral_eclipse'
+  );
+}
+
+export function getArmedSpellSlots(state: Pick<GameState, 'armedSpellSlot' | 'armedSpellSlots'>): SpellSlot[] {
+  if (Array.isArray(state.armedSpellSlots) && state.armedSpellSlots.length > 0) {
+    return Array.from(new Set(state.armedSpellSlots.filter((sl) => sl && sl !== 'none'))).slice(0, MAX_ARMED_SPELLS);
+  }
+  return state.armedSpellSlot && state.armedSpellSlot !== 'none' ? [state.armedSpellSlot] : [];
+}
+
 export function getSpellCost(cls: MageClass, slot: SpellSlot, level: number, rank: ClassRank = 1): number {
   if (slot === 'none') return 0;
+  const neutralCfg = NEUTRAL_SPELLS.find((n) => n.id === slot);
   const rankSkills = getClassRankSkills(cls.id);
-  let cost =
-    slot === 'ultimate'
+  let cost = neutralCfg
+    ? neutralCfg.manaCost
+    : slot === 'ultimate'
       ? cls.ultimateSpell.manaCost
       : slot === 'rank2'
         ? rankSkills.rank2Active.manaCost
         : slot === 'rank3'
           ? rankSkills.rank3Active.manaCost
           : cls.activeSpell.manaCost;
-  if (cls.id === 'stormcaller' && level >= 3) cost = Math.max(15, cost - 10);
-  if (cls.id === 'hydromancer') cost = Math.max(15, Math.round(cost * 0.8));
+  if (cls.id === 'stormcaller' && level >= 3) cost = Math.max(12, cost - 10);
+  if (cls.id === 'hydromancer') cost = Math.max(12, Math.round(cost * 0.8));
   const evo = getActiveEvolution(cls, rank);
   if (evo && evo.manaCostDiscount > 0) {
-    cost = Math.max(15, Math.round(cost * (1 - evo.manaCostDiscount)));
+    cost = Math.max(12, Math.round(cost * (1 - evo.manaCostDiscount)));
   }
   return cost;
+}
+
+export function getCombinedSpellCost(cls: MageClass, slots: SpellSlot[], level: number, rank: ClassRank = 1): number {
+  return slots.reduce((sum, sl) => sum + getSpellCost(cls, sl, level, rank), 0);
 }
 
 export function getActiveSpellCost(cls: MageClass, level: number, rank: ClassRank = 1): number {
@@ -904,7 +949,7 @@ export function calculateSessionRewards(
   state: GameState,
   minutes: number,
   categoryId: FocusCategoryId,
-  spellSlot: SpellSlot = state.armedSpellSlot,
+  spellSlotInput: SpellSlot | SpellSlot[] = getArmedSpellSlots(state),
   potionId: PotionId | null = state.armedPotionId,
   rollRandomCrit = false
 ): SessionRewardPreview {
@@ -1310,7 +1355,37 @@ export function calculateSessionRewards(
   }
 
   // Active Spell I (Basic) or Ultimate Spell II (Lv.5)
-  if (spellSlot === 'basic') {
+  const activeSpellList: SpellSlot[] = Array.isArray(spellSlotInput)
+    ? Array.from(new Set(spellSlotInput.filter((sl) => sl && sl !== 'none'))).slice(0, MAX_ARMED_SPELLS)
+    : spellSlotInput && spellSlotInput !== 'none'
+      ? [spellSlotInput]
+      : [];
+
+  for (let spellIdx = 0; spellIdx < activeSpellList.length; spellIdx++) {
+    const spellSlot = activeSpellList[spellIdx];
+    const comboScale = spellIdx === 0 ? 1 : 0.72;
+    if (isNeutralSpellSlot(spellSlot)) {
+      const nCfg = NEUTRAL_SPELLS.find((n) => n.id === spellSlot);
+      const tRank = Math.max(1, Math.min(3, state.talents?.[spellSlot] || 1));
+      if (nCfg) {
+        const idx = tRank - 1;
+        const dGain = Number((nCfg.dmgMultByRank[idx] * comboScale).toFixed(2));
+        const fGain = Math.round(nCfg.flatDmgByRank[idx] * comboScale);
+        const cGain = Number((nCfg.critByRank[idx] * comboScale).toFixed(2));
+        const xGain = Number((nCfg.xpMultByRank[idx] * comboScale).toFixed(2));
+        dmgMult += dGain;
+        flatDmg += fGain;
+        critChance += cGain;
+        xpMult += xGain;
+        const nName = curLang === 'en' ? nCfg.enName : nCfg.thName;
+        const pList: string[] = [];
+        if (dGain > 0) pList.push(`+${Math.round(dGain * 100)}% ${tx(curLang, 'ดาเมจ', 'DMG')}`);
+        if (fGain > 0) pList.push(`+${fGain} HP`);
+        if (cGain > 0) pList.push(`+${Math.round(cGain * 100)}% ${tx(curLang, 'คริ', 'Crit')}`);
+        if (xGain > 0) pList.push(`+${Math.round(xGain * 100)}% XP`);
+        notes.push(`${nCfg.emoji} ${tx(curLang, 'เวทย์กลาง', 'Neutral')} ${nName} Lv.${tRank}: ${pList.join(' · ')}`);
+      }
+    } else if (spellSlot === 'basic') {
     if (cls.id === 'pyromancer') {
       dmgMult += 0.45;
       notes.push(`✦ เวทย์ ${cls.activeSpell.name}: +45% ดาเมจ`);
@@ -1495,6 +1570,18 @@ export function calculateSessionRewards(
     applyRankEffect(rankSkills.rank3Active.effect);
     const a3 = getRankActiveLabel(rankSkills.rank3Active, curLang);
     notes.push(`👑 ${tx(curLang, 'มหาเวทย์ Rank III', 'Ascended Rank III Spell')} ${a3.name}: ${a3.desc}`);
+  }
+  }
+  if (activeSpellList.length >= 2) {
+    const comboBonus = activeSpellList.length === 3 ? 0.12 : 0.06;
+    dmgMult += comboBonus;
+    notes.push(
+      tx(
+        curLang,
+        `✨ คอมโบเวทย์ผสม (${activeSpellList.length} สกิล): โบนัสดาเมจประสาน +${Math.round(comboBonus * 100)}%`,
+        `✨ Multi-Spell Combo (${activeSpellList.length} Spells): +${Math.round(comboBonus * 100)}% Synergy DMG`
+      )
+    );
   }
 
   // Potion Buffs (scaled by Alchemical Potency talent)
@@ -1716,6 +1803,26 @@ export function calculateSessionRewards(
         )
       );
     }
+  }
+
+  // Active Daily Dungeon Unique Battle Modifier (scales with Normal / Heroic / Mythic tier!)
+  if (state.armedDailyDungeonTier) {
+    const dd = getTodayDailyDungeon();
+    const tierScale =
+      state.armedDailyDungeonTier === 'mythic' ? 1.4 : state.armedDailyDungeonTier === 'heroic' ? 1.2 : 1.0;
+    xpMult += dd.xpBonus * tierScale;
+    dmgMult += dd.dmgBonus * tierScale;
+    shardMult += dd.shardBonus * tierScale;
+    critChance += dd.critBonus * tierScale;
+    bonusManaRestore += Math.round(dd.bonusMana * tierScale);
+    bonusRuneChance = Math.min(1, bonusRuneChance + dd.bonusRuneChance * tierScale);
+    notes.push(
+      tx(
+        curLang,
+        `🏰 บัฟดันเจี้ยนรายวัน (${state.armedDailyDungeonTier.toUpperCase()}): ${dd.modifierTh}`,
+        `🏰 Daily Dungeon Buff (${state.armedDailyDungeonTier.toUpperCase()}): ${dd.modifierEn}`
+      )
+    );
   }
 
   // Random Critical Roll on actual session completion

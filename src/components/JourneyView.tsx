@@ -150,6 +150,61 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
         </button>
       </div>
 
+      {/* Global Active Special Mode Strip: 1-tap instant return to Story Campaign from ANY sub-tab! */}
+      {(state.adventureMode !== 'campaign' || state.armedDailyDungeonTier !== null) && (
+        <div
+          className="surface-card"
+          style={{
+            padding: '8px 11px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            borderColor: state.armedDailyDungeonTier
+              ? 'rgba(168, 85, 247, 0.5)'
+              : state.adventureMode === 'raid'
+                ? 'rgba(244, 63, 94, 0.5)'
+                : 'rgba(56, 189, 248, 0.5)',
+            background: state.armedDailyDungeonTier
+              ? 'rgba(168, 85, 247, 0.1)'
+              : state.adventureMode === 'raid'
+                ? 'rgba(244, 63, 94, 0.1)'
+                : 'rgba(56, 189, 248, 0.1)',
+          }}
+        >
+          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-main)', minWidth: 0 }}>
+            {state.armedDailyDungeonTier
+              ? tx(
+                  lang,
+                  `🏰 โหมดปัจจุบัน: ดันเจี้ยนรายวัน (${state.armedDailyDungeonTier.toUpperCase()})`,
+                  `🏰 Active: Daily Dungeon (${state.armedDailyDungeonTier.toUpperCase()})`
+                )
+              : state.adventureMode === 'raid'
+                ? tx(lang, '🔥 โหมดปัจจุบัน: World Raid Boss', '🔥 Active: World Raid Boss')
+                : tx(lang, `∞ โหมดปัจจุบัน: หอคอยอนันต์ (ชั้น ${state.endlessFloor})`, `∞ Active: Endless Tower (F${state.endlessFloor})`)}
+          </div>
+          <button
+            id="journeyQuickBackToStoryBtn"
+            onClick={() => {
+              onSelectAdventureMode('campaign');
+              setViewMode('campaign');
+            }}
+            style={{
+              fontSize: 10.5,
+              fontWeight: 800,
+              padding: '5px 10px',
+              borderRadius: 999,
+              flexShrink: 0,
+              background: 'var(--chip-gold-active-bg)',
+              color: 'var(--chip-gold-active-text)',
+              border: '1px solid var(--chip-gold-border)',
+            }}
+          >
+            {tx(lang, '← กลับโหมดเนื้อเรื่อง', '← Back to Story')}
+          </button>
+        </div>
+      )}
+
       {viewMode === 'daily_village' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <DailyDungeonCard

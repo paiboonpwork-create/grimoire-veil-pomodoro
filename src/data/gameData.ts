@@ -4416,6 +4416,143 @@ export const TALENTS: TalentDef[] = [
     isExotic: true,
     emoji: '🌀',
   },
+
+  // ---- UNIVERSAL NEUTRAL MAGIC ACTIVE SPELLS (USABLE BY ALL 20 CLASSES) ----
+  {
+    id: 'neutral_bolt',
+    name: 'Arcane Missile Barrage',
+    thName: 'ศรเวทย์อาร์เคน (เวทย์กลาง)',
+    desc: 'สกิลโจมตีเวทย์กลาง (18 MP · ทุกอาชีพใช้ได้): ยิงลำแสงอาร์เคน เพิ่มดาเมจ +18%/26%/34% และ +8/14/20 ดาเมจคงที่',
+    maxRank: 3,
+    icon: 'zap',
+    branch: 'neutral',
+    tier: 1,
+    emoji: '💠',
+  },
+  {
+    id: 'neutral_nova',
+    name: 'Aether Nova Pulse',
+    thName: 'คลื่นระเบิดอีเธอร์ (เวทย์กลาง)',
+    desc: 'สกิลโจมตีเวทย์กลาง (32 MP · ทุกอาชีพใช้ได้): ปล่อยคลื่นกระแทกไร้ธาตุ +26%/36%/46% ดาเมจ และ +10%/16%/22% คริติคอล',
+    maxRank: 3,
+    icon: 'sparkles',
+    branch: 'neutral',
+    tier: 2,
+    requires: ['neutral_bolt'],
+    emoji: '🌌',
+  },
+  {
+    id: 'neutral_starfall',
+    name: 'Starfall Singularity',
+    thName: 'ฝนดาราไร้ธาตุ (เวทย์กลาง)',
+    desc: 'สกิลโจมตีเวทย์กลางขั้นสูง (48 MP · ทุกอาชีพใช้ได้): อัญเชิญฝนดาราไร้ธาตุ +38%/50%/64% ดาเมจ, +16/26/36 คงที่ และ +8%/12%/16% XP',
+    maxRank: 3,
+    icon: 'star',
+    branch: 'neutral',
+    tier: 3,
+    requires: ['neutral_nova'],
+    emoji: '🌠',
+  },
+  {
+    id: 'neutral_prism',
+    name: 'Prismatic Pillar Ray',
+    thName: 'เสาแสงปริซึมไร้ธาตุ (เวทย์กลาง)',
+    desc: 'สกิลโจมตีเวทย์กลางขั้น 4 (58 MP · ทุกอาชีพใช้ได้): ปลดปล่อยเสาแสงปริซึมเจ็ดสีทะลวงเกราะ +48%/62%/78% ดาเมจ, +22/34/46 คงที่, +10%/15%/20% คริ และ +10%/14%/18% XP',
+    maxRank: 3,
+    icon: 'sun',
+    branch: 'neutral',
+    tier: 4,
+    requires: ['neutral_starfall'],
+    emoji: '🌈',
+  },
+  {
+    id: 'neutral_eclipse',
+    name: 'Void Eclipse Cataclysm',
+    thName: 'หลุมดำสุริยคราสมิติ (เวทย์กลาง)',
+    desc: 'มหาเวทย์กลางขั้นสูงสุด (70 MP · ทุกอาชีพใช้ได้): เปิดหลุมดำสุริยคราสกลืนมิติ +60%/78%/96% ดาเมจ, +30/45/60 คงที่, +14%/20%/26% คริ และ +14%/20%/26% XP',
+    maxRank: 3,
+    icon: 'infinity',
+    branch: 'neutral',
+    tier: 5,
+    requires: ['neutral_prism'],
+    emoji: '🌑',
+  },
+];
+
+export interface NeutralSpellConfig {
+  id: 'neutral_bolt' | 'neutral_nova' | 'neutral_starfall' | 'neutral_prism' | 'neutral_eclipse';
+  thName: string;
+  enName: string;
+  manaCost: number;
+  dmgMultByRank: [number, number, number];
+  flatDmgByRank: [number, number, number];
+  critByRank: [number, number, number];
+  xpMultByRank: [number, number, number];
+  emoji: string;
+  accent: string;
+}
+
+export const NEUTRAL_SPELLS: NeutralSpellConfig[] = [
+  {
+    id: 'neutral_bolt',
+    thName: 'ศรเวทย์อาร์เคน',
+    enName: 'Arcane Missile Barrage',
+    manaCost: 18,
+    dmgMultByRank: [0.18, 0.26, 0.34],
+    flatDmgByRank: [8, 14, 20],
+    critByRank: [0, 0, 0],
+    xpMultByRank: [0, 0, 0],
+    emoji: '💠',
+    accent: '#38bdf8',
+  },
+  {
+    id: 'neutral_nova',
+    thName: 'คลื่นระเบิดอีเธอร์',
+    enName: 'Aether Nova Pulse',
+    manaCost: 32,
+    dmgMultByRank: [0.26, 0.36, 0.46],
+    flatDmgByRank: [0, 0, 0],
+    critByRank: [0.1, 0.16, 0.22],
+    xpMultByRank: [0, 0, 0],
+    emoji: '🌌',
+    accent: '#c084fc',
+  },
+  {
+    id: 'neutral_starfall',
+    thName: 'ฝนดาราไร้ธาตุ',
+    enName: 'Starfall Singularity',
+    manaCost: 48,
+    dmgMultByRank: [0.38, 0.5, 0.64],
+    flatDmgByRank: [16, 26, 36],
+    critByRank: [0.06, 0.1, 0.14],
+    xpMultByRank: [0.08, 0.12, 0.16],
+    emoji: '🌠',
+    accent: '#fbbf24',
+  },
+  {
+    id: 'neutral_prism',
+    thName: 'เสาแสงปริซึมไร้ธาตุ',
+    enName: 'Prismatic Pillar Ray',
+    manaCost: 58,
+    dmgMultByRank: [0.48, 0.62, 0.78],
+    flatDmgByRank: [22, 34, 46],
+    critByRank: [0.1, 0.15, 0.2],
+    xpMultByRank: [0.1, 0.14, 0.18],
+    emoji: '🌈',
+    accent: '#2dd4bf',
+  },
+  {
+    id: 'neutral_eclipse',
+    thName: 'หลุมดำสุริยคราสมิติ',
+    enName: 'Void Eclipse Cataclysm',
+    manaCost: 70,
+    dmgMultByRank: [0.6, 0.78, 0.96],
+    flatDmgByRank: [30, 45, 60],
+    critByRank: [0.14, 0.2, 0.26],
+    xpMultByRank: [0.14, 0.2, 0.26],
+    emoji: '🌑',
+    accent: '#e879f9',
+  },
 ];
 
 export const FOCUS_CATEGORIES: { id: FocusCategoryId; label: string; en: string }[] = [

@@ -53,6 +53,22 @@ export function resolveSpellChoreography(
   slot: SpellSlot,
   rank: ClassRank
 ): { kind: SpellChoreographyKind; motion: HeroCastMotion; duration: number; impactFrame: number; tier: 0 | 1 | 2 | 3 | 4 } {
+  if (slot === 'neutral_bolt') {
+    return { kind: 'aether_beam', motion: 'recoil', duration: 30, impactFrame: 13, tier: 1 };
+  }
+  if (slot === 'neutral_nova') {
+    return { kind: 'sonic_waves', motion: 'normal', duration: 36, impactFrame: 16, tier: 2 };
+  }
+  if (slot === 'neutral_starfall') {
+    return { kind: 'meteor_rain', motion: 'levitate', duration: 42, impactFrame: 19, tier: 3 };
+  }
+  if (slot === 'neutral_prism') {
+    return { kind: 'holy_pillar', motion: 'levitate', duration: 44, impactFrame: 20, tier: 3 };
+  }
+  if (slot === 'neutral_eclipse') {
+    return { kind: 'void_singularity', motion: 'levitate', duration: 48, impactFrame: 22, tier: 4 };
+  }
+
   const tier: 0 | 1 | 2 | 3 | 4 =
     slot === 'rank3' ? 4 : slot === 'ultimate' ? 3 : slot === 'rank2' ? 2 : slot === 'basic' ? 1 : 0;
 

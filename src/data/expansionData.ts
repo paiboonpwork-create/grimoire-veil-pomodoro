@@ -370,6 +370,14 @@ export interface DailyDungeonDef {
   accent: string;
   icon: string;
   featuredDropIds: string[];
+  modifierTh: string;
+  modifierEn: string;
+  xpBonus: number;
+  dmgBonus: number;
+  shardBonus: number;
+  critBonus: number;
+  bonusMana: number;
+  bonusRuneChance: number;
 }
 
 export const DAILY_DUNGEONS: DailyDungeonDef[] = [
@@ -385,6 +393,14 @@ export const DAILY_DUNGEONS: DailyDungeonDef[] = [
     accent: '#fbbf24',
     icon: 'flame',
     featuredDropIds: ['wyrmking_halberd_staff', 'celestial_dragon_plate', 'astraldawn_heart'],
+    modifierTh: 'ดาราจักรเสริมพลัง: +25% XP & +20% DMG',
+    modifierEn: 'Astral Surge: +25% XP & +20% DMG',
+    xpBonus: 0.25,
+    dmgBonus: 0.2,
+    shardBonus: 0.1,
+    critBonus: 0,
+    bonusMana: 0,
+    bonusRuneChance: 0.15,
   },
   {
     dayOfWeek: 1, // Monday
@@ -398,6 +414,14 @@ export const DAILY_DUNGEONS: DailyDungeonDef[] = [
     accent: '#f59e0b',
     icon: 'coins',
     featuredDropIds: ['vaultbreaker_scepter', 'gilded_vault_coat', 'mimic_royal_signet'],
+    modifierTh: 'คลังทองคำทวีคูณ: +45% Shards & +10% Crit',
+    modifierEn: 'Golden Hoard: +45% Shards & +10% Crit',
+    xpBonus: 0.1,
+    dmgBonus: 0.1,
+    shardBonus: 0.45,
+    critBonus: 0.1,
+    bonusMana: 0,
+    bonusRuneChance: 0.1,
   },
   {
     dayOfWeek: 2, // Tuesday
@@ -411,6 +435,14 @@ export const DAILY_DUNGEONS: DailyDungeonDef[] = [
     accent: '#38bdf8',
     icon: 'hammer',
     featuredDropIds: ['runeforge_warhammer_wand', 'titanstone_bulwark_robe', 'runecore_prism'],
+    modifierTh: 'เตาหลอมหินรูน: +35% โอกาสดรอปหินรูน & +20% DMG',
+    modifierEn: 'Runic Resonance: +35% Bonus Rune Chance & +20% DMG',
+    xpBonus: 0.1,
+    dmgBonus: 0.2,
+    shardBonus: 0.15,
+    critBonus: 0,
+    bonusMana: 0,
+    bonusRuneChance: 0.35,
   },
   {
     dayOfWeek: 3, // Wednesday
@@ -424,6 +456,14 @@ export const DAILY_DUNGEONS: DailyDungeonDef[] = [
     accent: '#10b981',
     icon: 'leaf',
     featuredDropIds: ['myconid_spore_staff', 'emerald_mycelium_cloak', 'alchemist_spore_vial'],
+    modifierTh: 'ละอองสปอร์ฟื้นฟู: ฟื้น +20 MP & +25% XP',
+    modifierEn: 'Spore Tide: +20 MP Restore & +25% XP',
+    xpBonus: 0.25,
+    dmgBonus: 0.1,
+    shardBonus: 0.1,
+    critBonus: 0,
+    bonusMana: 20,
+    bonusRuneChance: 0.15,
   },
   {
     dayOfWeek: 4, // Thursday
@@ -437,6 +477,14 @@ export const DAILY_DUNGEONS: DailyDungeonDef[] = [
     accent: '#f43f5e',
     icon: 'moon',
     featuredDropIds: ['nosferatu_blood_blade', 'crimson_count_mantle', 'bloodmoon_fang_brooch'],
+    modifierTh: 'จันทราโลหิต: +30% DMG & +18% โอกาสคริติคอล',
+    modifierEn: 'Blood Moon Fury: +30% DMG & +18% Crit Chance',
+    xpBonus: 0.15,
+    dmgBonus: 0.3,
+    shardBonus: 0.1,
+    critBonus: 0.18,
+    bonusMana: 0,
+    bonusRuneChance: 0.15,
   },
   {
     dayOfWeek: 5, // Friday
@@ -450,6 +498,14 @@ export const DAILY_DUNGEONS: DailyDungeonDef[] = [
     accent: '#06b6d4',
     icon: 'waves',
     featuredDropIds: ['hydra_fang_trident', 'abyssal_scale_vestments', 'leviathan_tear_charm'],
+    modifierTh: 'กระแสน้ำลึกอัญมณี: +30% Shards & +20% XP & +12 MP',
+    modifierEn: 'Abyssal Tide: +30% Shards, +20% XP & +12 MP',
+    xpBonus: 0.2,
+    dmgBonus: 0.1,
+    shardBonus: 0.3,
+    critBonus: 0,
+    bonusMana: 12,
+    bonusRuneChance: 0.2,
   },
   {
     dayOfWeek: 6, // Saturday
@@ -463,6 +519,14 @@ export const DAILY_DUNGEONS: DailyDungeonDef[] = [
     accent: '#ef4444',
     icon: 'swords',
     featuredDropIds: ['hellfire_rift_scythe', 'demonlord_obsidian_mail', 'rift_sovereign_eye'],
+    modifierTh: 'รอยแยกจอมมารเดือดพล่าน: +35% DMG & +25% XP',
+    modifierEn: 'Rift Overdrive: +35% DMG & +25% XP',
+    xpBonus: 0.25,
+    dmgBonus: 0.35,
+    shardBonus: 0.15,
+    critBonus: 0.1,
+    bonusMana: 0,
+    bonusRuneChance: 0.25,
   },
 ];
 

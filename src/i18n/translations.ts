@@ -608,6 +608,11 @@ const EN_TALENT_DESC: Record<TalentId, string> = {
   night_owl_curse: 'Exotic: Reacts to real clock! Night (21–05h) +18%/32%/48% XP · Dawn (05–09h) +18%/32%/48% DMG & MP · Day +8–22% Shards.',
   mimic_whisper: 'Exotic: Speak Mimic! 25%/45%/65% chance to DOUBLE Journey Quest rewards + +12–36% Rune Stone drop!',
   reality_glitch: 'Mythic Keystone: Permanent +12% XP/DMG/Shards & 30% Paradox Rift chance (Guaranteed Crit +30 MP +25 Shards + Rune chance)!',
+  neutral_bolt: 'Universal Neutral Attack Spell (18 MP · All Classes): Fires an arcane beam for +18%/26%/34% DMG & +8/14/20 flat DMG.',
+  neutral_nova: 'Universal Neutral Attack Spell (32 MP · All Classes): Unleashes an aether shockwave for +26%/36%/46% DMG & +10%/16%/22% Crit.',
+  neutral_starfall: 'Advanced Neutral Attack Spell (48 MP · All Classes): Calls down starfall meteors for +38%/50%/64% DMG, +16/26/36 flat DMG & +8%/12%/16% XP.',
+  neutral_prism: 'Tier 4 Neutral Attack Spell (58 MP · All Classes): Unleashes a piercing prismatic pillar for +48%/62%/78% DMG, +22/34/46 flat DMG, +10%/15%/20% Crit & +10%/14%/18% XP.',
+  neutral_eclipse: 'Apex Neutral Attack Spell (70 MP · All Classes): Opens a dimensional void eclipse for +60%/78%/96% DMG, +30/45/60 flat DMG, +14%/20%/26% Crit & +14%/20%/26% XP.',
 };
 
 export function localizeTalent(tal: TalentDef, lang: AppLanguage): { name: string; desc: string } {

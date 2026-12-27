@@ -352,6 +352,23 @@ export const DailyDungeonCard: React.FC<DailyDungeonCardProps> = ({
           <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '3px 0 0', lineHeight: 1.4 }}>
             {lang === 'en' ? dungeon.enDesc : dungeon.thDesc}
           </p>
+          <div
+            style={{
+              marginTop: 5,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              fontSize: 10,
+              fontWeight: 800,
+              padding: '2px 8px',
+              borderRadius: 99,
+              background: `${dungeon.accent}1e`,
+              border: `1px solid ${dungeon.accent}55`,
+              color: dungeon.accent,
+            }}
+          >
+            ⚡ {lang === 'en' ? dungeon.modifierEn : dungeon.modifierTh}
+          </div>
         </div>
       </div>
 
@@ -412,23 +429,28 @@ export const DailyDungeonCard: React.FC<DailyDungeonCardProps> = ({
       )}
 
       <div style={{ display: 'flex', gap: 8, marginTop: 11 }}>
-        {isArmed ? (
-          <button onClick={onCancelDailyDungeon} className="btn-subtle" style={{ flex: 1, padding: '9px 12px', fontSize: 11.5 }}>
-            {tx(lang, 'ยกเลิกการเข้าดันเจี้ยนรายวัน', 'Cancel Armed Dungeon')}
-          </button>
-        ) : (
-          <button
-            id="armDailyDungeonBtn"
-            onClick={() => onArmDailyDungeon(selectedTier)}
-            className="btn-gold"
-            style={{ flex: 1, padding: '10px 12px', fontSize: 12 }}
-          >
-            <Icon name="swords" size={15} />
-            <span>
-              {alreadyClearedToday
+        <button
+          id="armDailyDungeonBtn"
+          onClick={() => onArmDailyDungeon(selectedTier)}
+          className="btn-gold"
+          style={{ flex: 1, padding: '10px 12px', fontSize: 11.5 }}
+        >
+          <Icon name="swords" size={14} />
+          <span>
+            {isArmed && state.armedDailyDungeonTier === selectedTier
+              ? tx(lang, `กำลังเตรียมลุย (${tierMeta.thLabel}) · ไปหน้าโฟกัส`, `Armed (${tierMeta.enLabel}) · Go Focus`)
+              : alreadyClearedToday
                 ? tx(lang, `ลงซ้ำระดับ ${tierMeta.thLabel} (+หินรูน)`, `Replay ${tierMeta.enLabel} (+Runes)`)
                 : tx(lang, `เข้าท้าทายระดับ ${tierMeta.thLabel} เลย!`, `Enter ${tierMeta.enLabel} Daily Dungeon!`)}
-            </span>
+          </span>
+        </button>
+        {isArmed && (
+          <button
+            onClick={onCancelDailyDungeon}
+            className="btn-subtle"
+            style={{ padding: '9px 11px', fontSize: 11, flexShrink: 0 }}
+          >
+            {tx(lang, 'กลับเนื้อเรื่อง', 'Story')}
           </button>
         )}
       </div>

@@ -94,6 +94,7 @@ interface PixelBattleCanvasProps {
   totalSeconds?: number;
   isBreak?: boolean;
   armedSpellSlot: SpellSlot;
+  armedSpellSlots?: SpellSlot[];
   themeMode: ThemeMode;
   reduceMotion?: boolean;
   lang?: AppLanguage;
@@ -252,6 +253,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   totalSeconds = 0,
   isBreak = false,
   armedSpellSlot,
+  armedSpellSlots,
   themeMode,
   reduceMotion = false,
   lang = 'th',
@@ -316,6 +318,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     totalSeconds,
     isBreak,
     armedSpellSlot,
+    armedSpellSlots,
     themeMode,
     reduceMotion,
     activeQuestProp,
@@ -344,6 +347,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     totalSeconds,
     isBreak,
     armedSpellSlot,
+    armedSpellSlots,
     themeMode,
     reduceMotion,
     activeQuestProp,
@@ -685,28 +689,44 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       pushHud();
     };
 
+    let castRotationIdx = 0;
     const launchHeroSkirmishSpell = () => {
-      const { mageClass: mc, classRank: rank, heroAttackPower: atk, armedSpellSlot: spell } = propsRef.current;
+      const {
+        mageClass: mc,
+        classRank: rank,
+        heroAttackPower: atk,
+        armedSpellSlot: fallbackSpell,
+        armedSpellSlots: armedSlots,
+      } = propsRef.current;
+      const rotationPool: SpellSlot[] =
+        armedSlots && armedSlots.length > 0
+          ? armedSlots
+          : fallbackSpell !== 'none'
+            ? [fallbackSpell]
+            : ['none'];
+      const spell: SpellSlot = rotationPool[castRotationIdx % rotationPool.length];
+      castRotationIdx += 1;
+
       const pal = getMagePalette64(mc.id);
       const choreo = resolveSpellChoreography(mc.id, spell, rank);
       castAnimFrames = Math.max(22, choreo.duration - 4);
 
       const tierMult =
-        spell === 'rank3'
+        spell === 'rank3' || spell === 'neutral_eclipse'
           ? 1.65
-          : spell === 'ultimate'
-            ? 1.4
-            : spell === 'rank2'
+          : spell === 'ultimate' || spell === 'neutral_starfall' || spell === 'neutral_prism'
+            ? 1.44
+            : spell === 'rank2' || spell === 'neutral_nova'
               ? 1.24
-              : spell === 'basic'
-                ? 1.1
+              : spell === 'basic' || spell === 'neutral_bolt'
+                ? 1.12
                 : 1.0;
       const critChance =
-        spell === 'rank3'
-          ? 0.65
-          : spell === 'ultimate'
+        spell === 'rank3' || spell === 'neutral_eclipse'
+          ? 0.62
+          : spell === 'ultimate' || spell === 'neutral_starfall' || spell === 'neutral_prism'
             ? 0.45
-            : spell === 'rank2'
+            : spell === 'rank2' || spell === 'neutral_nova'
               ? 0.34
               : 0.2 + rank * 0.05;
       const crit = Math.random() < critChance;
@@ -716,20 +736,50 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       );
 
       let bannerText: string | undefined;
+      let castColor = pal.magic;
+      let castCoreColor = pal.magicCore;
+      let castAccentColor = mc.accent;
       if (spell !== 'none') {
         const rs = getClassRankSkills(mc.id);
         if (spell === 'rank3') bannerText = `★ ${rs.rank3Active.enName.toUpperCase()}!`;
         else if (spell === 'rank2') bannerText = `✦ ${rs.rank2Active.enName.toUpperCase()}`;
         else if (spell === 'ultimate') bannerText = `⚡ ${mc.ultimateSpell.name.split('(')[0].trim().toUpperCase()}!`;
+        else if (spell === 'basic' && rotationPool.length > 1) bannerText = `✦ ${mc.activeSpell.name.split('(')[0].trim().toUpperCase()}`;
+        else if (spell === 'neutral_bolt') {
+          bannerText = '⚡ ARCANE BARRAGE';
+          castColor = '#38bdf8';
+          castCoreColor = '#e0f2fe';
+          castAccentColor = '#7dd3fc';
+        } else if (spell === 'neutral_nova') {
+          bannerText = '✦ AETHER NOVA';
+          castColor = '#c084fc';
+          castCoreColor = '#f5f3ff';
+          castAccentColor = '#a855f7';
+        } else if (spell === 'neutral_starfall') {
+          bannerText = '★ STARFALL SINGULARITY!';
+          castColor = '#fbbf24';
+          castCoreColor = '#fef9c3';
+          castAccentColor = '#f59e0b';
+        } else if (spell === 'neutral_prism') {
+          bannerText = '✦ PRISMATIC PILLAR!';
+          castColor = '#2dd4bf';
+          castCoreColor = '#ccfbf1';
+          castAccentColor = '#f472b6';
+        } else if (spell === 'neutral_eclipse') {
+          bannerText = '★ VOID ECLIPSE CATACLYSM!';
+          castColor = '#e879f9';
+          castCoreColor = '#fdf4ff';
+          castAccentColor = '#fbbf24';
+        }
       }
 
       activeCasts.push({
         kind: choreo.kind,
         tier: choreo.tier,
         heroMotion: choreo.motion,
-        color: pal.magic,
-        coreColor: pal.magicCore,
-        accentColor: mc.accent,
+        color: castColor,
+        coreColor: castCoreColor,
+        accentColor: castAccentColor,
         originX: HERO_X,
         originY: HERO_FEET_Y,
         targetX: monsterX,
@@ -941,9 +991,17 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       ) {
         phase = 'stage_boss';
         phaseTimer = 0;
-        monsterSpriteId = getStageEncounterSpriteId(enc);
-        monsterNameTh = enc.thName;
-        monsterNameEn = enc.name;
+        const activeDdTier = propsRef.current.armedDailyDungeonTier;
+        if (activeDdTier && !enc.isRaid && !enc.isEndless) {
+          const dd = getTodayDailyDungeon();
+          monsterSpriteId = dd.bossSpriteId;
+          monsterNameTh = `🏰 ${dd.thName.split(' (')[0]}`;
+          monsterNameEn = `🏰 ${dd.enName.split(' (')[0]}`;
+        } else {
+          monsterSpriteId = getStageEncounterSpriteId(enc);
+          monsterNameTh = enc.thName;
+          monsterNameEn = enc.name;
+        }
         monsterIsStageBoss = true;
         monsterMaxHp = Math.max(1, enc.maxHp);
         monsterHp = Math.max(1, enc.maxHp - curBossDmg);

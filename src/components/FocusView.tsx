@@ -1,19 +1,22 @@
 import React, { useState } from 'react';
 import { getActivePetBonuses, getEquippedTitleDef, getTodayDailyDungeon } from '../data/expansionData';
-import { AMBIENT_SOUNDS, FOCUS_CATEGORIES, POTIONS, type AmbientCategoryId } from '../data/gameData';
+import { AMBIENT_SOUNDS, FOCUS_CATEGORIES, NEUTRAL_SPELLS, POTIONS, type AmbientCategoryId } from '../data/gameData';
 import { getRaidPhaseInfo } from '../data/raidEndlessData';
 import { getClassRankSkills, getRankActiveLabel, getRankPassiveLabel } from '../data/rankSkillsData';
 import {
   calculateSessionRewards,
   formatClock,
   getActiveBossDamage,
+  getArmedSpellSlots,
   getBreakManaRestore,
   getCategoryLabel,
   getClassDisplayInfo,
+  getCombinedSpellCost,
   getCurrentEncounter,
   getEquippedItems,
   getSpellCost,
   getTierMeta,
+  MAX_ARMED_SPELLS,
 } from '../engine/gameLogic';
 import {
   localizeAmbient,
@@ -81,6 +84,7 @@ interface FocusViewProps {
   onTogglePause: () => void;
   onAbandon: () => void;
   onSelectAdventureMode?: (mode: AdventureMode, raidBossId?: RaidBossId) => void;
+  onCancelDailyDungeon?: () => void;
 }
 
 export const FocusView: React.FC<FocusViewProps> = ({
@@ -123,6 +127,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
   onTogglePause,
   onAbandon,
   onSelectAdventureMode,
+  onCancelDailyDungeon,
 }) => {
   const customAmbientTracks = customTracks.filter((t) => t.kind === 'ambient');
   const initialSoundCat: AmbientCategoryId | 'custom' = isCustomAmbientId(state.ambientSound)
@@ -153,16 +158,22 @@ export const FocusView: React.FC<FocusViewProps> = ({
   const rank2Unlocked = classInfo.rank >= 2;
   const ultUnlocked = state.level >= cls.ultimateSpell.unlockLevel;
   const rank3Unlocked = classInfo.rank >= 3;
-  const canCastBasic = state.mana >= basicCost;
-  const canCastRank2 = rank2Unlocked && state.mana >= rank2Cost;
-  const canCastUlt = ultUnlocked && state.mana >= ultCost;
-  const canCastRank3 = rank3Unlocked && state.mana >= rank3Cost;
+
+  const armedSlots = getArmedSpellSlots(state);
+  const totalArmedCost = getCombinedSpellCost(cls, armedSlots, state.level, classInfo.rank);
+  const slotsFull = armedSlots.length >= MAX_ARMED_SPELLS;
+  const isSlotArmed = (s: SpellSlot) => armedSlots.includes(s);
+  const canAddSlot = (cost: number) => !slotsFull && state.mana >= totalArmedCost + cost;
+  const canCastBasic = isSlotArmed('basic') || canAddSlot(basicCost);
+  const canCastRank2 = rank2Unlocked && (isSlotArmed('rank2') || canAddSlot(rank2Cost));
+  const canCastUlt = ultUnlocked && (isSlotArmed('ultimate') || canAddSlot(ultCost));
+  const canCastRank3 = rank3Unlocked && (isSlotArmed('rank3') || canAddSlot(rank3Cost));
 
   const preview = calculateSessionRewards(
     state,
     state.focusMinutes,
     state.focusCategory,
-    state.armedSpellSlot,
+    armedSlots,
     state.armedPotionId,
     false
   );
@@ -177,15 +188,19 @@ export const FocusView: React.FC<FocusViewProps> = ({
 
   // Compact summaries shown on collapsed drawer headers
   const armedSpellLabel =
-    state.armedSpellSlot === 'rank3'
-      ? `👑 ${rank3ActiveLoc.name}`
-      : state.armedSpellSlot === 'ultimate'
-        ? `✦ ${cls.ultimateSpell.name}`
-        : state.armedSpellSlot === 'rank2'
-          ? `✦ ${rank2ActiveLoc.name}`
-          : state.armedSpellSlot === 'basic'
-            ? `✦ ${cls.activeSpell.name}`
-            : null;
+    armedSlots.length === 0
+      ? null
+      : armedSlots.length === 1
+        ? (() => {
+            const s = armedSlots[0];
+            if (s === 'rank3') return `👑 ${rank3ActiveLoc.name}`;
+            if (s === 'ultimate') return `✦ ${cls.ultimateSpell.name}`;
+            if (s === 'rank2') return `✦ ${rank2ActiveLoc.name}`;
+            if (s === 'basic') return `✦ ${cls.activeSpell.name}`;
+            const ns = NEUTRAL_SPELLS.find((n) => n.id === s);
+            return ns ? `⚡ ${lang === 'en' ? ns.enName : ns.thName}` : null;
+          })()
+        : tx(lang, `✦ ${armedSlots.length}/${MAX_ARMED_SPELLS} สกิล (${totalArmedCost} MP)`, `✦ ${armedSlots.length}/${MAX_ARMED_SPELLS} Spells (${totalArmedCost} MP)`);
   const totalPotionCount = POTIONS.reduce((sum, p) => sum + (state.potions[p.id] || 0), 0);
   const armedPotionDef = state.armedPotionId ? POTIONS.find((p) => p.id === state.armedPotionId) : null;
   const armedPotionLabel = armedPotionDef ? localizePotion(armedPotionDef, lang).name : null;
@@ -315,7 +330,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
           <div
             style={{
               marginBottom: 10,
-              padding: '7px 11px',
+              padding: '7px 10px',
               borderRadius: 12,
               background: 'rgba(168, 85, 247, 0.16)',
               border: '1px solid rgba(168, 85, 247, 0.45)',
@@ -326,15 +341,35 @@ export const FocusView: React.FC<FocusViewProps> = ({
               fontSize: 11,
               fontWeight: 700,
               color: '#c084fc',
+              textAlign: 'left',
             }}
           >
-            <span>
-              🏰 {lang === 'en' ? getTodayDailyDungeon().enName : getTodayDailyDungeon().thName} (
-              {state.armedDailyDungeonTier.toUpperCase()})
-            </span>
-            <span style={{ fontSize: 10, color: 'var(--text-gold-accent)' }}>
-              {tx(lang, 'จบโฟกัสรับรางวัลใหญ่!', 'Finish to Clear!')}
-            </span>
+            <div style={{ minWidth: 0 }}>
+              <div>
+                🏰 {lang === 'en' ? getTodayDailyDungeon().enName : getTodayDailyDungeon().thName} (
+                {state.armedDailyDungeonTier.toUpperCase()})
+              </div>
+              <div style={{ fontSize: 10, color: 'var(--text-gold-accent)', marginTop: 1 }}>
+                ⚡ {lang === 'en' ? getTodayDailyDungeon().modifierEn : getTodayDailyDungeon().modifierTh}
+              </div>
+            </div>
+            {onCancelDailyDungeon && !timerRunning && (
+              <button
+                onClick={onCancelDailyDungeon}
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  padding: '4px 8px',
+                  borderRadius: 999,
+                  flexShrink: 0,
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                {tx(lang, 'กลับเนื้อเรื่อง', 'Campaign')}
+              </button>
+            )}
           </div>
         )}
 
@@ -419,6 +454,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
           totalSeconds={totalSeconds}
           isBreak={isBreak}
           armedSpellSlot={state.armedSpellSlot}
+          armedSpellSlots={armedSlots}
           themeMode={state.themeMode}
           reduceMotion={Boolean(state.reduceMotion)}
           lang={lang}
@@ -637,22 +673,20 @@ export const FocusView: React.FC<FocusViewProps> = ({
         )}
       </section>
 
-      {/* Collapsible 1: Class Spells (เวทย์ประจำสาย) */}
+      {/* Collapsible 1: Attack Spells Loadout (เวทย์โจมตี · เลือกได้สูงสุด 3 สกิล) */}
       {!isBreak && (
         <section
           className="surface-card"
           style={{
             padding: openDrawer === 'spells' ? '11px 13px 13px' : '10px 13px',
             borderColor:
-              state.armedSpellSlot === 'rank3'
+              armedSlots.includes('rank3')
                 ? '#f59e0b'
-                : state.armedSpellSlot === 'ultimate'
+                : armedSlots.includes('ultimate')
                   ? 'var(--border-gold)'
-                  : state.armedSpellSlot === 'rank2'
-                    ? 'rgba(167, 139, 250, 0.55)'
-                    : state.armedSpellSlot === 'basic'
-                      ? 'var(--chip-sky-border)'
-                      : 'var(--border-subtle)',
+                  : armedSlots.length > 0
+                    ? 'var(--chip-sky-border)'
+                    : 'var(--border-subtle)',
             display: 'flex',
             flexDirection: 'column',
             gap: 9,
@@ -676,7 +710,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
           >
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 700, color: 'var(--sky)', minWidth: 0 }}>
               <Icon name="wand-2" size={15} style={{ flexShrink: 0 }} />
-              <span style={{ whiteSpace: 'nowrap' }}>{tx(lang, 'เวทย์ประจำสาย', 'Class Spells')}</span>
+              <span style={{ whiteSpace: 'nowrap' }}>{tx(lang, 'เวทย์โจมตี', 'Attack Spells')}</span>
               {armedSpellLabel && (
                 <span
                   style={{
@@ -690,7 +724,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap',
-                    maxWidth: 120,
+                    maxWidth: 140,
                   }}
                 >
                   {armedSpellLabel}
@@ -711,6 +745,47 @@ export const FocusView: React.FC<FocusViewProps> = ({
 
           {openDrawer === 'spells' && (
             <div className="tab-enter" style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 2 }}>
+              {/* Multi-Spell Combo Summary Strip */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  padding: '6px 9px',
+                  borderRadius: 9,
+                  background: 'var(--bg-inset)',
+                  border: '1px solid var(--border-subtle)',
+                  fontSize: 10.5,
+                }}
+              >
+                <span style={{ color: 'var(--text-secondary)', fontWeight: 700 }}>
+                  {tx(
+                    lang,
+                    `ชุดร่ายเวทย์ (${armedSlots.length}/${MAX_ARMED_SPELLS}) · ใช้ ${totalArmedCost} MP${armedSlots.length >= 2 ? ` · คอมโบ +${armedSlots.length === 2 ? 6 : 12}% DMG!` : ''}`,
+                    `Spell Loadout (${armedSlots.length}/${MAX_ARMED_SPELLS}) · ${totalArmedCost} MP${armedSlots.length >= 2 ? ` · Combo +${armedSlots.length === 2 ? 6 : 12}% DMG!` : ''}`
+                  )}
+                </span>
+                {armedSlots.length > 0 && !timerRunning && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectSpellSlot('none')}
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      padding: '2px 7px',
+                      borderRadius: 999,
+                      background: 'var(--bg-surface)',
+                      border: '1px solid var(--border-subtle)',
+                      color: 'var(--text-muted)',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {tx(lang, 'ล้างทั้งหมด', 'Clear')}
+                  </button>
+                )}
+              </div>
+
               {/* Active Rank II / Rank III Passive Strip (when promoted!) */}
               {(rank2Unlocked || rank3Unlocked) && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -750,8 +825,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 className="surface-inset"
                 style={{
                   padding: '8px 10px',
-                  background: state.armedSpellSlot === 'basic' ? 'var(--chip-sky-bg)' : 'var(--bg-inset)',
-                  borderColor: state.armedSpellSlot === 'basic' ? 'var(--chip-sky-border)' : 'var(--border-subtle)',
+                  background: isSlotArmed('basic') ? 'var(--chip-sky-bg)' : 'var(--bg-inset)',
+                  borderColor: isSlotArmed('basic') ? 'var(--chip-sky-border)' : 'var(--border-subtle)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -764,29 +839,27 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 </div>
                 <button
                   id="toggleActiveSpellBtn"
-                  disabled={timerRunning || (!canCastBasic && state.armedSpellSlot !== 'basic')}
-                  onClick={() => onSelectSpellSlot(state.armedSpellSlot === 'basic' ? 'none' : 'basic')}
+                  disabled={timerRunning || !canCastBasic}
+                  onClick={() => onSelectSpellSlot('basic')}
                   style={{
                     padding: '6px 11px',
                     borderRadius: 9,
                     fontSize: 11,
                     fontWeight: 700,
                     flexShrink: 0,
-                    background:
-                      state.armedSpellSlot === 'basic'
-                        ? 'var(--chip-sky-active-bg)'
-                        : canCastBasic
-                          ? 'var(--chip-sky-bg)'
-                          : 'var(--chip-muted-bg)',
-                    color:
-                      state.armedSpellSlot === 'basic'
-                        ? 'var(--chip-sky-active-text)'
-                        : canCastBasic
-                          ? 'var(--chip-sky-text)'
-                          : 'var(--text-muted)',
+                    background: isSlotArmed('basic')
+                      ? 'var(--chip-sky-active-bg)'
+                      : canCastBasic
+                        ? 'var(--chip-sky-bg)'
+                        : 'var(--chip-muted-bg)',
+                    color: isSlotArmed('basic')
+                      ? 'var(--chip-sky-active-text)'
+                      : canCastBasic
+                        ? 'var(--chip-sky-text)'
+                        : 'var(--text-muted)',
                   }}
                 >
-                  {state.armedSpellSlot === 'basic' ? tx(lang, '✦ เตรียมแล้ว', '✦ Armed') : `${basicCost} MP`}
+                  {isSlotArmed('basic') ? tx(lang, '✦ เตรียมแล้ว', '✦ Armed') : `${basicCost} MP`}
                 </button>
               </div>
 
@@ -795,8 +868,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 className="surface-inset"
                 style={{
                   padding: '8px 10px',
-                  background: state.armedSpellSlot === 'rank2' ? 'rgba(139, 92, 246, 0.16)' : 'var(--bg-inset)',
-                  borderColor: state.armedSpellSlot === 'rank2' ? 'rgba(167, 139, 250, 0.6)' : 'var(--border-subtle)',
+                  background: isSlotArmed('rank2') ? 'rgba(139, 92, 246, 0.16)' : 'var(--bg-inset)',
+                  borderColor: isSlotArmed('rank2') ? 'rgba(167, 139, 250, 0.6)' : 'var(--border-subtle)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -825,43 +898,41 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 </div>
                 <button
                   id="toggleRank2SpellBtn"
-                  disabled={timerRunning || !rank2Unlocked || (!canCastRank2 && state.armedSpellSlot !== 'rank2')}
-                  onClick={() => onSelectSpellSlot(state.armedSpellSlot === 'rank2' ? 'none' : 'rank2')}
+                  disabled={timerRunning || !canCastRank2}
+                  onClick={() => onSelectSpellSlot('rank2')}
                   style={{
                     padding: '6px 11px',
                     borderRadius: 9,
                     fontSize: 11,
                     fontWeight: 700,
                     flexShrink: 0,
-                    background:
-                      state.armedSpellSlot === 'rank2'
-                        ? '#7c3aed'
-                        : canCastRank2
-                          ? 'rgba(139, 92, 246, 0.2)'
-                          : 'var(--chip-muted-bg)',
-                    color:
-                      state.armedSpellSlot === 'rank2'
-                        ? '#ffffff'
-                        : canCastRank2
-                          ? '#c4b5fd'
-                          : 'var(--text-muted)',
+                    background: isSlotArmed('rank2')
+                      ? '#7c3aed'
+                      : canCastRank2
+                        ? 'rgba(139, 92, 246, 0.2)'
+                        : 'var(--chip-muted-bg)',
+                    color: isSlotArmed('rank2')
+                      ? '#ffffff'
+                      : canCastRank2
+                        ? '#c4b5fd'
+                        : 'var(--text-muted)',
                   }}
                 >
                   {!rank2Unlocked
                     ? 'Rank II'
-                    : state.armedSpellSlot === 'rank2'
+                    : isSlotArmed('rank2')
                       ? tx(lang, '✦ พร้อมร่าย', '✦ Armed')
                       : `${rank2Cost} MP`}
                 </button>
               </div>
 
-              {/* Spell 3: Ultimate Lv.5 */}
+              {/* Spell 3: Ultimate */}
               <div
                 className="surface-inset"
                 style={{
                   padding: '8px 10px',
-                  background: state.armedSpellSlot === 'ultimate' ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
-                  borderColor: state.armedSpellSlot === 'ultimate' ? 'var(--chip-gold-border)' : 'var(--border-subtle)',
+                  background: isSlotArmed('ultimate') ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
+                  borderColor: isSlotArmed('ultimate') ? 'var(--chip-gold-border)' : 'var(--border-subtle)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -890,31 +961,29 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 </div>
                 <button
                   id="toggleUltimateSpellBtn"
-                  disabled={timerRunning || !ultUnlocked || (!canCastUlt && state.armedSpellSlot !== 'ultimate')}
-                  onClick={() => onSelectSpellSlot(state.armedSpellSlot === 'ultimate' ? 'none' : 'ultimate')}
+                  disabled={timerRunning || !canCastUlt}
+                  onClick={() => onSelectSpellSlot('ultimate')}
                   style={{
                     padding: '6px 11px',
                     borderRadius: 9,
                     fontSize: 11,
                     fontWeight: 700,
                     flexShrink: 0,
-                    background:
-                      state.armedSpellSlot === 'ultimate'
-                        ? 'var(--chip-gold-active-bg)'
-                        : canCastUlt
-                          ? 'var(--chip-gold-bg)'
-                          : 'var(--chip-muted-bg)',
-                    color:
-                      state.armedSpellSlot === 'ultimate'
-                        ? 'var(--chip-gold-active-text)'
-                        : canCastUlt
-                          ? 'var(--chip-gold-text)'
-                          : 'var(--text-muted)',
+                    background: isSlotArmed('ultimate')
+                      ? 'var(--chip-gold-active-bg)'
+                      : canCastUlt
+                        ? 'var(--chip-gold-bg)'
+                        : 'var(--chip-muted-bg)',
+                    color: isSlotArmed('ultimate')
+                      ? 'var(--chip-gold-active-text)'
+                      : canCastUlt
+                        ? 'var(--chip-gold-text)'
+                        : 'var(--text-muted)',
                   }}
                 >
                   {!ultUnlocked
                     ? `Lv.${cls.ultimateSpell.unlockLevel}`
-                    : state.armedSpellSlot === 'ultimate'
+                    : isSlotArmed('ultimate')
                       ? tx(lang, '✦ ไม้ตายพร้อม', '✦ Ult Ready')
                       : `${ultCost} MP`}
                 </button>
@@ -925,8 +994,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 className="surface-inset"
                 style={{
                   padding: '8px 10px',
-                  background: state.armedSpellSlot === 'rank3' ? 'rgba(245, 158, 11, 0.18)' : 'var(--bg-inset)',
-                  borderColor: state.armedSpellSlot === 'rank3' ? '#f59e0b' : 'var(--border-subtle)',
+                  background: isSlotArmed('rank3') ? 'rgba(245, 158, 11, 0.18)' : 'var(--bg-inset)',
+                  borderColor: isSlotArmed('rank3') ? '#f59e0b' : 'var(--border-subtle)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -955,34 +1024,123 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 </div>
                 <button
                   id="toggleRank3SpellBtn"
-                  disabled={timerRunning || !rank3Unlocked || (!canCastRank3 && state.armedSpellSlot !== 'rank3')}
-                  onClick={() => onSelectSpellSlot(state.armedSpellSlot === 'rank3' ? 'none' : 'rank3')}
+                  disabled={timerRunning || !canCastRank3}
+                  onClick={() => onSelectSpellSlot('rank3')}
                   style={{
                     padding: '6px 11px',
                     borderRadius: 9,
                     fontSize: 11,
                     fontWeight: 700,
                     flexShrink: 0,
-                    background:
-                      state.armedSpellSlot === 'rank3'
-                        ? 'linear-gradient(135deg, #f59e0b, #ea580c)'
-                        : canCastRank3
-                          ? 'rgba(245, 158, 11, 0.2)'
-                          : 'var(--chip-muted-bg)',
-                    color:
-                      state.armedSpellSlot === 'rank3'
-                        ? '#ffffff'
-                        : canCastRank3
-                          ? '#fbbf24'
-                          : 'var(--text-muted)',
+                    background: isSlotArmed('rank3')
+                      ? 'linear-gradient(135deg, #f59e0b, #ea580c)'
+                      : canCastRank3
+                        ? 'rgba(245, 158, 11, 0.2)'
+                        : 'var(--chip-muted-bg)',
+                    color: isSlotArmed('rank3')
+                      ? '#ffffff'
+                      : canCastRank3
+                        ? '#fbbf24'
+                        : 'var(--text-muted)',
                   }}
                 >
                   {!rank3Unlocked
                     ? 'Rank III'
-                    : state.armedSpellSlot === 'rank3'
+                    : isSlotArmed('rank3')
                       ? tx(lang, '👑 มหาเวทย์พร้อม', '👑 Mythic Ready')
                       : `${rank3Cost} MP`}
                 </button>
+              </div>
+
+              {/* Universal Neutral Magic Spells (Unlocked via Skill Tree) */}
+              <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ fontSize: 10.5, fontWeight: 800, color: '#38bdf8', letterSpacing: '0.04em', display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <Icon name="zap" size={12} />
+                  <span>{tx(lang, 'เวทย์มนตร์กลาง (ปลดล็อกจาก Skill Tree · ทุกอาชีพใช้ได้)', 'Neutral Magic (From Skill Tree · All Classes)')}</span>
+                </div>
+                {NEUTRAL_SPELLS.map((ns) => {
+                  const rank = state.talents[ns.id] || 0;
+                  const unlocked = rank >= 1;
+                  const armed = isSlotArmed(ns.id);
+                  const canCast = unlocked && (armed || canAddSlot(ns.manaCost));
+                  return (
+                    <div
+                      key={ns.id}
+                      className="surface-inset"
+                      style={{
+                        padding: '8px 10px',
+                        background: armed ? 'rgba(56, 189, 248, 0.16)' : 'var(--bg-inset)',
+                        borderColor: armed ? 'rgba(125, 211, 252, 0.65)' : 'var(--border-subtle)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                        opacity: unlocked ? 1 : 0.72,
+                      }}
+                    >
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: 12, fontWeight: 700, color: unlocked ? '#38bdf8' : 'var(--text-muted)' }}>
+                            ⚡ {lang === 'en' ? ns.enName : ns.thName}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: 9,
+                              fontWeight: 800,
+                              padding: '1px 6px',
+                              borderRadius: 99,
+                              background: unlocked ? 'rgba(56, 189, 248, 0.18)' : 'var(--chip-muted-bg)',
+                              color: unlocked ? '#7dd3fc' : 'var(--text-muted)',
+                            }}
+                          >
+                            {unlocked ? `Lv.${rank}` : tx(lang, 'Skill Tree', 'Skill Tree')}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>
+                          {(() => {
+                            const rIdx = Math.max(0, Math.min(2, (rank || 1) - 1));
+                            const dmgPct = Math.round(ns.dmgMultByRank[rIdx] * 100);
+                            const flat = ns.flatDmgByRank[rIdx];
+                            const critPct = Math.round(ns.critByRank[rIdx] * 100);
+                            const xpPct = Math.round(ns.xpMultByRank[rIdx] * 100);
+                            const parts = [`+${dmgPct}% DMG`, `+${flat} DMG`];
+                            if (critPct > 0) parts.push(`+${critPct}% Crit`);
+                            if (xpPct > 0) parts.push(`+${xpPct}% XP`);
+                            return parts.join(' · ');
+                          })()}
+                        </div>
+                      </div>
+                      <button
+                        id={`toggleSpell_${ns.id}`}
+                        disabled={timerRunning || !canCast}
+                        onClick={() => onSelectSpellSlot(ns.id)}
+                        style={{
+                          padding: '6px 11px',
+                          borderRadius: 9,
+                          fontSize: 11,
+                          fontWeight: 700,
+                          flexShrink: 0,
+                          background: armed
+                            ? '#0284c7'
+                            : canCast
+                              ? 'rgba(56, 189, 248, 0.18)'
+                              : 'var(--chip-muted-bg)',
+                          color: armed
+                            ? '#ffffff'
+                            : canCast
+                              ? '#7dd3fc'
+                              : 'var(--text-muted)',
+                        }}
+                      >
+                        {!unlocked
+                          ? tx(lang, 'ล็อก', 'Locked')
+                          : armed
+                            ? tx(lang, '⚡ เตรียมแล้ว', '⚡ Armed')
+                            : `${ns.manaCost} MP`}
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

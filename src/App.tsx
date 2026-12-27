@@ -20,7 +20,7 @@ import {
   PETS_CATALOG,
   VILLAGE_BUILDINGS,
 } from './data/expansionData';
-import { AMBIENT_SOUNDS, ARMORY_ITEMS, BGM_TRACKS, DAILY_QUESTS_DEF, FOCUS_CATEGORIES, POTIONS, TALENTS } from './data/gameData';
+import { AMBIENT_SOUNDS, ARMORY_ITEMS, BGM_TRACKS, DAILY_QUESTS_DEF, FOCUS_CATEGORIES, NEUTRAL_SPELLS, POTIONS, TALENTS } from './data/gameData';
 import { getRaidBossDef } from './data/raidEndlessData';
 import { getClassRankSkills, getRankActiveLabel } from './data/rankSkillsData';
 import {
@@ -29,9 +29,11 @@ import {
   createInitialState,
   getActiveBossDamage,
   getAllEncountersFlat,
+  getArmedSpellSlots,
   getBreakManaRestore,
   getClassDisplayInfo,
   getClassRank,
+  getCombinedSpellCost,
   getCurrentEncounter,
   getEffectiveMaxMana,
   getEncounterXpModifier,
@@ -39,8 +41,10 @@ import {
   getSpellCost,
   getTodayStr,
   getTotalSpentSkillPoints,
+  isNeutralSpellSlot,
   isTalentUnlocked,
   loadGameState,
+  MAX_ARMED_SPELLS,
   parseImportedSave,
   rollBossChestDrop,
   saveGameState,
@@ -637,6 +641,7 @@ export function App() {
       ...cur,
       activeTimer: null,
       armedSpellSlot: 'none',
+      armedSpellSlots: [],
       armedPotionId: null,
       dailyHistory: { ...cur.dailyHistory },
       tasks: cur.tasks.map((t) => ({ ...t })),
@@ -701,11 +706,17 @@ export function App() {
 
     // Focus Session Complete!
     const mins = active.focusMinutesSnapshot || cur.focusMinutes;
+    const activeArmedSlots: SpellSlot[] =
+      active.armedSpellSlots && active.armedSpellSlots.length > 0
+        ? active.armedSpellSlots
+        : active.armedSpellSlot !== 'none'
+          ? [active.armedSpellSlot]
+          : [];
     const rewards = calculateSessionRewards(
       next,
       mins,
       cur.focusCategory,
-      active.armedSpellSlot,
+      activeArmedSlots,
       active.armedPotionId,
       true
     );
@@ -725,8 +736,8 @@ export function App() {
     next.totalSessions += 1;
     next.todayMinutes += mins;
     next.todaySessions += 1;
-    if (active.armedSpellSlot !== 'none') {
-      next.spellsCastToday += 1;
+    if (activeArmedSlots.length > 0) {
+      next.spellsCastToday += activeArmedSlots.length;
     }
     next.pomodoroCycleCount += 1;
     next.shards += rewards.shards;
@@ -1129,20 +1140,27 @@ export function App() {
     const endAtMs = Date.now() + total * 1000;
 
     let nextMana = cur.mana;
-    let spellSlot: SpellSlot = mode === 'focus' ? cur.armedSpellSlot : 'none';
+    let armedSlots: SpellSlot[] = mode === 'focus' ? getArmedSpellSlots(cur) : [];
     let potionId = mode === 'focus' ? cur.armedPotionId : null;
     const nextPotions = { ...cur.potions };
 
-    if (mode === 'focus' && spellSlot !== 'none') {
+    if (mode === 'focus' && armedSlots.length > 0) {
       const cls = getMageClass(cur.classId);
-      const cost = getSpellCost(cls, spellSlot, cur.level, getClassRank(cur));
-      if (nextMana >= cost) {
-        nextMana -= cost;
+      const curRank = getClassRank(cur);
+      const affordable: SpellSlot[] = [];
+      for (const s of armedSlots) {
+        const cost = getSpellCost(cls, s, cur.level, curRank);
+        if (nextMana >= cost) {
+          nextMana -= cost;
+          affordable.push(s);
+        }
+      }
+      armedSlots = affordable;
+      if (armedSlots.length > 0) {
         audioEngine.playSpellCast();
-      } else {
-        spellSlot = 'none';
       }
     }
+    const spellSlot: SpellSlot = armedSlots[0] || 'none';
 
     if (mode === 'focus' && potionId) {
       if ((nextPotions[potionId] || 0) > 0) {
@@ -1165,6 +1183,7 @@ export function App() {
         endAtMs,
         remainingOnPause: total,
         armedSpellSlot: spellSlot,
+        armedSpellSlots: armedSlots,
         armedPotionId: potionId,
         linkedTaskId: mode === 'focus' ? cur.activeTaskId : null,
         focusMinutesSnapshot: cur.focusMinutes,
@@ -1276,7 +1295,13 @@ export function App() {
         sessionDistanceRef.current = 0;
         void cancelScheduledTimerNotification();
         setState((prev) => {
-          const next = { ...prev, activeTimer: null, armedSpellSlot: 'none' as SpellSlot, armedPotionId: null };
+          const next = {
+            ...prev,
+            activeTimer: null,
+            armedSpellSlot: 'none' as SpellSlot,
+            armedSpellSlots: [] as SpellSlot[],
+            armedPotionId: null,
+          };
           setRemainingSeconds(getDurationForMode(next, timerMode));
           return next;
         });
@@ -1314,6 +1339,34 @@ export function App() {
 
   const handleSelectSpellSlot = (slot: SpellSlot) => {
     if (timerRunning) return;
+    if (slot === 'none') {
+      setState((prev) => ({ ...prev, armedSpellSlot: 'none', armedSpellSlots: [] }));
+      void triggerHaptic('light');
+      showToast(tx(lang, 'ยกเลิกการเตรียมเวทย์ทั้งหมดแล้ว', 'All spells disarmed'), 'wand-2');
+      return;
+    }
+
+    const currentSlots = getArmedSpellSlots(state);
+    if (currentSlots.includes(slot)) {
+      const nextSlots = currentSlots.filter((s) => s !== slot);
+      setState((prev) => ({
+        ...prev,
+        armedSpellSlots: nextSlots,
+        armedSpellSlot: nextSlots[0] || 'none',
+      }));
+      void triggerHaptic('light');
+      showToast(tx(lang, `ถอดสกิลออกจากชุดร่ายแล้ว (เหลือ ${nextSlots.length}/${MAX_ARMED_SPELLS})`, `Removed spell (${nextSlots.length}/${MAX_ARMED_SPELLS} armed)`), 'wand-2');
+      return;
+    }
+
+    if (currentSlots.length >= MAX_ARMED_SPELLS) {
+      showToast(
+        tx(lang, `เตรียมสกิลได้สูงสุด ${MAX_ARMED_SPELLS} สกิลต่อรอบ (แตะสกิลที่เลือกไว้เพื่อถอดออก)`, `Max ${MAX_ARMED_SPELLS} spells per round (tap an armed spell to remove)`),
+        'alert-circle'
+      );
+      return;
+    }
+
     const rawCls = getMageClass(state.classId);
     const cls = localizeClass(rawCls, lang);
     const curRank = getClassRank(state);
@@ -1330,25 +1383,44 @@ export function App() {
       showToast(tx(lang, 'ปลดล็อกเมื่อเลื่อนขั้นเป็น Rank III (Lv.25)', 'Unlocks upon Rank III Ascension (Lv.25)'), 'lock');
       return;
     }
-    if (slot !== 'none') {
-      const cost = getSpellCost(rawCls, slot, state.level, curRank);
-      if (state.mana < cost) {
-        showToast(tx(lang, 'Mana ไม่พอสำหรับการร่ายเวทย์นี้', 'Not enough Mana to cast this spell'), 'alert-circle');
-        return;
-      }
+    if (isNeutralSpellSlot(slot) && (state.talents[slot] || 0) < 1) {
+      showToast(
+        tx(lang, 'ปลดล็อกเวทย์มนตร์กลางนี้ในผัง Skill Tree (แท็บคลังแสง) ก่อน', 'Unlock this Neutral Magic spell in the Skill Tree (Armory tab) first'),
+        'lock'
+      );
+      return;
     }
-    setState((prev) => ({ ...prev, armedSpellSlot: slot }));
+
+    const candidateSlots = [...currentSlots, slot];
+    const combinedCost = getCombinedSpellCost(rawCls, candidateSlots, state.level, curRank);
+    if (state.mana < combinedCost) {
+      showToast(
+        tx(lang, `Mana ไม่พอ (ต้องใช้รวม ${combinedCost} MP · มี ${state.mana} MP)`, `Not enough Mana (needs ${combinedCost} MP total · have ${state.mana} MP)`),
+        'alert-circle'
+      );
+      return;
+    }
+
+    setState((prev) => ({
+      ...prev,
+      armedSpellSlots: candidateSlots,
+      armedSpellSlot: candidateSlots[0] || 'none',
+    }));
     void triggerHaptic('light');
-    if (slot === 'basic') showToast(tx(lang, `เตรียมร่าย ${cls.activeSpell.name} แล้ว!`, `Armed ${cls.activeSpell.name}!`), 'wand-2');
+    if (slot === 'basic') showToast(tx(lang, `เพิ่ม ${cls.activeSpell.name} (${candidateSlots.length}/${MAX_ARMED_SPELLS})`, `Armed ${cls.activeSpell.name} (${candidateSlots.length}/${MAX_ARMED_SPELLS})`), 'wand-2');
     else if (slot === 'rank2') {
       const lbl = getRankActiveLabel(rankSkills.rank2Active, lang);
-      showToast(tx(lang, `เตรียมร่ายสกิล Rank II: ${lbl.name}!`, `Armed Rank II Spell: ${lbl.name}!`), 'sparkles');
+      showToast(tx(lang, `เพิ่ม Rank II: ${lbl.name} (${candidateSlots.length}/${MAX_ARMED_SPELLS})`, `Armed Rank II: ${lbl.name} (${candidateSlots.length}/${MAX_ARMED_SPELLS})`), 'sparkles');
     } else if (slot === 'ultimate') {
-      showToast(tx(lang, `เตรียมปลดปล่อยท่าไม้ตาย ${cls.ultimateSpell.name}!`, `Armed Ultimate: ${cls.ultimateSpell.name}!`), 'flame');
+      showToast(tx(lang, `เพิ่มท่าไม้ตาย: ${cls.ultimateSpell.name} (${candidateSlots.length}/${MAX_ARMED_SPELLS})`, `Armed Ultimate: ${cls.ultimateSpell.name} (${candidateSlots.length}/${MAX_ARMED_SPELLS})`), 'flame');
     } else if (slot === 'rank3') {
       const lbl = getRankActiveLabel(rankSkills.rank3Active, lang);
-      showToast(tx(lang, `เตรียมปลดปล่อยมหาเวทย์ Rank III: ${lbl.name}!`, `Armed Ascended Spell: ${lbl.name}!`), 'crown');
-    } else showToast(tx(lang, 'ยกเลิกการเตรียมเวทย์', 'Spell disarmed'), 'wand-2');
+      showToast(tx(lang, `เพิ่มมหาเวทย์: ${lbl.name} (${candidateSlots.length}/${MAX_ARMED_SPELLS})`, `Armed Ascended: ${lbl.name} (${candidateSlots.length}/${MAX_ARMED_SPELLS})`), 'crown');
+    } else if (isNeutralSpellSlot(slot)) {
+      const ns = NEUTRAL_SPELLS.find((n) => n.id === slot);
+      const nsName = ns ? (lang === 'en' ? ns.enName : ns.thName) : slot;
+      showToast(tx(lang, `เพิ่มเวทย์กลาง: ${nsName} (${candidateSlots.length}/${MAX_ARMED_SPELLS})`, `Armed Neutral Magic: ${nsName} (${candidateSlots.length}/${MAX_ARMED_SPELLS})`), 'zap');
+    }
   };
 
   const handleToggleArmPotion = (id: PotionId) => {
@@ -1651,10 +1723,13 @@ export function App() {
       (Object.keys(resetTalents) as TalentId[]).forEach((k) => {
         resetTalents[k] = 0;
       });
+      const nextArmed = getArmedSpellSlots(prev).filter((s) => !isNeutralSpellSlot(s));
       const next: GameState = {
         ...prev,
         skillPoints: prev.skillPoints + refund,
         talents: resetTalents,
+        armedSpellSlots: nextArmed,
+        armedSpellSlot: nextArmed[0] || 'none',
       };
       next.maxMana = getEffectiveMaxMana(next);
       next.mana = Math.min(next.maxMana, next.mana);
@@ -1942,6 +2017,7 @@ export function App() {
     setState((prev) => ({
       ...prev,
       adventureMode: mode,
+      armedDailyDungeonTier: null,
       activeRaidBossId: raidBossId || prev.activeRaidBossId || 'raid_abyssal_kraken',
       selectedChapterId: mode === 'endless' ? 99 : prev.selectedChapterId === 99 ? 1 : prev.selectedChapterId,
     }));
@@ -2174,13 +2250,24 @@ export function App() {
             onTogglePause={handleTogglePause}
             onAbandon={handleAbandon}
             onSelectAdventureMode={handleSelectAdventureMode}
+            onCancelDailyDungeon={handleCancelDailyDungeon}
           />
         </div>
 
         {activeTab === 'journey' && (
           <JourneyView
             state={state}
-            onSelectChapter={(chId) => setState((prev) => ({ ...prev, selectedChapterId: chId }))}
+            onSelectChapter={(chId) =>
+              setState((prev) => ({
+                ...prev,
+                selectedChapterId: chId,
+                ...(timerRunning
+                  ? {}
+                  : chId === 99
+                    ? { adventureMode: 'endless' as AdventureMode, armedDailyDungeonTier: null }
+                    : { adventureMode: 'campaign' as AdventureMode, armedDailyDungeonTier: null }),
+              }))
+            }
             onSelectAdventureMode={handleSelectAdventureMode}
             onGoFocus={() => navigateToTab('focus')}
             onArmDailyDungeon={handleArmDailyDungeon}

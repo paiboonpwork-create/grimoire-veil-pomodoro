@@ -28,7 +28,14 @@ export type EnemyTier = 'monster' | 'elite' | 'miniboss' | 'boss';
 
 export type EnemyArtKind = 'monster' | 'elite' | 'miniboss' | 'boss' | 'dragon';
 
-export type SpellSlot = 'none' | 'basic' | 'rank2' | 'ultimate' | 'rank3';
+export type NeutralSpellId =
+  | 'neutral_bolt'
+  | 'neutral_nova'
+  | 'neutral_starfall'
+  | 'neutral_prism'
+  | 'neutral_eclipse';
+
+export type SpellSlot = 'none' | 'basic' | 'rank2' | 'ultimate' | 'rank3' | NeutralSpellId;
 
 export type ItemSlot = 'weapon' | 'armor' | 'relic';
 
@@ -70,9 +77,14 @@ export type TalentId =
   | 'echo_cast'
   | 'night_owl_curse'
   | 'mimic_whisper'
-  | 'reality_glitch';
+  | 'reality_glitch'
+  | 'neutral_bolt'
+  | 'neutral_nova'
+  | 'neutral_starfall'
+  | 'neutral_prism'
+  | 'neutral_eclipse';
 
-export type TalentBranchId = 'wrath' | 'arcana' | 'fortune' | 'apex';
+export type TalentBranchId = 'wrath' | 'arcana' | 'fortune' | 'apex' | 'neutral';
 
 export type TimerMode = 'focus' | 'shortBreak' | 'longBreak';
 
@@ -342,6 +354,7 @@ export interface PersistedTimer {
   endAtMs: number | null;
   remainingOnPause: number;
   armedSpellSlot: SpellSlot;
+  armedSpellSlots?: SpellSlot[];
   armedPotionId: PotionId | null;
   linkedTaskId: string | null;
   focusMinutesSnapshot: number;
@@ -429,6 +442,7 @@ export interface GameState {
   armedDailyDungeonTier: DailyDungeonTier | null;
   demoFastMode: boolean;
   armedSpellSlot: SpellSlot;
+  armedSpellSlots?: SpellSlot[];
   tasks: FocusTask[];
   activeTaskId: string | null;
   dailyHistory: Record<string, DailyStatEntry>;

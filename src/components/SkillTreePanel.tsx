@@ -48,6 +48,14 @@ const BRANCH_META: Record<
     border: 'rgba(232, 121, 249, 0.58)',
     icon: 'infinity',
   },
+  neutral: {
+    th: 'เวทย์กลาง',
+    en: 'Neutral Magic',
+    color: '#a5f3fc',
+    bg: 'rgba(56, 189, 248, 0.16)',
+    border: 'rgba(125, 211, 252, 0.52)',
+    icon: 'zap',
+  },
 };
 
 const COLUMNS: TalentBranchId[] = ['wrath', 'arcana', 'fortune'];
@@ -58,6 +66,7 @@ const COL_X: Record<TalentBranchId, number> = {
   arcana: 150,
   fortune: 250,
   apex: 150,
+  neutral: 150,
 };
 const TIER_Y: Record<number, number> = {
   1: 36,
@@ -316,8 +325,8 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
             })}
           </svg>
 
-          {/* Interactive Skill Nodes */}
-          {TALENTS.map((node) => {
+          {/* Interactive Skill Nodes (3 main branches + Apex) */}
+          {TALENTS.filter((n) => n.branch !== 'neutral').map((node) => {
             const rank = state.talents[node.id] || 0;
             const unlocked = isTalentUnlocked(node, state);
             const maxed = rank >= node.maxRank;
@@ -468,6 +477,113 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
                   {loc.name}
                 </span>
               </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Universal Neutral Magic Attack Spells Strip (Usable by ALL 20 Classes) */}
+      <div
+        className="surface-card"
+        style={{
+          padding: '11px 12px',
+          borderColor: BRANCH_META.neutral.border,
+          background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.08), rgba(168, 85, 247, 0.06))',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 9 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Icon name="zap" size={13} style={{ color: BRANCH_META.neutral.color }} />
+            <span style={{ fontSize: 11, fontWeight: 800, color: BRANCH_META.neutral.color, letterSpacing: '0.04em' }}>
+              {tx(lang, '✦ เวทย์มนตร์กลาง (ทุกอาชีพใช้ได้)', '✦ NEUTRAL MAGIC (ALL CLASSES)')}
+            </span>
+          </div>
+          <span
+            className="tabular-nums"
+            style={{
+              fontSize: 9.5,
+              fontWeight: 800,
+              padding: '1px 6px',
+              borderRadius: 999,
+              background: BRANCH_META.neutral.bg,
+              border: `1px solid ${BRANCH_META.neutral.border}`,
+              color: BRANCH_META.neutral.color,
+            }}
+          >
+            {getBranchNodes('neutral').reduce((s, n) => s + (state.talents[n.id] || 0), 0)} SP
+          </span>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))', gap: 7 }}>
+          {getBranchNodes('neutral').map((node) => {
+            const rank = state.talents[node.id] || 0;
+            const unlocked = isTalentUnlocked(node, state);
+            const maxed = rank >= node.maxRank;
+            const canUp = state.skillPoints > 0 && unlocked && !maxed;
+            const isSel = selected.id === node.id;
+            const bm = BRANCH_META.neutral;
+            const loc = localizeTalent(node, lang);
+            return (
+              <button
+                key={node.id}
+                id={`skillNode_${node.id}`}
+                onClick={() => setSelectedId(node.id)}
+                style={{
+                  padding: '8px 6px',
+                  borderRadius: 12,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 4,
+                  position: 'relative',
+                  background: rank > 0 ? bm.bg : unlocked ? 'var(--bg-inset)' : 'var(--bg-card)',
+                  border: `2px solid ${
+                    isSel
+                      ? 'var(--gold-bright)'
+                      : rank > 0
+                        ? bm.color
+                        : canUp
+                          ? bm.border
+                          : 'var(--border-subtle)'
+                  }`,
+                  color: rank > 0 ? bm.color : unlocked ? 'var(--text-main)' : 'var(--text-muted)',
+                  opacity: unlocked ? 1 : 0.52,
+                  boxShadow: isSel ? `0 0 0 2px ${bm.color}33` : undefined,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <span style={{ fontSize: 9, fontWeight: 800, opacity: 0.75 }}>T{node.tier}</span>
+                  <Icon name={unlocked ? node.icon : 'lock'} size={14} />
+                  <span className="tabular-nums" style={{ fontSize: 9.5, fontWeight: 900 }}>
+                    {maxed ? 'MAX' : `${rank}/${node.maxRank}`}
+                  </span>
+                </div>
+                <span
+                  style={{
+                    fontSize: 9.5,
+                    fontWeight: isSel || rank > 0 ? 800 : 600,
+                    color: isSel ? 'var(--text-gold-accent)' : unlocked ? 'var(--text-main)' : 'var(--text-muted)',
+                    textAlign: 'center',
+                    lineHeight: 1.15,
+                  }}
+                >
+                  {loc.name}
+                </span>
+                {canUp && (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: -3,
+                      right: -3,
+                      width: 9,
+                      height: 9,
+                      borderRadius: 999,
+                      background: 'var(--gold-bright)',
+                      border: '2px solid var(--bg-card)',
+                    }}
+                  />
+                )}
+              </button>
             );
           })}
         </div>
