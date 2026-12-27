@@ -422,7 +422,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let monsterSpriteId: Pixel32EnemySpriteId = 'monster_slime';
     let monsterNameTh = 'สไลม์เวทย์';
     let monsterNameEn = 'Arcane Slime';
-    let monsterX = LOGICAL_W + 24;
+    let monsterX = LOGICAL_W + 68;
     let monsterHp = 50;
     let monsterTrailHp = 50;
     let monsterMaxHp = 50;
@@ -438,7 +438,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let finisherSpriteId: Pixel32EnemySpriteId = 'c1_m1';
 
     let lootPropKind: TravelPropKind = 'chest';
-    let lootPropX = LOGICAL_W + 24;
+    let lootPropX = LOGICAL_W + 60;
     let lootTitleTh = 'หีบสมบัติโบราณ';
     let lootTitleEn = 'Ancient Chest';
 
@@ -469,10 +469,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       return resolveEnemySpriteId(artKind, enc.id, enc.spriteId);
     };
 
-    let questPropX = LOGICAL_W + 24;
+    let questPropX = LOGICAL_W + 68;
     let lastQuestProp: TravelPropKind | null = null;
-    let fountainX = LOGICAL_W + 24;
+    let fountainX = LOGICAL_W + 60;
     const passingProps: { kind: TravelPropKind; x: number }[] = [];
+    const landmarkDecision = new Map<number, boolean>();
     let prevScrollX = 0;
 
     let castAnimFrames = 0;
@@ -946,7 +947,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         monsterMaxHp = Math.max(1, enc.maxHp);
         monsterHp = Math.max(1, enc.maxHp - curBossDmg);
         monsterTrailHp = monsterHp;
-        monsterX = LOGICAL_W + 24;
+        monsterX = LOGICAL_W + 68;
         monsterKnockbackX = 0;
         enemySquashFrames = 0;
         // Stage boss ATK depends purely on Raid Tier / Endless Floor / Chapter & Boss Tier!
@@ -985,7 +986,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           passingProps.push({ kind: lastQuestProp, x: questPropX });
         }
         lastQuestProp = curQuestProp;
-        questPropX = LOGICAL_W + 34;
+        questPropX = LOGICAL_W + 68;
       } else if (!curQuestProp && lastQuestProp) {
         if (questPropX > -44 && questPropX < LOGICAL_W + 44) {
           passingProps.push({ kind: lastQuestProp, x: questPropX });
@@ -1019,7 +1020,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           heroAction = castAnimFrames > 0 ? 'cast' : 'walk';
           scrollX += 0.72;
           villageAnchorX -= 1.85;
-          if (villageAnchorX < -160 || phaseTimer > 200) {
+          if (villageAnchorX < -160 || phaseTimer > 280) {
             phase = 'travel';
             phaseTimer = 0;
             travelFramesUntilEvent = 260 + Math.floor(Math.random() * 190);
@@ -1050,7 +1051,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               if (needHeal) {
                 phase = 'village_stop';
                 phaseTimer = 0;
-                villageAnchorX = LOGICAL_W + 64;
+                villageAnchorX = LOGICAL_W + 148;
                 latestLogTh = '🏡 เจอหมู่บ้านข้างทาง! กำลังแวะพักเติมพลัง...';
                 latestLogEn = '🏡 Spotted a roadside village! Stopping to rest...';
                 pushHud();
@@ -1060,7 +1061,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 lootPropKind = activeLootDef.prop;
                 lootTitleTh = activeLootDef.th;
                 lootTitleEn = activeLootDef.en;
-                lootPropX = LOGICAL_W + 22;
+                lootPropX = LOGICAL_W + 60;
                 phase = 'loot_stop';
                 phaseTimer = 0;
                 latestLogTh = `🎁 พบ ${lootTitleTh} กลางทาง! กำลังแวะเก็บของรางวัล...`;
@@ -1069,14 +1070,14 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               } else if (roll < fountainChance) {
                 phase = 'fountain_rest';
                 phaseTimer = 0;
-                fountainX = LOGICAL_W + 22;
+                fountainX = LOGICAL_W + 60;
                 latestLogTh = '⛲ พบน้ำพุแห่งเวทย์มนตร์ข้างทาง! กำลังแวะเติมมานา...';
                 latestLogEn = '⛲ Spotted a Magic Fountain! Stopping to restore Mana...';
                 pushHud();
               } else if (roll < fountainChance + 0.18) {
                 phase = 'village_stop';
                 phaseTimer = 0;
-                villageAnchorX = LOGICAL_W + 64;
+                villageAnchorX = LOGICAL_W + 148;
                 latestLogTh = '🏡 เจอหมู่บ้านข้างทาง! กำลังแวะพักเติมพลัง...';
                 latestLogEn = '🏡 Spotted a roadside village! Stopping to rest...';
                 pushHud();
@@ -1086,7 +1087,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 lootPropKind = activeLootDef.prop;
                 lootTitleTh = activeLootDef.th;
                 lootTitleEn = activeLootDef.en;
-                lootPropX = LOGICAL_W + 22;
+                lootPropX = LOGICAL_W + 60;
                 phase = 'loot_stop';
                 phaseTimer = 0;
                 latestLogTh = `🎁 พบ ${lootTitleTh} กลางทาง! กำลังแวะเก็บของรางวัล...`;
@@ -1096,7 +1097,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 pickRoadsideMonster();
                 phase = 'skirmish';
                 phaseTimer = 0;
-                monsterX = LOGICAL_W + 22;
+                monsterX = LOGICAL_W + 68;
                 attackCooldown = 34;
                 petAttackCooldown = 78;
                 enemyCounterCooldown = 68;
@@ -1424,7 +1425,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             if (phaseTimer > 76) {
               phase = 'village_return';
               phaseTimer = 0;
-              villageAnchorX = LOGICAL_W + 64;
+              villageAnchorX = LOGICAL_W + 148;
               pushHud();
             }
           } else {
@@ -1688,10 +1689,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       prevScrollX = scrollX;
       if (phase === 'town_idle' || phase === 'inn_rest') {
         passingProps.length = 0;
+        landmarkDecision.clear();
       } else if (scrollDelta > 0) {
         for (let i = passingProps.length - 1; i >= 0; i--) {
           passingProps[i].x -= scrollDelta;
-          if (passingProps[i].x < -80) {
+          if (passingProps[i].x < -96) {
             passingProps.splice(i, 1);
           }
         }
@@ -1716,7 +1718,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           phase === 'village_stop' ||
           phase === 'village_return' ||
           phase === 'town_depart';
-        const showVillageNow = inTownBackdrop && villageAnchorX > -180 && villageAnchorX < LOGICAL_W + 180 && finisherShowFrames <= 0;
+        const showVillageNow = inTownBackdrop && villageAnchorX > -200 && villageAnchorX < LOGICAL_W + 220 && finisherShowFrames <= 0;
 
         // 1. Collect collision-free exclusion zones for all major structures on the road
         const exclusionZones: SceneryExclusionZone32[] = [];
@@ -1794,22 +1796,34 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                   'archive',
                 ];
           const scenicSpacing = 280;
-          const startIdx = Math.floor((scrollX - 56) / scenicSpacing);
-          const endIdx = Math.ceil((scrollX + LOGICAL_W + 56) / scenicSpacing);
+          const baseOffset = LOGICAL_W + 64;
+          const startIdx = Math.floor((scrollX - baseOffset - 96) / scenicSpacing);
+          const endIdx = Math.ceil((scrollX + LOGICAL_W - baseOffset + 96) / scenicSpacing);
           for (let idx = startIdx; idx <= endIdx; idx++) {
             if (idx < 0) continue;
             const kind = scenicKinds[idx % scenicKinds.length];
-            const sx = Math.round(idx * scenicSpacing - scrollX + 340);
-            if (sx < -46 || sx > LOGICAL_W + 46) continue;
+            const sx = Math.round(idx * scenicSpacing - scrollX + baseOffset);
+            if (sx < -88 || sx > LOGICAL_W + 88) continue;
             const halfW = Math.ceil(getPropLogicalSize32(kind) / 2) + 10;
-            let blocked = false;
-            for (let z = 0; z < exclusionZones.length; z++) {
-              if (Math.abs(sx - exclusionZones[z].cx) < halfW + exclusionZones[z].halfW + 8) {
-                blocked = true;
-                break;
+            let admitted = landmarkDecision.get(idx);
+            if (admitted === undefined) {
+              // Only admit new landmarks while they are still off the far-right edge (never pop in mid-screen!)
+              if (sx < LOGICAL_W + 18) {
+                landmarkDecision.set(idx, false);
+                admitted = false;
+              } else {
+                let blocked = false;
+                for (let z = 0; z < exclusionZones.length; z++) {
+                  if (Math.abs(sx - exclusionZones[z].cx) < halfW + exclusionZones[z].halfW + 12) {
+                    blocked = true;
+                    break;
+                  }
+                }
+                admitted = !blocked;
+                landmarkDecision.set(idx, admitted);
               }
             }
-            if (!blocked) {
+            if (admitted) {
               visibleLandmarks.push({ kind, x: sx });
               exclusionZones.push({ cx: sx, halfW });
             }
@@ -1860,7 +1874,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         // Passed interactive props still scrolling cleanly off the left side of the screen
         for (let i = 0; i < passingProps.length; i++) {
           const pp = passingProps[i];
-          if (pp.x > -80 && pp.x < LOGICAL_W + 80) {
+          if (pp.x > -96 && pp.x < LOGICAL_W + 96) {
             drawTravelProp32(ctx, pp.kind, pp.x, FLOOR_Y_32 + 2, tick, false, propAtmosphere);
           }
         }
