@@ -8,6 +8,7 @@ import {
   isLargeBossSprite,
   preloadCorePixel32Assets,
   resolveBattleBackgroundId,
+  resolveCustomSpellVfxKey,
   resolveEnemySpriteId,
   type Pixel32EnemySpriteId,
   type Pixel32VfxKind,
@@ -791,6 +792,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         damage: baseDmg,
         isCrit: crit,
         bannerText,
+        customVfxKey: resolveCustomSpellVfxKey(mc.id, spell),
       });
     };
 

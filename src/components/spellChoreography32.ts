@@ -1,4 +1,5 @@
 import type { ClassRank, MageClassId, SpellSlot } from '../types/game';
+import { getCustomSpellVfxSheet } from '../services/pixel32Assets';
 import { FLOOR_Y_32, lpx, PIXEL_SCALE } from './pixelRenderer32';
 
 export type SpellChoreographyKind =
@@ -41,6 +42,7 @@ export interface ActiveSpellCast32 {
   damage: number;
   isCrit: boolean;
   bannerText?: string;
+  customVfxKey?: string;
 }
 
 /**
@@ -266,6 +268,32 @@ export function drawSpellChoreography32(
 
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, fade));
+
+  const customSheet = cast.customVfxKey ? getCustomSpellVfxSheet(cast.customVfxKey) : null;
+  if (customSheet && customSheet.naturalWidth > 0 && customSheet.naturalHeight > 0) {
+    const frames = 8;
+    const frameIdx = Math.min(frames - 1, Math.floor(p * frames));
+    const srcW = Math.max(1, Math.floor(customSheet.naturalWidth / frames));
+    const srcH = customSheet.naturalHeight;
+    const drawSize =
+      cast.tier >= 4 ? 116 : cast.tier === 3 ? 102 : cast.tier === 2 ? 86 : 74;
+    const dx = Math.round(tx - drawSize / 2) * PIXEL_SCALE;
+    const dy = Math.round(ty - drawSize + 12) * PIXEL_SCALE;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      customSheet,
+      frameIdx * srcW,
+      0,
+      srcW,
+      srcH,
+      dx,
+      dy,
+      drawSize * PIXEL_SCALE,
+      drawSize * PIXEL_SCALE
+    );
+    ctx.restore();
+    return;
+  }
 
   switch (cast.kind) {
     case 'meteor_rain': {

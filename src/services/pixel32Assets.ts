@@ -238,6 +238,107 @@ export function getVfxSpriteSheet(vfx: Pixel32VfxKind): HTMLImageElement | null 
   return getPixel32Image(`vfx/${vfx}.png`);
 }
 
+// Registry of bespoke 8-frame 32-bit Spell VFX sheets generated in Block 3 (avoids 404 probes for classes not yet upgraded)
+const CUSTOM_SPELL_VFX_KEYS = new Set<string>([
+  'pyromancer_basic',
+  'pyromancer_rank2',
+  'pyromancer_ultimate',
+  'pyromancer_rank3',
+  'neutral_bolt',
+  'neutral_nova',
+  'neutral_starfall',
+  'neutral_prism',
+  'neutral_eclipse',
+  'chronomancer_basic',
+  'chronomancer_rank2',
+  'chronomancer_ultimate',
+  'chronomancer_rank3',
+  'runesmith_basic',
+  'runesmith_rank2',
+  'runesmith_ultimate',
+  'runesmith_rank3',
+  'voidweaver_basic',
+  'voidweaver_rank2',
+  'voidweaver_ultimate',
+  'voidweaver_rank3',
+  'cryomancer_basic',
+  'cryomancer_rank2',
+  'cryomancer_ultimate',
+  'cryomancer_rank3',
+  'stormcaller_basic',
+  'stormcaller_rank2',
+  'stormcaller_ultimate',
+  'stormcaller_rank3',
+  'alchemist_basic',
+  'alchemist_rank2',
+  'alchemist_ultimate',
+  'alchemist_rank3',
+  'summoner_basic',
+  'summoner_rank2',
+  'summoner_ultimate',
+  'summoner_rank3',
+  'bloodmage_basic',
+  'bloodmage_rank2',
+  'bloodmage_ultimate',
+  'bloodmage_rank3',
+  'paladin_sage_basic',
+  'paladin_sage_rank2',
+  'paladin_sage_ultimate',
+  'paladin_sage_rank3',
+  'illusionist_basic',
+  'illusionist_rank2',
+  'illusionist_ultimate',
+  'illusionist_rank3',
+  'necromancer_basic',
+  'necromancer_rank2',
+  'necromancer_ultimate',
+  'necromancer_rank3',
+  'astromancer_basic',
+  'astromancer_rank2',
+  'astromancer_ultimate',
+  'astromancer_rank3',
+  'druid_basic',
+  'druid_rank2',
+  'druid_ultimate',
+  'druid_rank3',
+  'geomancer_basic',
+  'geomancer_rank2',
+  'geomancer_ultimate',
+  'geomancer_rank3',
+  'hydromancer_basic',
+  'hydromancer_rank2',
+  'hydromancer_ultimate',
+  'hydromancer_rank3',
+  'spellblade_basic',
+  'spellblade_rank2',
+  'spellblade_ultimate',
+  'spellblade_rank3',
+  'arcanebard_basic',
+  'arcanebard_rank2',
+  'arcanebard_ultimate',
+  'arcanebard_rank3',
+  'artificer_basic',
+  'artificer_rank2',
+  'artificer_ultimate',
+  'artificer_rank3',
+  'dragonmage_basic',
+  'dragonmage_rank2',
+  'dragonmage_ultimate',
+  'dragonmage_rank3',
+]);
+
+export function resolveCustomSpellVfxKey(classId: MageClassId, slot: string): string | undefined {
+  if (!slot || slot === 'none') return undefined;
+  if (CUSTOM_SPELL_VFX_KEYS.has(slot)) return slot; // Universal Neutral Magic VFX (neutral_bolt, etc.)
+  const key = `${classId}_${slot}`;
+  return CUSTOM_SPELL_VFX_KEYS.has(key) ? key : undefined;
+}
+
+export function getCustomSpellVfxSheet(vfxKey?: string): HTMLImageElement | null {
+  if (!vfxKey || !CUSTOM_SPELL_VFX_KEYS.has(vfxKey)) return null;
+  return getPixel32Image(`vfx/${vfxKey}.png`);
+}
+
 export function getTileSprite(tile: Pixel32TileKind): HTMLImageElement | null {
   return getPixel32Image(`tiles/${tile}.png`);
 }
@@ -452,6 +553,10 @@ export function preloadCorePixel32Assets(
     'coin_spin',
   ];
   for (const v of coreVfx) getVfxSpriteSheet(v);
+  for (const slot of ['basic', 'rank2', 'ultimate', 'rank3']) {
+    const ck = resolveCustomSpellVfxKey(classId, slot);
+    if (ck) getCustomSpellVfxSheet(ck);
+  }
 
   if (activeProp) getPropSprite(activeProp);
 }
