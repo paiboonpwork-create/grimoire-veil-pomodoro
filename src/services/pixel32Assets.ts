@@ -319,7 +319,7 @@ export function getClassVfxKind(classId: MageClassId): Pixel32VfxKind {
 
 export function getChapterGroundTile(
   chapterId: number,
-  isTravel: boolean,
+  _isTravel: boolean,
   isEndless?: boolean,
   raidArenaTheme?: string,
   endlessRealmTheme?: string
@@ -338,25 +338,25 @@ export function getChapterGroundTile(
   }
   switch (chapterId) {
     case 1:
-      return isTravel ? 'cobblestone' : 'dungeon';
+      return 'cobblestone';
     case 2:
-      return isTravel ? 'dirt' : 'lava';
+      return 'dirt';
     case 3:
-      return isTravel ? 'grass' : 'stone';
+      return 'grass';
     case 4:
-      return isTravel ? 'stone' : 'dungeon';
+      return 'stone';
     case 5:
-      return isTravel ? 'snow' : 'dungeon';
+      return 'snow';
     case 6:
-      return isTravel ? 'water' : 'stone';
+      return 'water';
     case 7:
-      return isTravel ? 'grass' : 'dirt';
+      return 'grass';
     case 8:
-      return isTravel ? 'cobblestone' : 'stone';
+      return 'cobblestone';
     case 9:
-      return isTravel ? 'stone' : 'dungeon';
+      return 'stone';
     case 10:
-      return isTravel ? 'dungeon' : 'dungeon';
+      return 'dungeon';
     default:
       return 'cobblestone';
   }

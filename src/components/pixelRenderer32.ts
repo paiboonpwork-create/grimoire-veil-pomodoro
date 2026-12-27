@@ -1241,7 +1241,7 @@ function drawTiledGround32(
 
   if (tileImg) {
     const tileDrawSize = 32 * PIXEL_SCALE;
-    const offsetLogical = isTravel ? Math.floor(scrollX) % 32 : 0;
+    const offsetLogical = ((Math.floor(scrollX) % 32) + 32) % 32;
     const startX = -offsetLogical * PIXEL_SCALE;
     ctx.save();
     ctx.beginPath();
@@ -1292,7 +1292,8 @@ export function drawSceneBackdrop32(
   if (bgImg && bgImg.naturalWidth > 0 && bgImg.naturalHeight > 0) {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    if (isTravel) {
+    const useScrollWrap = bgId !== 'village' || isTravel;
+    if (useScrollWrap) {
       const offsetLogical = ((Math.floor(scrollX * 0.65) % LOGICAL_W) + LOGICAL_W) % LOGICAL_W;
       const offsetPx = offsetLogical * PIXEL_SCALE;
       ctx.drawImage(bgImg, 0, 0, bgImg.naturalWidth, bgImg.naturalHeight, -offsetPx, 0, CANVAS_W_32, CANVAS_H_32);
