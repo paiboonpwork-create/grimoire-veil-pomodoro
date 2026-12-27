@@ -1852,22 +1852,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           }
         }
 
-        // Upgradable Village Skyline (procedural fallback, or lightweight zZZ indicator on full-bleed village.png)
+        // Upgradable Village Skyline (Grand Inn + Library + Forge + Herb Garden!) — always shown when arriving/resting at a village!
         if (showVillageNow) {
-          if (!hasFullBleedBg) {
-            drawVillageScene32(ctx, villageAnchorX, FLOOR_Y_32 + 2, tick, phase === 'inn_rest', vLevels);
-          } else if (phase === 'inn_rest') {
-            const bob = Math.round(Math.sin(tick * 0.1) * 2);
-            const zPhase = Math.floor(tick / 18) % 3;
-            const zText = zPhase === 0 ? 'z' : zPhase === 1 ? 'zZ' : 'zZZ';
-            ctx.save();
-            ctx.font = 'bold 16px monospace';
-            ctx.fillStyle = '#09070f';
-            ctx.fillText(zText, Math.round((HERO_X + 18) * PIXEL_SCALE) + 2, Math.round((HERO_FEET_Y - 48 + bob) * PIXEL_SCALE) + 2);
-            ctx.fillStyle = '#bae6fd';
-            ctx.fillText(zText, Math.round((HERO_X + 18) * PIXEL_SCALE), Math.round((HERO_FEET_Y - 48 + bob) * PIXEL_SCALE));
-            ctx.restore();
-          }
+          drawVillageScene32(ctx, villageAnchorX, FLOOR_Y_32 + 2, tick, phase === 'inn_rest', vLevels, propAtmosphere);
         }
 
         // Passed interactive props still scrolling cleanly off the left side of the screen

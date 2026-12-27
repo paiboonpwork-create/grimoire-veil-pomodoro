@@ -1868,7 +1868,8 @@ export function drawVillageScene32(
   feetY: number,
   tick: number,
   isInnRest: boolean,
-  villageLevels?: Record<VillageBuildingId, number>
+  villageLevels?: Record<VillageBuildingId, number>,
+  atmosphere?: PropAtmosphere32
 ): void {
   const innLvl = villageLevels?.inn || 1;
   const libLvl = villageLevels?.library || 0;
@@ -1890,66 +1891,60 @@ export function drawVillageScene32(
         : null;
   const signImg = getVillageSprite('village_sign');
 
-  ctx.imageSmoothingEnabled = false;
-  const bSize = 88;
-
-  // Unlocked Arcane Library / Herb Garden tucked behind-left of the Inn
-  if (farLeftBuildingImg && farLeftBuildingImg.naturalWidth > 0) {
+  const bSize = 76;
+  const drawBuilding = (img: HTMLImageElement, leftX: number) => {
+    const cx = leftX + Math.round(bSize / 2);
+    drawGroundShadow32(ctx, cx, feetY, Math.round(bSize * 0.44));
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (atmosphere?.filter) {
+      ctx.filter = atmosphere.filter;
+    }
     ctx.drawImage(
-      farLeftBuildingImg,
+      img,
       0,
       0,
-      farLeftBuildingImg.naturalWidth,
-      farLeftBuildingImg.naturalHeight,
-      Math.round(anchorX - 118) * PIXEL_SCALE,
+      img.naturalWidth,
+      img.naturalHeight,
+      Math.round(leftX) * PIXEL_SCALE,
       Math.round(feetY - bSize + 4) * PIXEL_SCALE,
       bSize * PIXEL_SCALE,
       bSize * PIXEL_SCALE
     );
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = atmosphere?.baseTintAlpha ?? 0.22;
+    lpx(ctx, cx - Math.round(bSize * 0.36), feetY - 2, Math.round(bSize * 0.72), 3, atmosphere?.baseTint || '#181425');
+    ctx.restore();
+  };
+
+  // Unlocked Arcane Library / Herb Garden tucked behind-left of the Inn
+  if (farLeftBuildingImg && farLeftBuildingImg.naturalWidth > 0) {
+    drawBuilding(farLeftBuildingImg, anchorX - 104);
   }
 
   // Right building: Runic Forge / Herb Garden / Cozy Blue Cottage
   if (rightBuildingImg && rightBuildingImg.naturalWidth > 0) {
-    ctx.drawImage(
-      rightBuildingImg,
-      0,
-      0,
-      rightBuildingImg.naturalWidth,
-      rightBuildingImg.naturalHeight,
-      Math.round(anchorX + 38) * PIXEL_SCALE,
-      Math.round(feetY - bSize + 4) * PIXEL_SCALE,
-      bSize * PIXEL_SCALE,
-      bSize * PIXEL_SCALE
-    );
+    drawBuilding(rightBuildingImg, anchorX + 32);
   }
 
   // Main Village Inn (or Grand Royal Inn Lv.3+!)
   if (innImg && innImg.naturalWidth > 0) {
-    ctx.drawImage(
-      innImg,
-      0,
-      0,
-      innImg.naturalWidth,
-      innImg.naturalHeight,
-      Math.round(anchorX - 44) * PIXEL_SCALE,
-      Math.round(feetY - bSize + 4) * PIXEL_SCALE,
-      bSize * PIXEL_SCALE,
-      bSize * PIXEL_SCALE
-    );
+    drawBuilding(innImg, anchorX - 38);
   }
 
   // Warm pulsing lantern aura around the Inn doorway
   ctx.save();
-  ctx.globalAlpha = 0.22 + 0.1 * Math.sin(tick * 0.12);
-  lpx(ctx, anchorX - 24, feetY - 28, 26, 22, '#fef08a');
+  ctx.globalAlpha = 0.2 + 0.09 * Math.sin(tick * 0.12);
+  lpx(ctx, anchorX - 20, feetY - 24, 22, 18, '#fef08a');
   ctx.restore();
 
   // Rising pixel chimney smoke puffs
   const smokePhase = (tick * 0.12) % 12;
   for (let i = 0; i < 3; i++) {
     const p = (smokePhase + i * 4) % 12;
-    const sx = anchorX + 20 + Math.round(Math.sin(p * 0.6 + i) * 3);
-    const sy = feetY - bSize + 3 - Math.round(p * 1.6);
+    const sx = anchorX + 18 + Math.round(Math.sin(p * 0.6 + i) * 3);
+    const sy = feetY - bSize + 3 - Math.round(p * 1.4);
     ctx.save();
     ctx.globalAlpha = Math.max(0.12, 0.72 - p / 14);
     lpx(ctx, sx, sy, p > 6 ? 4 : 3, 3, '#e2e8f0');
@@ -1958,18 +1953,26 @@ export function drawVillageScene32(
 
   // Wooden roadside signpost
   if (signImg && signImg.naturalWidth > 0) {
-    const signSize = 46;
+    const signSize = 38;
+    const signX = anchorX - 62;
+    drawGroundShadow32(ctx, signX + Math.round(signSize / 2), feetY, 12);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (atmosphere?.filter) {
+      ctx.filter = atmosphere.filter;
+    }
     ctx.drawImage(
       signImg,
       0,
       0,
       signImg.naturalWidth,
       signImg.naturalHeight,
-      Math.round(anchorX - 72) * PIXEL_SCALE,
+      Math.round(signX) * PIXEL_SCALE,
       Math.round(feetY - signSize + 4) * PIXEL_SCALE,
       signSize * PIXEL_SCALE,
       signSize * PIXEL_SCALE
     );
+    ctx.restore();
   }
 
   if (isInnRest) {
