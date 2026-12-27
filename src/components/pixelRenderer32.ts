@@ -1386,8 +1386,8 @@ export function drawHero32(
 
   drawGroundShadow32(ctx, centerX, feetY - 1, Math.round(drawSize * 0.34));
 
-  // Rank II / III or Armed Spell animated aura behind hero
-  if (rank >= 2 || spellSlot !== 'none') {
+  // Show Rank II / III or Armed Spell animated aura only while casting (keep walking/idle crisp and clean)
+  if (action === 'cast' && (rank >= 2 || spellSlot !== 'none')) {
     const highTierSpell = spellSlot === 'ultimate' || spellSlot === 'rank3';
     const auraKind: Pixel32VfxKind = highTierSpell || rank === 3 ? 'heal_aura' : 'sparkle';
     const auraSheet = getVfxSpriteSheet(auraKind);

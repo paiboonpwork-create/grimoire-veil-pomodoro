@@ -485,6 +485,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let castAnimFrames = 0;
     let heroHitFlash = 0;
     let enemyAttackFrames = 0;
+    let petAttackFrames = 0;
     let enemyHitFlash = 0;
     let shieldFlash = 0;
     let shakeTrauma = 0;
@@ -953,6 +954,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         if (castAnimFrames > 0) castAnimFrames -= 1;
         if (heroHitFlash > 0) heroHitFlash -= 1;
         if (enemyAttackFrames > 0) enemyAttackFrames -= 1;
+        if (petAttackFrames > 0) petAttackFrames -= 1;
         if (enemyHitFlash > 0) enemyHitFlash -= 1;
         if (shieldFlash > 0) shieldFlash -= 1;
         if (enemySquashFrames > 0) enemySquashFrames -= 1;
@@ -1417,19 +1419,40 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 attackCooldown = spell !== 'none' ? 54 : 70;
               }
 
-              // Pet Companion fires mini support bolt!
+              // Pet Companion fires elemental mini support bolt with lunge!
               if (petId) {
                 petAttackCooldown -= 1;
                 if (petAttackCooldown <= 0) {
                   const petDmg = Math.max(6, Math.round(propsRef.current.heroAttackPower * 0.22));
+                  const petVfx: Pixel32VfxKind =
+                    petId === 'ember_drake' || petId === 'mini_phoenix'
+                      ? 'fire'
+                      : petId === 'clockwork_owl'
+                        ? 'lightning'
+                        : petId === 'abyssal_octoling'
+                          ? 'water_splash'
+                          : petId === 'shadow_cat' || petId === 'void_wyrmling'
+                            ? 'magic_orb'
+                            : petId === 'lunar_dryad'
+                              ? 'heal_aura'
+                              : 'sparkle';
+                  const petColor =
+                    petId === 'ember_drake' || petId === 'mini_phoenix' ? '#fb923c' :
+                    petId === 'frost_wolf' || petId === 'crystal_slime' ? '#67e8f9' :
+                    petId === 'shadow_cat' || petId === 'void_wyrmling' ? '#a855f7' :
+                    petId === 'clockwork_owl' ? '#facc15' :
+                    petId === 'lunar_dryad' ? '#4ade80' :
+                    petId === 'abyssal_octoling' ? '#38bdf8' : '#fef08a';
+                  petAttackFrames = 18;
+                  spawnVfxBurst(PET_X + 16, HERO_FEET_Y - 18, 'sparkle', 18, 12);
                   projectiles.push({
-                    x: PET_X + 10,
+                    x: PET_X + 14,
                     y: HERO_FEET_Y - 18,
                     vx: 5.4,
                     vy: 0,
-                    vfxKind: petId === 'ember_drake' || petId === 'mini_phoenix' ? 'fire' : 'sparkle',
-                    color: '#38bdf8',
-                    coreColor: '#fef08a',
+                    vfxKind: petVfx,
+                    color: petColor,
+                    coreColor: '#ffffff',
                     damage: petDmg,
                     life: 55,
                     age: 0,
@@ -1509,14 +1532,35 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               petAttackCooldown -= 1;
               if (petAttackCooldown <= 0) {
                 const petDmg = Math.max(5, Math.round(propsRef.current.heroAttackPower * 0.18));
+                const petVfx: Pixel32VfxKind =
+                  petId === 'ember_drake' || petId === 'mini_phoenix'
+                    ? 'fire'
+                    : petId === 'clockwork_owl'
+                      ? 'lightning'
+                      : petId === 'abyssal_octoling'
+                        ? 'water_splash'
+                        : petId === 'shadow_cat' || petId === 'void_wyrmling'
+                          ? 'magic_orb'
+                          : petId === 'lunar_dryad'
+                            ? 'heal_aura'
+                            : 'sparkle';
+                const petColor =
+                  petId === 'ember_drake' || petId === 'mini_phoenix' ? '#fb923c' :
+                  petId === 'frost_wolf' || petId === 'crystal_slime' ? '#67e8f9' :
+                  petId === 'shadow_cat' || petId === 'void_wyrmling' ? '#a855f7' :
+                  petId === 'clockwork_owl' ? '#facc15' :
+                  petId === 'lunar_dryad' ? '#4ade80' :
+                  petId === 'abyssal_octoling' ? '#38bdf8' : '#fef08a';
+                petAttackFrames = 18;
+                spawnVfxBurst(PET_X + 16, HERO_FEET_Y - 18, 'sparkle', 18, 12);
                 projectiles.push({
-                  x: PET_X + 10,
+                  x: PET_X + 14,
                   y: HERO_FEET_Y - 18,
                   vx: 5.4,
                   vy: 0,
-                  vfxKind: petId === 'ember_drake' || petId === 'mini_phoenix' ? 'fire' : 'sparkle',
-                  color: '#38bdf8',
-                  coreColor: '#fef08a',
+                  vfxKind: petVfx,
+                  color: petColor,
+                  coreColor: '#ffffff',
                   damage: petDmg,
                   life: 55,
                   age: 0,
@@ -1963,9 +2007,17 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           drawTravelProp32(ctx, curQuestProp, questPropX, FLOOR_Y_32 + 2, tick, true, propAtmosphere);
         }
 
-        // Draw Active Arcane Pet Companion trailing behind Hero!
+        // Draw Active Arcane Pet Companion trailing behind Hero (with attack lunge & flash!)
         if (petId) {
-          drawPet32(ctx, PET_X, HERO_FEET_Y, petId, tick);
+          const petLunge = petAttackFrames > 0 ? Math.sin((petAttackFrames / 18) * Math.PI) : 0;
+          const petDrawX = PET_X + Math.round(petLunge * 12);
+          const petDrawY = HERO_FEET_Y - Math.round(petLunge * 4);
+          ctx.save();
+          if (!reducedMotion && petAttackFrames > 10) {
+            ctx.filter = 'brightness(1.35) saturate(1.25)';
+          }
+          drawPet32(ctx, petDrawX, petDrawY, petId, tick);
+          ctx.restore();
         }
 
         // Compute dynamic Hero casting motion (dash, levitate, recoil, magic circle & ghost trails)
