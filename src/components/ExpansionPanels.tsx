@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { PET_COMBAT_SKILLS } from '../data/combatSkillsData';
 import {
   ACHIEVEMENTS_CATALOG,
   DAILY_DUNGEON_TIERS,
@@ -237,6 +238,28 @@ export const PetsPanel: React.FC<PetsPanelProps> = ({ state, lang, onUnlockOrEqu
               <div style={{ fontSize: 10.5, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.35 }}>
                 {lang === 'en' ? pet.enSkill : pet.thSkill}
               </div>
+              {(() => {
+                const cSkill = PET_COMBAT_SKILLS[pet.id];
+                return cSkill ? (
+                  <div
+                    style={{
+                      marginTop: 4,
+                      fontSize: 10,
+                      lineHeight: 1.3,
+                      padding: '3px 7px',
+                      borderRadius: 7,
+                      background: `${cSkill.color}18`,
+                      border: `1px solid ${cSkill.color}40`,
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <strong style={{ color: cSkill.color }}>
+                      ✦ {lang === 'en' ? cSkill.enName : cSkill.thName}:
+                    </strong>{' '}
+                    {lang === 'en' ? cSkill.enDesc : cSkill.thDesc}
+                  </div>
+                ) : null;
+              })()}
               {isOwned && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 5 }}>
                   <div className="progress-track" style={{ height: 4, flex: 1 }}>

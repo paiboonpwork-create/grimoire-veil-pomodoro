@@ -325,6 +325,14 @@ const CUSTOM_SPELL_VFX_KEYS = new Set<string>([
   'dragonmage_rank2',
   'dragonmage_ultimate',
   'dragonmage_rank3',
+  'pet_frost_fang',
+  'pet_shadow_claw',
+  'pet_ink_splash',
+  'pet_lunar_blossom',
+  'boss_kraken_tentacle',
+  'boss_eclipse_spear',
+  'boss_stagnation_chains',
+  'boss_genesis_nova',
 ]);
 
 export function resolveCustomSpellVfxKey(classId: MageClassId, slot: string): string | undefined {

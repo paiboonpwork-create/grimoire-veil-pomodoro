@@ -217,7 +217,16 @@ export function getEffectiveMaxMana(state: GameState): number {
   const cls = getMageClass(state.classId);
   const evo = getActiveEvolution(cls, getClassRank(state));
   const evoMana = evo ? evo.manaBonus : 0;
-  return 100 + levelManaBonus + (state.talents.mana_reservoir || 0) * 15 + masteryManaBonus + evoMana;
+  // Rarity-scaled Max MP bonus from equipped Armory / Artifacts (supports Multi-Skill Loadout!)
+  const equippedIds = [state.equippedSlots?.weapon, state.equippedSlots?.armor, state.equippedSlots?.relic].filter(Boolean) as string[];
+  let gearManaBonus = 0;
+  for (const itemId of equippedIds) {
+    const item = ARMORY_ITEMS.find((a) => a.id === itemId);
+    if (!item) continue;
+    gearManaBonus +=
+      item.rarity === 'LEGENDARY' ? 28 : item.rarity === 'EPIC' ? 18 : item.rarity === 'RARE' ? 10 : 5;
+  }
+  return 100 + levelManaBonus + (state.talents.mana_reservoir || 0) * 15 + masteryManaBonus + evoMana + gearManaBonus;
 }
 
 export function getHeroMaxHp(
@@ -229,14 +238,14 @@ export function getHeroMaxHp(
   const safeLvl = Math.max(1, Math.floor(level || 1));
   const safeInn = Math.max(1, Math.floor(innLevel || 1));
   const safeGear = Math.max(0, Math.min(3, Math.floor(equippedGearCount || 0)));
-  return 110 + (safeLvl - 1) * 18 + (classRank - 1) * 35 + (safeInn - 1) * 26 + safeGear * 14;
+  return 125 + (safeLvl - 1) * 22 + (classRank - 1) * 45 + (safeInn - 1) * 32 + safeGear * 24;
 }
 
 export function getBreakManaRestore(maxMana: number, mode: 'shortBreak' | 'longBreak'): number {
   const safeMax = Math.max(100, Math.round(maxMana || 100));
   return mode === 'longBreak'
-    ? Math.max(48, Math.round(safeMax * 0.55))
-    : Math.max(22, Math.round(safeMax * 0.28));
+    ? Math.max(55, Math.round(safeMax * 0.6))
+    : Math.max(26, Math.round(safeMax * 0.32));
 }
 
 export function getTotalSpentSkillPoints(state: GameState): number {

@@ -1642,10 +1642,19 @@ export function App() {
   };
 
   const handleEquipItem = (item: ArmoryItem) => {
-    setState((prev) => ({
-      ...prev,
-      equippedSlots: { ...prev.equippedSlots, [item.slot]: item.id },
-    }));
+    setState((prev) => {
+      const next: GameState = {
+        ...prev,
+        equippedSlots: { ...prev.equippedSlots, [item.slot]: item.id },
+      };
+      const newMaxMana = getEffectiveMaxMana(next);
+      const manaDiff = Math.max(0, newMaxMana - prev.maxMana);
+      return {
+        ...next,
+        maxMana: newMaxMana,
+        mana: Math.min(newMaxMana, prev.mana + manaDiff),
+      };
+    });
     void triggerHaptic('light');
     const name = localizeArmoryItem(item, lang).name;
     showToast(tx(lang, `สวมใส่ ${name} แล้ว`, `Equipped ${name}`), 'shield');

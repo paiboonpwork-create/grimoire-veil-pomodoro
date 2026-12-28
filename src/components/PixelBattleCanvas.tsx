@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { PET_COMBAT_SKILLS, resolveEnemySignatureSkill } from '../data/combatSkillsData';
 import { getTodayDailyDungeon } from '../data/expansionData';
 import { getClassRankSkills } from '../data/rankSkillsData';
 import { getEncounterXpModifier, getHeroMaxHp } from '../engine/gameLogic';
 import { localizeEncounter, tx } from '../i18n/translations';
 import {
   getBattleBackground,
+  getCustomSpellVfxSheet,
   isLargeBossSprite,
   preloadCorePixel32Assets,
   resolveBattleBackgroundId,
@@ -181,6 +183,12 @@ interface PixelProjectile32 {
   damage: number;
   life: number;
   age: number;
+  customImpactVfxKey?: string;
+  slowHeroTicks?: number;
+  heavyShake?: boolean;
+  isGuaranteedCrit?: boolean;
+  burnTicks?: number;
+  delayEnemyTicks?: number;
 }
 
 interface ActiveVfxBurst32 {
@@ -190,6 +198,7 @@ interface ActiveVfxBurst32 {
   size: number;
   age: number;
   maxAge: number;
+  customVfxKey?: string;
 }
 
 interface FloatingPop32 {
@@ -322,6 +331,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     armedSpellSlots,
     themeMode,
     reduceMotion,
+    lang,
     activeQuestProp,
     onRoadsideReward,
   });
@@ -351,6 +361,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     armedSpellSlots,
     themeMode,
     reduceMotion,
+    lang,
     activeQuestProp,
     onRoadsideReward,
   };
@@ -495,6 +506,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let attackCooldown = 42;
     let petAttackCooldown = 96;
     let enemyCounterCooldown = 78;
+    let petAttackCount = 0;
+    let enemyAttackCount = 0;
+    let heroGuardBoost = 0;
+    let enemyBurnTicks = 0;
+    let enemyBurnTimer = 0;
 
     let latestLogTh = '🏡 พร้อมออกเดินทางจากหมู่บ้านเมื่อเริ่มโฟกัส';
     let latestLogEn = '🏡 Ready to depart the village when Focus begins';
@@ -623,8 +639,133 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       }
     };
 
-    const spawnVfxBurst = (x: number, y: number, vfxKind: Pixel32VfxKind, size = 28, maxAge = 24) => {
-      bursts.push({ x, y, vfxKind, size, age: 0, maxAge });
+    const spawnVfxBurst = (
+      x: number,
+      y: number,
+      vfxKind: Pixel32VfxKind,
+      size = 28,
+      maxAge = 24,
+      customVfxKey?: string
+    ) => {
+      bursts.push({ x, y, vfxKind, size, age: 0, maxAge, customVfxKey });
+    };
+
+    const launchPetCombatAttack = (activePet: PetId, isBossFight: boolean, visibleNow: boolean) => {
+      const skill = PET_COMBAT_SKILLS[activePet];
+      petAttackCount += 1;
+      const isSignature = petAttackCount % 2 === 0;
+      const baseDmg = Math.max(
+        isBossFight ? 5 : 6,
+        Math.round(propsRef.current.heroAttackPower * (isBossFight ? 0.18 : 0.22))
+      );
+      const finalDmg = isSignature
+        ? Math.max(8, Math.round(baseDmg * skill.dmgMult * (skill.guaranteedCrit ? 1.5 : 1)))
+        : baseDmg;
+
+      petAttackFrames = isSignature ? 22 : 18;
+      if (visibleNow) {
+        spawnVfxBurst(PET_X + 16, HERO_FEET_Y - 18, isSignature ? skill.projectileVfx : 'sparkle', isSignature ? 24 : 18, 14);
+      }
+
+      if (isSignature) {
+        const curLang = propsRef.current.lang;
+        if (visibleNow) {
+          pops.push({
+            x: PET_X - 8,
+            y: HERO_FEET_Y - 40,
+            vy: -0.35,
+            gravity: 0.008,
+            text: `✦ ${curLang === 'en' ? skill.enName : skill.thName}`,
+            color: skill.color,
+            life: 44,
+            maxLife: 44,
+          });
+        }
+        const curMaxHp = calcHeroMaxHp();
+        if (skill.healHero && heroHp > 0 && heroHp < curMaxHp) {
+          const healPct = skill.healHero >= 10 ? 0.055 : 0.035;
+          const scaledHeal = Math.max(skill.healHero, Math.round(curMaxHp * healPct));
+          heroHp = Math.min(curMaxHp, heroHp + scaledHeal);
+          if (visibleNow) {
+            spawnVfxBurst(HERO_X, HERO_FEET_Y - 16, 'heal_aura', 28, 22);
+            pops.push({ x: HERO_X - 6, y: HERO_FEET_Y - 38, vy: -0.5, gravity: 0.015, text: `+${scaledHeal} HP`, color: '#6ee7b7', life: 36, maxLife: 36 });
+          }
+          pushHud();
+        }
+        if (skill.guardBoost) {
+          heroGuardBoost = Math.min(0.45, heroGuardBoost + skill.guardBoost);
+          if (visibleNow) {
+            shieldFlash = 14;
+            pops.push({ x: HERO_X + 4, y: HERO_FEET_Y - 28, vy: -0.45, gravity: 0.012, text: 'SHIELD+', color: '#7dd3fc', life: 32, maxLife: 32 });
+          }
+        }
+        if (skill.hasteHeroTicks) {
+          attackCooldown = Math.max(8, attackCooldown - skill.hasteHeroTicks);
+          if (visibleNow) {
+            pops.push({ x: HERO_X - 4, y: HERO_FEET_Y - 28, vy: -0.45, gravity: 0.012, text: 'HASTE!', color: '#facc15', life: 32, maxLife: 32 });
+          }
+        }
+      }
+
+      projectiles.push({
+        x: PET_X + 14,
+        y: HERO_FEET_Y - 18,
+        vx: isSignature ? 6.0 : 5.4,
+        vy: 0,
+        vfxKind: skill.projectileVfx,
+        color: skill.color,
+        coreColor: '#ffffff',
+        isUltimate: isSignature,
+        damage: finalDmg,
+        life: 55,
+        age: 0,
+        customImpactVfxKey: isSignature ? skill.vfxKey : undefined,
+        isGuaranteedCrit: isSignature && Boolean(skill.guaranteedCrit),
+        burnTicks: isSignature ? skill.burnTicks : undefined,
+        delayEnemyTicks: isSignature ? skill.delayEnemyTicks : undefined,
+      });
+    };
+
+    const launchEnemyCombatAttack = (isBossFight: boolean, visibleNow: boolean) => {
+      enemyAttackCount += 1;
+      const isSignature = enemyAttackCount % 2 === 0;
+      const eSkill = resolveEnemySignatureSkill(monsterSpriteId);
+      enemyAttackFrames = isBossFight ? 24 : 22;
+      const baseDmg = Math.max(8, Math.round(monsterAtk * (0.85 + Math.random() * 0.35)));
+      const finalDmg = isSignature ? Math.round(baseDmg * eSkill.dmgMult) : baseDmg;
+
+      if (isSignature && visibleNow) {
+        const curLang = propsRef.current.lang;
+        pops.push({
+          x: monsterX - 36,
+          y: 22,
+          vy: -0.25,
+          gravity: 0.006,
+          text: `⚠️ ${curLang === 'en' ? eSkill.enName : eSkill.thName}`,
+          color: eSkill.color,
+          life: 46,
+          maxLife: 46,
+          isBig: isBossFight,
+        });
+      }
+
+      projectiles.push({
+        x: monsterX - 14,
+        y: ENEMY_FEET_Y - (isBossFight ? 20 : 16),
+        vx: isSignature ? -5.0 : -4.4,
+        vy: 0,
+        vfxKind: isSignature ? eSkill.projectileVfx : isLargeBossSprite(monsterSpriteId) ? 'fire' : 'magic_orb',
+        color: isSignature ? eSkill.color : '#f43f5e',
+        coreColor: '#ffffff',
+        fromEnemy: true,
+        isUltimate: isSignature && isBossFight,
+        damage: finalDmg,
+        life: 60,
+        age: 0,
+        customImpactVfxKey: isSignature ? eSkill.vfxKey : undefined,
+        slowHeroTicks: isSignature ? eSkill.slowHeroTicks : undefined,
+        heavyShake: isSignature && Boolean(eSkill.heavyShake),
+      });
     };
 
     const pickRoadsideMonster = () => {
@@ -1014,21 +1155,21 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         monsterKnockbackX = 0;
         enemySquashFrames = 0;
         // Stage boss ATK depends purely on Raid Tier / Endless Floor / Chapter & Boss Tier!
-        const chapterAtkTable = [10, 17, 26, 36, 48, 56, 65, 75, 86, 98];
-        const raidAtkTable = [18, 28, 40, 52, 65];
+        const chapterAtkTable = [10, 16, 23, 31, 40, 48, 56, 64, 73, 82];
+        const raidAtkTable = [18, 28, 38, 48, 60];
         const chapterBaseAtk = enc.isRaid
           ? raidAtkTable[Math.max(0, Math.min(4, (enc.indexInChapter || 1) - 1))]
           : enc.isEndless
-            ? 12 + (enc.endlessFloor || 1) * 3.8
+            ? 12 + (enc.endlessFloor || 1) * 3.4
             : chapterAtkTable[Math.max(0, Math.min(9, (enc.chapterId || 1) - 1))];
         const tierAtkBonus = enc.isRaid
           ? 1.0
           : enc.tier === 'boss'
-            ? 1.42
+            ? 1.32
             : enc.tier === 'miniboss'
-              ? 1.22
+              ? 1.18
               : enc.tier === 'elite'
-                ? 1.15
+                ? 1.12
                 : 0.9;
         monsterAtk = Math.max(8, Math.round(chapterBaseAtk * tierAtkBonus));
         attackCooldown = totSec <= 20 ? 22 : 34;
@@ -1419,64 +1560,18 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 attackCooldown = spell !== 'none' ? 54 : 70;
               }
 
-              // Pet Companion fires elemental mini support bolt with lunge!
+              // Pet Companion fires elemental bolt or Signature Skill (every 2nd attack)!
               if (petId) {
                 petAttackCooldown -= 1;
                 if (petAttackCooldown <= 0) {
-                  const petDmg = Math.max(6, Math.round(propsRef.current.heroAttackPower * 0.22));
-                  const petVfx: Pixel32VfxKind =
-                    petId === 'ember_drake' || petId === 'mini_phoenix'
-                      ? 'fire'
-                      : petId === 'clockwork_owl'
-                        ? 'lightning'
-                        : petId === 'abyssal_octoling'
-                          ? 'water_splash'
-                          : petId === 'shadow_cat' || petId === 'void_wyrmling'
-                            ? 'magic_orb'
-                            : petId === 'lunar_dryad'
-                              ? 'heal_aura'
-                              : 'sparkle';
-                  const petColor =
-                    petId === 'ember_drake' || petId === 'mini_phoenix' ? '#fb923c' :
-                    petId === 'frost_wolf' || petId === 'crystal_slime' ? '#67e8f9' :
-                    petId === 'shadow_cat' || petId === 'void_wyrmling' ? '#a855f7' :
-                    petId === 'clockwork_owl' ? '#facc15' :
-                    petId === 'lunar_dryad' ? '#4ade80' :
-                    petId === 'abyssal_octoling' ? '#38bdf8' : '#fef08a';
-                  petAttackFrames = 18;
-                  spawnVfxBurst(PET_X + 16, HERO_FEET_Y - 18, 'sparkle', 18, 12);
-                  projectiles.push({
-                    x: PET_X + 14,
-                    y: HERO_FEET_Y - 18,
-                    vx: 5.4,
-                    vy: 0,
-                    vfxKind: petVfx,
-                    color: petColor,
-                    coreColor: '#ffffff',
-                    damage: petDmg,
-                    life: 55,
-                    age: 0,
-                  });
+                  launchPetCombatAttack(petId, false, visible);
                   petAttackCooldown = 104;
                 }
               }
 
               enemyCounterCooldown -= 1;
               if (enemyCounterCooldown <= 0) {
-                enemyAttackFrames = 22;
-                projectiles.push({
-                  x: monsterX - 14,
-                  y: ENEMY_FEET_Y - 16,
-                  vx: -4.4,
-                  vy: 0,
-                  vfxKind: isLargeBossSprite(monsterSpriteId) ? 'fire' : 'magic_orb',
-                  color: '#f43f5e',
-                  coreColor: '#ffffff',
-                  fromEnemy: true,
-                  damage: Math.max(8, Math.round(monsterAtk * (0.85 + Math.random() * 0.35))),
-                  life: 60,
-                  age: 0,
-                });
+                launchEnemyCombatAttack(false, visible);
                 enemyCounterCooldown = 84 + Math.floor(Math.random() * 34);
               }
             }
@@ -1531,60 +1626,14 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             if (petId) {
               petAttackCooldown -= 1;
               if (petAttackCooldown <= 0) {
-                const petDmg = Math.max(5, Math.round(propsRef.current.heroAttackPower * 0.18));
-                const petVfx: Pixel32VfxKind =
-                  petId === 'ember_drake' || petId === 'mini_phoenix'
-                    ? 'fire'
-                    : petId === 'clockwork_owl'
-                      ? 'lightning'
-                      : petId === 'abyssal_octoling'
-                        ? 'water_splash'
-                        : petId === 'shadow_cat' || petId === 'void_wyrmling'
-                          ? 'magic_orb'
-                          : petId === 'lunar_dryad'
-                            ? 'heal_aura'
-                            : 'sparkle';
-                const petColor =
-                  petId === 'ember_drake' || petId === 'mini_phoenix' ? '#fb923c' :
-                  petId === 'frost_wolf' || petId === 'crystal_slime' ? '#67e8f9' :
-                  petId === 'shadow_cat' || petId === 'void_wyrmling' ? '#a855f7' :
-                  petId === 'clockwork_owl' ? '#facc15' :
-                  petId === 'lunar_dryad' ? '#4ade80' :
-                  petId === 'abyssal_octoling' ? '#38bdf8' : '#fef08a';
-                petAttackFrames = 18;
-                spawnVfxBurst(PET_X + 16, HERO_FEET_Y - 18, 'sparkle', 18, 12);
-                projectiles.push({
-                  x: PET_X + 14,
-                  y: HERO_FEET_Y - 18,
-                  vx: 5.4,
-                  vy: 0,
-                  vfxKind: petVfx,
-                  color: petColor,
-                  coreColor: '#ffffff',
-                  damage: petDmg,
-                  life: 55,
-                  age: 0,
-                });
+                launchPetCombatAttack(petId, true, visible);
                 petAttackCooldown = totSec <= 20 ? 64 : 108;
               }
             }
 
             enemyCounterCooldown -= 1;
             if (enemyCounterCooldown <= 0) {
-              enemyAttackFrames = 24;
-              projectiles.push({
-                x: monsterX - 14,
-                y: ENEMY_FEET_Y - 18,
-                vx: -4.5,
-                vy: 0,
-                vfxKind: isLargeBossSprite(monsterSpriteId) ? 'fire' : 'magic_orb',
-                color: '#f43f5e',
-                coreColor: '#fef08a',
-                fromEnemy: true,
-                damage: Math.max(7, Math.round(monsterAtk * (0.88 + Math.random() * 0.24))),
-                life: 60,
-                age: 0,
-              });
+              launchEnemyCombatAttack(true, visible);
               enemyCounterCooldown =
                 totSec <= 20 ? 58 + Math.floor(Math.random() * 18) : 86 + Math.floor(Math.random() * 28);
             }
@@ -1660,22 +1709,41 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
 
           if (p.fromEnemy && p.x <= HERO_X + 14) {
             const gearCount = propsRef.current.equippedGearCount || 0;
-            const guardChance = Math.min(0.46, 0.2 + (rank - 1) * 0.06 + gearCount * 0.03);
+            const guardChance = Math.min(0.75, 0.2 + (rank - 1) * 0.06 + gearCount * 0.03 + heroGuardBoost);
+            heroGuardBoost = 0; // consumed on incoming hit
             const blocked = Math.random() < guardChance;
             if (blocked) {
               shieldFlash = 16;
               triggerGameFeel('small');
               if (visible) {
-                spawnVfxBurst(HERO_X + 14, p.y, 'sparkle', 22, 18);
+                spawnVfxBurst(HERO_X + 14, p.y, 'sparkle', 24, 18);
                 pops.push({ x: HERO_X + 2, y: HERO_FEET_Y - 34, vy: -0.6, gravity: 0.02, text: 'GUARD', color: '#fef08a', life: 32, maxLife: 32 });
               }
             } else {
-              heroHitFlash = 12;
-              triggerGameFeel('small');
+              heroHitFlash = p.heavyShake ? 16 : 12;
+              triggerGameFeel(p.heavyShake ? 'large' : 'small');
               heroHp = Math.max(0, heroHp - p.damage);
+              if (p.slowHeroTicks) {
+                attackCooldown += p.slowHeroTicks;
+              }
               if (visible) {
-                spawnVfxBurst(HERO_X + 4, p.y, 'hit_impact', 22, 18);
-                pops.push({ x: HERO_X - 4, y: HERO_FEET_Y - 34, vx: -0.2, vy: -0.75, gravity: 0.028, text: `-${p.damage}`, color: '#fb7185', life: 36, maxLife: 36 });
+                if (p.customImpactVfxKey) {
+                  spawnVfxBurst(HERO_X + 2, HERO_FEET_Y - 20, 'hit_impact', p.heavyShake ? 78 : 62, 26, p.customImpactVfxKey);
+                } else {
+                  spawnVfxBurst(HERO_X + 4, p.y, 'hit_impact', 22, 18);
+                }
+                pops.push({
+                  x: HERO_X - 4,
+                  y: HERO_FEET_Y - 34,
+                  vx: -0.2,
+                  vy: -0.75,
+                  gravity: 0.028,
+                  text: `-${p.damage}${p.heavyShake ? '!' : ''}`,
+                  color: '#fb7185',
+                  life: 36,
+                  maxLife: 36,
+                  isBig: Boolean(p.heavyShake),
+                });
               }
               if (heroHp <= 0) {
                 const diedToBoss = phase === 'stage_boss';
@@ -1704,12 +1772,22 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             projectiles.splice(i, 1);
           } else if (!p.fromEnemy && (phase === 'skirmish' || phase === 'stage_boss') && monsterHp > 0 && p.x >= monsterX - 12) {
             enemyHitFlash = p.isUltimate ? 14 : 10;
-            monsterKnockbackX = Math.min(8, monsterKnockbackX + (p.isUltimate ? 5 : 2.5));
+            monsterKnockbackX = Math.min(9, monsterKnockbackX + (p.isUltimate ? 5.5 : 2.5));
             enemySquashFrames = 8;
             triggerGameFeel(p.isUltimate ? 'large' : 'small');
             const petBossScale = totSec <= 20 ? 0.28 : 0.16;
             const appliedDmg = phase === 'stage_boss' ? Math.max(2, Math.round(p.damage * petBossScale)) : p.damage;
             monsterHp = Math.max(0, monsterHp - appliedDmg);
+            if (p.delayEnemyTicks) {
+              enemyCounterCooldown += p.delayEnemyTicks;
+              if (visible) {
+                pops.push({ x: monsterX - 12, y: 24, vy: -0.4, gravity: 0.01, text: 'CHILL!', color: '#67e8f9', life: 30, maxLife: 30 });
+              }
+            }
+            if (p.burnTicks) {
+              enemyBurnTicks = Math.max(enemyBurnTicks, p.burnTicks);
+              enemyBurnTimer = 42;
+            }
             if (phase === 'stage_boss' && rewardCb && sessionBossOutcome === 'none') {
               rewardCb({
                 kind: 'boss_hit',
@@ -1723,7 +1801,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               });
             }
             if (visible) {
-              spawnVfxBurst(monsterX - 4, p.y, p.isUltimate ? 'explosion' : 'hit_impact', p.isUltimate ? 30 : 22, 20);
+              if (p.customImpactVfxKey) {
+                spawnVfxBurst(monsterX - 2, ENEMY_FEET_Y - 22, 'explosion', 64, 24, p.customImpactVfxKey);
+              } else {
+                spawnVfxBurst(monsterX - 4, p.y, p.isUltimate ? 'explosion' : 'hit_impact', p.isUltimate ? 30 : 22, 20);
+              }
               spawnParticles(monsterX - 4, p.y, p.color, p.coreColor, p.isUltimate ? 14 : 9);
               pops.push({
                 x: monsterX - 10 + Math.random() * 10,
@@ -1731,8 +1813,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 vx: (Math.random() - 0.3) * 0.45,
                 vy: -0.85,
                 gravity: 0.032,
-                text: `-${appliedDmg}${p.isUltimate ? '!' : ''}`,
-                color: p.isUltimate ? '#fef08a' : p.coreColor,
+                text: `${p.isGuaranteedCrit ? 'CRIT ' : ''}-${appliedDmg}${p.isUltimate ? '!' : ''}`,
+                color: p.isGuaranteedCrit ? '#fde047' : p.isUltimate ? '#fef08a' : p.coreColor,
                 life: 36,
                 maxLife: 36,
                 isBig: Boolean(p.isUltimate),
@@ -1742,6 +1824,36 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           } else if (p.life <= 0) {
             projectiles.splice(i, 1);
           }
+        }
+
+        // Pet Ignite Burn DoT ticks on active enemy
+        if (enemyBurnTicks > 0 && (phase === 'skirmish' || phase === 'stage_boss') && monsterHp > 0) {
+          enemyBurnTimer -= 1;
+          if (enemyBurnTimer <= 0) {
+            enemyBurnTicks -= 1;
+            enemyBurnTimer = 48;
+            const burnDmg = Math.max(3, Math.round(propsRef.current.heroAttackPower * (phase === 'stage_boss' ? 0.06 : 0.14)));
+            monsterHp = Math.max(0, monsterHp - burnDmg);
+            enemyHitFlash = 6;
+            if (phase === 'stage_boss' && rewardCb && sessionBossOutcome === 'none') {
+              rewardCb({
+                kind: 'boss_hit',
+                xp: 0,
+                shards: 0,
+                runeStones: 0,
+                bossChipDmg: burnDmg,
+                monsterNameTh,
+                monsterNameEn,
+                won: true,
+              });
+            }
+            if (visible) {
+              spawnVfxBurst(monsterX, ENEMY_FEET_Y - 22, 'fire', 26, 18);
+              pops.push({ x: monsterX - 8, y: 32, vy: -0.65, gravity: 0.02, text: `🔥-${burnDmg}`, color: '#fb923c', life: 32, maxLife: 32 });
+            }
+          }
+        } else if (monsterHp <= 0) {
+          enemyBurnTicks = 0;
         }
 
         // Update choreographed class/rank spell casts (runs even while hidden!)
@@ -2112,7 +2224,27 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         for (let i = bursts.length - 1; i >= 0; i--) {
           const b = bursts[i];
           const frameIdx = Math.min(7, Math.floor((b.age / b.maxAge) * 8));
-          drawVfxFrame32(ctx, b.vfxKind, b.x, b.y, frameIdx, b.size, 1);
+          const customSheet = b.customVfxKey ? getCustomSpellVfxSheet(b.customVfxKey) : null;
+          if (customSheet && customSheet.naturalWidth > 0 && customSheet.naturalHeight > 0) {
+            const fw = Math.max(1, Math.floor(customSheet.naturalWidth / 8));
+            const fh = customSheet.naturalHeight;
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(
+              customSheet,
+              frameIdx * fw,
+              0,
+              fw,
+              fh,
+              Math.round(b.x - b.size / 2) * PIXEL_SCALE,
+              Math.round(b.y - b.size / 2) * PIXEL_SCALE,
+              b.size * PIXEL_SCALE,
+              b.size * PIXEL_SCALE
+            );
+            ctx.restore();
+          } else {
+            drawVfxFrame32(ctx, b.vfxKind, b.x, b.y, frameIdx, b.size, 1);
+          }
           if (!isFrozen) {
             b.age += 1;
             if (b.age >= b.maxAge) bursts.splice(i, 1);
