@@ -1297,7 +1297,7 @@ export function drawSceneBackdrop32(
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
     const useScrollWrap = targetId !== 'village' || isTravel;
     if (useScrollWrap) {
-      const offsetLogical = ((Math.floor(scrollX * 0.65) % LOGICAL_W) + LOGICAL_W) % LOGICAL_W;
+      const offsetLogical = ((Math.round(scrollX) % LOGICAL_W) + LOGICAL_W) % LOGICAL_W;
       const offsetPx = offsetLogical * PIXEL_SCALE;
       ctx.drawImage(img, 0, 0, img.naturalWidth, img.naturalHeight, -offsetPx, 0, CANVAS_W_32, CANVAS_H_32);
       ctx.drawImage(

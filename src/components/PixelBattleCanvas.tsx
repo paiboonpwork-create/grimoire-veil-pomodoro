@@ -251,6 +251,8 @@ const VILLAGE_REST_X = 228;
 const QUEST_PARK_X = 276;
 const LOOT_PARK_X = 236;
 const FOUNTAIN_PARK_X = 236;
+// Unified 1:1 logical px/frame ground scroll speed shared by backdrop, village, and all roadside props
+const ROAD_SCROLL_SPEED = 1.0;
 
 export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   isVisible = true,
@@ -542,7 +544,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let questPropX = LOGICAL_W + 68;
     let lastQuestProp: TravelPropKind | null = null;
     let fountainX = LOGICAL_W + 60;
-    const passingProps: { kind: TravelPropKind; x: number }[] = [];
+    const passingProps: { kind: TravelPropKind; x: number; fadeLife?: number; maxFadeLife?: number }[] = [];
     const landmarkDecision = new Map<number, boolean>();
     let prevScrollX = 0;
 
@@ -1413,6 +1415,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         petAttackCooldown = totSec <= 20 ? 52 : 76;
         enemyCounterCooldown = totSec <= 20 ? 56 : 86;
         projectiles.length = 0;
+        for (let i = 0; i < passingProps.length; i++) {
+          if (passingProps[i].x > 130 && passingProps[i].fadeLife === undefined) {
+            passingProps[i].fadeLife = 24;
+            passingProps[i].maxFadeLife = 24;
+          }
+        }
         latestLogTh = enc.isRaid
           ? `🔥 เรดบอสปรากฏกาย! ${enc.thName} แผ่รังสีสังหารทั่วสมรภูมิ!`
           : `👹 พบอสูรประจำด่าน! ${enc.thName} ปรากฏตัวขวางทาง — เข้าต่อสู้!`;
@@ -1424,14 +1432,16 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
 
       if (curQuestProp && curQuestProp !== lastQuestProp) {
         if (lastQuestProp && questPropX > -44 && questPropX < LOGICAL_W + 44) {
-          passingProps.push({ kind: lastQuestProp, x: questPropX });
+          passingProps.push({ kind: lastQuestProp, x: questPropX, fadeLife: 28, maxFadeLife: 28 });
         }
         lastQuestProp = curQuestProp;
         questPropX = LOGICAL_W + 68;
       } else if (!curQuestProp && lastQuestProp) {
         if (questPropX > -44 && questPropX < LOGICAL_W + 44) {
-          passingProps.push({ kind: lastQuestProp, x: questPropX });
+          spawnVfxBurst(questPropX, FLOOR_Y_32 - 16, 'sparkle', 30, 22);
+          passingProps.push({ kind: lastQuestProp, x: questPropX, fadeLife: 28, maxFadeLife: 28 });
         }
+        travelFramesUntilEvent = Math.max(travelFramesUntilEvent, 120);
         lastQuestProp = null;
       }
 
@@ -1459,9 +1469,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           phaseTimer += 1;
           isScrollingRoad = true;
           heroAction = castAnimFrames > 0 ? 'cast' : 'walk';
-          scrollX += 0.72;
-          villageAnchorX -= 1.85;
-          if (villageAnchorX < -195 || phaseTimer > 320) {
+          scrollX += ROAD_SCROLL_SPEED;
+          villageAnchorX -= ROAD_SCROLL_SPEED;
+          if (villageAnchorX < -195 || phaseTimer > 460) {
             phase = 'travel';
             phaseTimer = 0;
             travelFramesUntilEvent = 260 + Math.floor(Math.random() * 190);
@@ -1475,7 +1485,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         if (isActive && !questParked) {
           isScrollingRoad = true;
           heroAction = castAnimFrames > 0 ? 'cast' : 'walk';
-          scrollX += 0.75;
+          const step = curQuestProp ? Math.min(ROAD_SCROLL_SPEED, Math.max(0, questPropX - QUEST_PARK_X)) : ROAD_SCROLL_SPEED;
+          scrollX += step;
           travelManaRegenTicks += 1;
           if (travelManaRegenTicks >= 360) {
             travelManaRegenTicks = 0;
@@ -1505,12 +1516,16 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             eventPropSpawnCooldown = 260 + Math.floor(Math.random() * 140);
           }
           if (curQuestProp && questPropX > QUEST_PARK_X) {
-            questPropX = Math.max(QUEST_PARK_X, questPropX - 2.4);
+            questPropX = Math.max(QUEST_PARK_X, questPropX - step);
           }
 
           if (!curQuestProp) {
             travelFramesUntilEvent -= 1;
             if (travelFramesUntilEvent <= 0) {
+              const propInCombatZone = passingProps.some((pp) => pp.x > 140);
+              if (propInCombatZone) {
+                travelFramesUntilEvent = 24;
+              } else {
               const needHeal = heroHp <= maxHp * 0.30;
               const curMana = propsRef.current.heroMana ?? 100;
               const curMaxMana = Math.max(1, propsRef.current.heroMaxMana ?? 100);
@@ -1581,21 +1596,21 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 latestLogEn = `⚔️ Ambush! Fighting ${monsterNameEn} on the road`;
                 pushHud();
               }
+              }
             }
           }
-        } else if (curQuestProp && questPropX > QUEST_PARK_X) {
-          questPropX = Math.max(QUEST_PARK_X, questPropX - 2.4);
         }
       } else if (phase === 'loot_stop') {
         if (isActive) {
           if (lootPropX > LOOT_PARK_X) {
             isScrollingRoad = true;
             heroAction = 'walk';
-            scrollX += 0.74;
-            lootPropX = Math.max(LOOT_PARK_X, lootPropX - 2.2);
+            const step = Math.min(ROAD_SCROLL_SPEED, lootPropX - LOOT_PARK_X);
+            scrollX += step;
+            lootPropX -= step;
           } else {
             phaseTimer += 1;
-            heroAction = phaseTimer >= 16 && phaseTimer <= 75 ? 'cast' : 'idle';
+            heroAction = phaseTimer >= 16 && phaseTimer <= 58 ? 'cast' : 'idle';
             if (phaseTimer === 24) {
               const chapterMult = enc.isEndless
                 ? 2.25
@@ -1635,8 +1650,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 });
               }
             }
-            if (phaseTimer > 140) {
-              passingProps.push({ kind: lootPropKind, x: lootPropX });
+            if (phaseTimer > 76) {
+              passingProps.push({ kind: lootPropKind, x: lootPropX, fadeLife: 28, maxFadeLife: 28 });
               phase = 'travel';
               phaseTimer = 0;
               travelFramesUntilEvent = 220 + Math.floor(Math.random() * 140);
@@ -1651,8 +1666,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           if (villageAnchorX > VILLAGE_REST_X) {
             isScrollingRoad = true;
             heroAction = 'walk';
-            scrollX += 0.78;
-            villageAnchorX = Math.max(VILLAGE_REST_X, villageAnchorX - 2.0);
+            const step = Math.min(ROAD_SCROLL_SPEED, villageAnchorX - VILLAGE_REST_X);
+            scrollX += step;
+            villageAnchorX -= step;
           } else {
             phaseTimer += 1;
             heroAction = 'idle';
@@ -1685,8 +1701,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           if (fountainX > FOUNTAIN_PARK_X) {
             isScrollingRoad = true;
             heroAction = 'walk';
-            scrollX += 0.72;
-            fountainX = Math.max(FOUNTAIN_PARK_X, fountainX - 2.1);
+            const step = Math.min(ROAD_SCROLL_SPEED, fountainX - FOUNTAIN_PARK_X);
+            scrollX += step;
+            fountainX -= step;
           } else {
             phaseTimer += 1;
             heroAction = phaseTimer >= 16 && phaseTimer <= 96 ? 'cast' : 'idle';
@@ -1746,8 +1763,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           if (villageAnchorX > VILLAGE_REST_X) {
             isScrollingRoad = true;
             heroAction = 'walk';
-            scrollX += 0.72;
-            villageAnchorX = Math.max(VILLAGE_REST_X, villageAnchorX - 1.8);
+            const step = Math.min(ROAD_SCROLL_SPEED, villageAnchorX - VILLAGE_REST_X);
+            scrollX += step;
+            villageAnchorX -= step;
           } else {
             phaseTimer += 1;
             heroAction = 'idle';
@@ -2198,10 +2216,16 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       if (phase === 'town_idle' || phase === 'inn_rest') {
         passingProps.length = 0;
         landmarkDecision.clear();
-      } else if (scrollDelta > 0) {
+      } else {
         for (let i = passingProps.length - 1; i >= 0; i--) {
-          passingProps[i].x -= scrollDelta;
-          if (passingProps[i].x < -96) {
+          const pp = passingProps[i];
+          if (scrollDelta > 0) {
+            pp.x -= scrollDelta;
+          }
+          if (pp.fadeLife !== undefined) {
+            pp.fadeLife -= 1;
+          }
+          if (pp.x < -96 || (pp.fadeLife !== undefined && pp.fadeLife <= 0)) {
             passingProps.splice(i, 1);
           }
         }
@@ -2400,7 +2424,14 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         for (let i = 0; i < passingProps.length; i++) {
           const pp = passingProps[i];
           if (pp.x > -96 && pp.x < LOGICAL_W + 96) {
-            drawTravelProp32(ctx, pp.kind, pp.x, FLOOR_Y_32 + 2, tick, false, propAtmosphere);
+            if (pp.fadeLife !== undefined && pp.maxFadeLife) {
+              ctx.save();
+              ctx.globalAlpha = Math.max(0, Math.min(1, pp.fadeLife / pp.maxFadeLife));
+              drawTravelProp32(ctx, pp.kind, pp.x, FLOOR_Y_32 + 2, tick, false, propAtmosphere);
+              ctx.restore();
+            } else {
+              drawTravelProp32(ctx, pp.kind, pp.x, FLOOR_Y_32 + 2, tick, false, propAtmosphere);
+            }
           }
         }
 
