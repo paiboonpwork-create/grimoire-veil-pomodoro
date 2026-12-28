@@ -88,7 +88,7 @@ export function resolveSpellChoreography(
       kind = tier >= 2 ? 'runic_hammer' : tier === 1 ? 'earth_eruption' : 'runic_hammer';
       break;
     case 'voidweaver':
-      kind = tier >= 2 ? 'void_singularity' : tier === 1 ? 'dash_omnislash' : 'void_singularity';
+      kind = tier >= 2 ? 'void_singularity' : 'aether_beam';
       break;
     case 'cryomancer':
       kind = tier >= 3 ? 'ice_spires' : tier === 2 ? 'aether_beam' : 'ice_spires';
@@ -106,10 +106,10 @@ export function resolveSpellChoreography(
       kind = tier >= 4 ? 'void_singularity' : 'crimson_spears';
       break;
     case 'paladin_sage':
-      kind = tier >= 2 ? 'holy_pillar' : 'dash_omnislash';
+      kind = tier >= 2 ? 'holy_pillar' : 'aether_beam';
       break;
     case 'illusionist':
-      kind = tier >= 3 ? 'sonic_waves' : 'dash_omnislash';
+      kind = tier >= 3 ? 'sonic_waves' : tier === 2 ? 'spirit_flock' : 'aether_beam';
       break;
     case 'necromancer':
       kind = tier >= 4 ? 'void_singularity' : 'spectral_scythe';

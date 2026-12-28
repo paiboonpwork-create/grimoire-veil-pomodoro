@@ -1278,7 +1278,8 @@ export function drawSceneBackdrop32(
   exclusionZones: SceneryExclusionZone32[] = [],
   raidArenaTheme?: RaidArenaTheme,
   endlessRealmTheme?: EndlessRealmTheme,
-  explicitBgId?: Pixel32BackgroundId
+  explicitBgId?: Pixel32BackgroundId,
+  blendOverlay?: { bgId: Pixel32BackgroundId; alpha: number }
 ): ChapterPalette32 {
   const pal = getChapterPalette32(chapterId, mode, isEndless, raidArenaTheme, endlessRealmTheme);
   const bgId =
@@ -1289,29 +1290,72 @@ export function drawSceneBackdrop32(
     });
   const bgImg = getBattleBackground(bgId);
 
-  if (bgImg && bgImg.naturalWidth > 0 && bgImg.naturalHeight > 0) {
+  const drawFullBleed = (img: HTMLImageElement, targetId: Pixel32BackgroundId, alpha: number) => {
+    if (alpha <= 0.004) return;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    const useScrollWrap = bgId !== 'village' || isTravel;
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    const useScrollWrap = targetId !== 'village' || isTravel;
     if (useScrollWrap) {
       const offsetLogical = ((Math.floor(scrollX * 0.65) % LOGICAL_W) + LOGICAL_W) % LOGICAL_W;
       const offsetPx = offsetLogical * PIXEL_SCALE;
-      ctx.drawImage(bgImg, 0, 0, bgImg.naturalWidth, bgImg.naturalHeight, -offsetPx, 0, CANVAS_W_32, CANVAS_H_32);
+      ctx.drawImage(img, 0, 0, img.naturalWidth, img.naturalHeight, -offsetPx, 0, CANVAS_W_32, CANVAS_H_32);
       ctx.drawImage(
-        bgImg,
+        img,
         0,
         0,
-        bgImg.naturalWidth,
-        bgImg.naturalHeight,
+        img.naturalWidth,
+        img.naturalHeight,
         CANVAS_W_32 - offsetPx,
         0,
         CANVAS_W_32,
         CANVAS_H_32
       );
     } else {
-      ctx.drawImage(bgImg, 0, 0, bgImg.naturalWidth, bgImg.naturalHeight, 0, 0, CANVAS_W_32, CANVAS_H_32);
+      ctx.drawImage(img, 0, 0, img.naturalWidth, img.naturalHeight, 0, 0, CANVAS_W_32, CANVAS_H_32);
     }
     ctx.restore();
+  };
+
+  if (bgImg && bgImg.naturalWidth > 0 && bgImg.naturalHeight > 0) {
+    const overlayAlpha = blendOverlay ? Math.max(0, Math.min(1, blendOverlay.alpha)) : 0;
+    const overlayImg = blendOverlay && overlayAlpha > 0.004 ? getBattleBackground(blendOverlay.bgId) : null;
+    const hasOverlay = Boolean(overlayImg && overlayImg.naturalWidth > 0 && overlayImg.naturalHeight > 0);
+
+    // Draw base backdrop (skip if overlay is 100% opaque to save fillrate)
+    if (!hasOverlay || overlayAlpha < 0.996) {
+      drawFullBleed(bgImg, bgId, 1);
+    }
+    if (hasOverlay && overlayImg && blendOverlay) {
+      drawFullBleed(overlayImg, blendOverlay.bgId, overlayAlpha);
+    }
+
+    // Soft atmospheric mist/sunbeam veil across the midpoint of village <-> wilds crossfade
+    if (hasOverlay && overlayAlpha > 0.04 && overlayAlpha < 0.96) {
+      const mistPeak = Math.sin(overlayAlpha * Math.PI);
+      ctx.save();
+      const grad = ctx.createLinearGradient(0, 0, 0, CANVAS_H_32);
+      grad.addColorStop(0, 'rgba(255, 248, 224, 0.04)');
+      grad.addColorStop(0.55, 'rgba(226, 232, 240, 0.20)');
+      grad.addColorStop(1, 'rgba(15, 23, 42, 0.14)');
+      ctx.globalAlpha = mistPeak * 0.85;
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, CANVAS_W_32, CANVAS_H_32);
+
+      // Gentle drifting transition wisps along the horizon
+      for (let w = 0; w < 5; w++) {
+        const wx =
+          (((w * 92 - Math.floor(scrollX * 1.1) - tick * (0.4 + w * 0.12)) % (LOGICAL_W + 70)) + (LOGICAL_W + 70)) %
+            (LOGICAL_W + 70) -
+          35;
+        const wy = 44 + w * 22 + Math.round(Math.sin(tick * 0.05 + w * 1.7) * 4);
+        ctx.globalAlpha = mistPeak * (0.18 + (w % 2) * 0.08);
+        lpx(ctx, wx, wy, 28 + (w % 3) * 10, 3, w % 2 === 0 ? '#f8fafc' : pal.moteColor);
+        ctx.globalAlpha = mistPeak * 0.12;
+        lpx(ctx, wx + 6, wy - 2, 16 + (w % 2) * 8, 2, '#ffffff');
+      }
+      ctx.restore();
+    }
     return pal;
   }
 
@@ -1992,6 +2036,9 @@ export function drawVillageScene32(
     );
     ctx.restore();
   }
+
+  // Eastern village border gate (Lantern Arch framing the transition into the wilds)
+  drawTravelProp32(ctx, 'lantern_arch', anchorX + 136, feetY, tick, false, atmosphere);
 
   if (isInnRest) {
     const bob = Math.round(Math.sin(tick * 0.1) * 2);

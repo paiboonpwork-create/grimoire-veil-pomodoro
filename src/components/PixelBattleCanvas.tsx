@@ -432,6 +432,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let travelFramesUntilEvent = 320;
     let villageStopCooldownEvents = 3;
     let villageAnchorX = VILLAGE_REST_X;
+    let liveTownBlend = phase === 'town_idle' || phase === 'inn_rest' ? 1 : 0;
     let heroHp = calcHeroMaxHp();
     let skirmishWins = 0;
     let prevRunning = propsRef.current.timerRunning;
@@ -1330,7 +1331,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           heroAction = castAnimFrames > 0 ? 'cast' : 'walk';
           scrollX += 0.72;
           villageAnchorX -= 1.85;
-          if (villageAnchorX < -160 || phaseTimer > 280) {
+          if (villageAnchorX < -195 || phaseTimer > 320) {
             phase = 'travel';
             phaseTimer = 0;
             travelFramesUntilEvent = 260 + Math.floor(Math.random() * 190);
@@ -1383,7 +1384,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 phase = 'village_stop';
                 phaseTimer = 0;
                 villageStopCooldownEvents = 5;
-                villageAnchorX = LOGICAL_W + 148;
+                villageAnchorX = LOGICAL_W + 170;
                 latestLogTh = '🏡 เจอหมู่บ้านข้างทาง! กำลังแวะพักเติมพลัง...';
                 latestLogEn = '🏡 Spotted a roadside village! Stopping to rest...';
                 pushHud();
@@ -1412,7 +1413,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 phase = 'village_stop';
                 phaseTimer = 0;
                 villageStopCooldownEvents = 5;
-                villageAnchorX = LOGICAL_W + 148;
+                villageAnchorX = LOGICAL_W + 170;
                 latestLogTh = '🏡 เจอหมู่บ้านข้างทาง! กำลังแวะพักเติมพลัง...';
                 latestLogEn = '🏡 Spotted a roadside village! Stopping to rest...';
                 pushHud();
@@ -1737,7 +1738,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             if (phaseTimer > 76) {
               phase = 'village_return';
               phaseTimer = 0;
-              villageAnchorX = LOGICAL_W + 148;
+              villageAnchorX = LOGICAL_W + 170;
               pushHud();
             }
           } else {
@@ -2068,7 +2069,25 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           phase === 'village_stop' ||
           phase === 'village_return' ||
           phase === 'town_depart';
-        const showVillageNow = inTownBackdrop && villageAnchorX > -200 && villageAnchorX < LOGICAL_W + 220 && finisherShowFrames <= 0;
+        const showVillageNow = inTownBackdrop && villageAnchorX > -215 && villageAnchorX < LOGICAL_W + 220 && finisherShowFrames <= 0;
+
+        // Smooth distance-driven crossfade between village and outdoor chapter backdrop
+        const smoothstep = (v: number) => {
+          const c = Math.max(0, Math.min(1, v));
+          return c * c * (3 - 2 * c);
+        };
+        let targetTownBlend = 0;
+        if (phase === 'town_idle' || phase === 'inn_rest') {
+          targetTownBlend = 1;
+        } else if (phase === 'town_depart') {
+          targetTownBlend = smoothstep((villageAnchorX + 145) / 340);
+        } else if (phase === 'village_stop' || phase === 'village_return') {
+          targetTownBlend = smoothstep((530 - villageAnchorX) / 285);
+        }
+        liveTownBlend += (targetTownBlend - liveTownBlend) * 0.14;
+        if (Math.abs(targetTownBlend - liveTownBlend) < 0.004) {
+          liveTownBlend = targetTownBlend;
+        }
 
         // 1. Collect collision-free exclusion zones for all major structures on the road
         const exclusionZones: SceneryExclusionZone32[] = [];
@@ -2180,14 +2199,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           }
         }
 
-        // 3. Draw Backdrop + Ground-Locked Roadside Trees/Lamps (guaranteed zero overlap with any exclusionZone!)
-        const activeBgId = inTownBackdrop
-          ? 'village'
-          : resolveBattleBackgroundId(enc.chapterId, {
-              isEndless: Boolean(enc.isEndless),
-              isRaid: Boolean(enc.raidArenaTheme),
-            });
-        const activeBgImg = getBattleBackground(activeBgId);
+        // 3. Draw Backdrop + Ground-Locked Roadside Trees/Lamps (smooth crossfade between village & chapter wilds!)
+        const chapterBgId = resolveBattleBackgroundId(enc.chapterId, {
+          isEndless: Boolean(enc.isEndless),
+          isRaid: Boolean(enc.raidArenaTheme),
+        });
+        const activeBgImg = getBattleBackground(liveTownBlend > 0.5 ? 'village' : chapterBgId);
         const hasFullBleedBg = Boolean(activeBgImg && activeBgImg.naturalWidth > 0 && activeBgImg.naturalHeight > 0);
         const chapterPal = drawSceneBackdrop32(
           ctx,
@@ -2200,7 +2217,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           exclusionZones,
           enc.raidArenaTheme,
           enc.endlessRealmTheme,
-          activeBgId
+          chapterBgId,
+          liveTownBlend > 0.004 ? { bgId: 'village', alpha: liveTownBlend } : undefined
         );
 
         // Dynamic 32-Bit Pixel Weather synced to active White Noise / Ambient sound!
