@@ -1599,65 +1599,78 @@ export function drawPet32(
  */
 export function getPropLogicalSize32(prop: TravelPropKind): number {
   switch (prop) {
+    // Monumental towers, cliffs & giant trees (~1.9-2.0x Hero)
     case 'lighthouse':
     case 'bell_tower':
-      return 72;
+      return 108;
     case 'windmill':
     case 'watchtower':
     case 'waterfall_cliff':
     case 'fairy_tree':
-      return 68;
+      return 102;
+    // Tall mystic tree (64x80 native -> drawW 84 gives drawH 105, ~1.9x Hero)
+    case 'whispering_tree':
+      return 84;
+    // Grand architectural landmarks (~1.6-1.7x Hero)
     case 'observatory':
     case 'portal_gate':
     case 'lantern_arch':
     case 'ancient_ruins':
     case 'crystal_cave':
-      return 64;
+      return 94;
     case 'stone_bridge':
+      return 88;
+    // Tall carved stone monuments (64x80 native -> drawH 88 / 78)
+    case 'job_obelisk':
+      return 70;
+    case 'ancient_waystone':
+      return 62;
+    // Large structures: wagons, tents, shrines, fountains, wells (~1.3-1.45x Hero)
+    case 'smith_wagon':
     case 'fortune_tent':
     case 'obelisk':
-      return 58;
+      return 80;
     case 'shrine':
+    case 'blood_shrine':
+    case 'moon_altar':
     case 'magic_fountain':
     case 'fountain':
-      return 54;
-    case 'archive':
-    case 'dragon_nest':
-      return 50;
-    case 'merchant':
-    case 'rift':
-      return 48;
-    case 'campfire_npc':
-    case 'bard_campfire':
-    case 'smith_wagon':
-    case 'whispering_tree':
-      return 48;
-    case 'job_obelisk':
-    case 'moon_altar':
-    case 'blood_shrine':
-    case 'chrono_sundial':
     case 'astral_well':
-    case 'ancient_waystone':
-    case 'skyforge_anvil':
+    case 'dragon_nest':
+      return 74;
+    // Medium arcane objects & campfires (~1.1-1.2x Hero)
+    case 'archive':
+    case 'rift':
     case 'void_rift_shard':
-      return 46;
-    case 'wandering_scribe':
-    case 'goblin_peddler':
-    case 'blind_oracle':
+    case 'bard_campfire':
+    case 'campfire_npc':
+      return 64;
+    case 'chrono_sundial':
+    case 'skyforge_anvil':
     case 'crystal_geode':
+      return 58;
+    // Human-sized NPCs (~1.0x Hero height of 56px)
+    case 'wandering_scribe':
+    case 'blind_oracle':
+    case 'merchant':
+      return 56;
+    // Small creatures
+    case 'goblin_peddler':
       return 42;
+    case 'slime':
+      return 36;
+    // Waist-high ground objects (chests, reliquaries, urns, lecterns, anvils)
+    case 'cursed_grimoire':
     case 'anvil':
+      return 42;
     case 'chest':
     case 'mimic_chest':
     case 'sealed_reliquary':
-    case 'cursed_grimoire':
     case 'sunken_coffer':
     case 'gilded_urn':
-      return 36;
-    case 'slime':
-      return 34;
+      return 38;
     default:
-      return 48;
+      return 60;
   }
 }
 
@@ -2068,7 +2081,7 @@ export function drawVillageScene32(
         : null;
   const signImg = getVillageSprite('village_sign');
 
-  const bSize = 76;
+  const bSize = 92;
   const drawBuilding = (img: HTMLImageElement, leftX: number) => {
     const cx = leftX + Math.round(bSize / 2);
     drawGroundShadow32(ctx, cx, feetY, Math.round(bSize * 0.44));
@@ -2093,17 +2106,17 @@ export function drawVillageScene32(
 
   // Unlocked Arcane Library / Herb Garden tucked behind-left of the Inn
   if (farLeftBuildingImg && farLeftBuildingImg.naturalWidth > 0) {
-    drawBuilding(farLeftBuildingImg, anchorX - 104);
+    drawBuilding(farLeftBuildingImg, anchorX - 118);
   }
 
   // Right building: Runic Forge / Herb Garden / Cozy Blue Cottage
   if (rightBuildingImg && rightBuildingImg.naturalWidth > 0) {
-    drawBuilding(rightBuildingImg, anchorX + 32);
+    drawBuilding(rightBuildingImg, anchorX + 36);
   }
 
   // Main Village Inn (or Grand Royal Inn Lv.3+!)
   if (innImg && innImg.naturalWidth > 0) {
-    drawBuilding(innImg, anchorX - 38);
+    drawBuilding(innImg, anchorX - 46);
   }
 
   // Rising pixel chimney smoke puffs

@@ -184,19 +184,53 @@ export function getDueCards(cards: Flashcard[], deckId?: string | null, nowMs = 
   return cards.filter((c) => (!deckId || c.deckId === deckId) && (c.nextReviewAt || 0) <= nowMs);
 }
 
-/** Pick up to `limit` cards for a duel, prioritizing due cards (lowest box first), then earliest upcoming cards if needed. */
+function shuffleArray<T>(items: T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+/**
+ * Pick up to `limit` cards for a duel using Leitner SRS priority + interleaved shuffle:
+ * 1. Due cards first, grouped by lowest Box (0 -> 3), shuffled within each Box so newly imported cards are sampled fairly.
+ * 2. Upcoming cards as fallback if fewer than `limit` are due, ordered by soonest review / lowest Box with per-Box shuffle.
+ * 3. Final Fisher-Yates shuffle on the selected batch to prevent serial-order cueing during the duel.
+ */
 export function selectDuelBatch(cards: Flashcard[], limit: number, deckId?: string | null, nowMs = Date.now()): Flashcard[] {
   const pool = deckId ? cards.filter((c) => c.deckId === deckId) : [...cards];
   if (pool.length === 0) return [];
 
-  const due = pool
-    .filter((c) => (c.nextReviewAt || 0) <= nowMs)
-    .sort((a, b) => a.box - b.box || a.nextReviewAt - b.nextReviewAt);
-  const upcoming = pool
-    .filter((c) => (c.nextReviewAt || 0) > nowMs)
-    .sort((a, b) => a.nextReviewAt - b.nextReviewAt || a.box - b.box);
+  const targetCount = Math.max(1, limit);
+  const dueByBox: Flashcard[][] = [[], [], [], []];
+  const upcomingByBox: Flashcard[][] = [[], [], [], []];
 
-  return [...due, ...upcoming].slice(0, Math.max(1, limit));
+  for (const card of pool) {
+    const b = card.box === 1 || card.box === 2 || card.box === 3 ? card.box : 0;
+    if ((card.nextReviewAt || 0) <= nowMs) {
+      dueByBox[b].push(card);
+    } else {
+      upcomingByBox[b].push(card);
+    }
+  }
+
+  const prioritized: Flashcard[] = [];
+  for (let b = 0; b <= 3; b++) {
+    if (dueByBox[b].length > 0) {
+      prioritized.push(...shuffleArray(dueByBox[b]));
+    }
+  }
+  if (prioritized.length < targetCount) {
+    for (let b = 0; b <= 3; b++) {
+      if (upcomingByBox[b].length > 0) {
+        prioritized.push(...shuffleArray(upcomingByBox[b]));
+      }
+    }
+  }
+
+  return shuffleArray(prioritized.slice(0, targetCount));
 }
 
 /**
