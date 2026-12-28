@@ -788,3 +788,90 @@ export function tExpansion(lang: AppLanguage, key: ExpansionI18nKey): string {
   return lang === 'en' ? EXPANSION_I18N[key].en : EXPANSION_I18N[key].th;
 }
 
+export const RECALL_I18N = {
+  title: { th: 'คัมภีร์ดวลเวท (Grimoire Recall)', en: 'Grimoire Recall' },
+  subtitle: {
+    th: 'ทบทวน Flashcard & ข้อสอบ 4 ตัวเลือกแบบดวลบอส ระบบจำระยะ 4-Box Leitner',
+    en: 'Active Recall Flashcards & 4-Choice MCQ boss duels with 4-Box Leitner SRS',
+  },
+  dueCardsBadge: { th: 'รอทบทวน', en: 'Due' },
+  totalCardsLabel: { th: 'การ์ดทั้งหมด', en: 'Total Cards' },
+  freeDuelBtn: { th: 'ดวลอิสระ (10 ข้อ)', en: 'Free Duel (10 Cards)' },
+  manageDecksBtn: { th: 'จัดการ / นำเข้าสำรับ', en: 'Manage / Import Decks' },
+  quickRecallBtn: { th: 'ดวลทบทวนไว (5 ข้อ)', en: 'Quick Recall (5 Cards)' },
+  quickJotBtn: { th: 'จดการ์ดด่วน 1 ใบ', en: 'Quick-Jot 1 Card' },
+  breakBannerTitle: { th: 'ช่วงพักเบรก — ลับคมความจำสักหน่อยไหม?', en: 'Break Time — Sharpen Your Recall?' },
+  breakBannerDesc: {
+    th: 'ชนะดวลไว 5 ข้อเพื่อรับบัฟ +10% Job XP ในรอบโฟกัสถัดไป หรือจดการ์ดด่วนไว้ทวนทีหลัง',
+    en: 'Win a 5-card Quick Recall for +10% Job XP next focus session, or jot down 1 takeaway.',
+  },
+  dismissBtn: { th: 'ปิด', en: 'Dismiss' },
+  retreatTitle: { th: 'ออกจากการดวล?', en: 'Retreat from duel?' },
+  retreatBody: {
+    th: 'ผลคะแนนการ์ดที่ตอบไปแล้วจะถูกบันทึก แต่จะไม่ได้รับโบนัสชนะดวล',
+    en: 'Progress on answered cards is saved, but you will forfeit the victory bonus.',
+  },
+  retreatConfirm: { th: 'ออกจากการดวล', en: 'Retreat' },
+  continueDuel: { th: 'สู้ต่อ', en: 'Keep Fighting' },
+  breakTimerPill: { th: 'พักเบรก', en: 'Break' },
+  tapToReveal: { th: 'แตะกล่องคำถามเพื่อเปิดเฉลย', en: 'Tap question card to reveal answer' },
+  answerHeader: { th: 'คำตอบ / เฉลย', en: 'Answer' },
+  questionHeader: { th: 'คำถาม', en: 'Question' },
+  explanationLabel: { th: 'คำอธิบาย', en: 'Explanation' },
+  rememberedBtn: { th: '⚔️ จำได้!', en: '⚔️ Remembered!' },
+  needsReviewBtn: { th: '🛡️ ยังไม่แม่น', en: '🛡️ Needs Review' },
+  nextCardBtn: { th: 'ข้อถัดไป →', en: 'Next →' },
+  autoAdvanceLabel: { th: 'ไปข้อถัดไปอัตโนมัติ (1.5 วิ)', en: 'Auto-advance (1.5s)' },
+  requeuedHint: { th: '🔁 นำการ์ดนี้กลับเข้าคิวทวนซ้ำในดวลนี้แล้ว', en: '🔁 Re-queued this card for retry in this duel' },
+  critHitBadge: { th: '⚡ CRITICAL SPELL!', en: '⚡ CRITICAL SPELL!' },
+  victoryTitle: { th: 'พิชิตการดวลความจำสำเร็จ!', en: 'Grimoire Recall Victory!' },
+  accuracyLabel: { th: 'ความแม่นยำ', en: 'Accuracy' },
+  maxComboLabel: { th: 'คอมโบสูงสุด', en: 'Max Combo' },
+  rewardsLabel: { th: 'รางวัลที่ได้รับ', en: 'Rewards Earned' },
+  breakBuffAwarded: {
+    th: '✨ ปลดล็อกบัฟ +10% Job XP สำหรับรอบโฟกัสถัดไป!',
+    en: '✨ Unlocked +10% Job XP buff for your next focus session!',
+  },
+  returnBtn: { th: 'กลับหน้าหลัก', en: 'Return' },
+  noCardsHint: { th: 'ยังไม่มีการ์ดในสำรับ กรุณานำเข้าหรือเพิ่มการ์ดก่อน', en: 'No cards available yet. Import or jot a card first.' },
+  managerTitle: { th: 'จัดการสำรับคัมภีร์ (Deck Manager)', en: 'Grimoire Deck Manager' },
+  newDeckPlaceholder: { th: 'ชื่อสำรับใหม่ เช่น กฎหมายแพ่ง / ชีววิทยา...', en: 'New deck name (e.g. Biology, Law)...' },
+  createDeckBtn: { th: '+ สร้างสำรับ', en: '+ New Deck' },
+  bulkImportTab: { th: 'วางนำเข้าจำนวนมาก', en: 'Bulk Paste Import' },
+  cardListTab: { th: 'รายการการ์ด', en: 'Cards List' },
+  exportTab: { th: 'ส่งออก / สำรอง', en: 'Export / Backup' },
+  bulkFormatHint: {
+    th: 'วางจาก NotebookLM หรือโน้ตได้เลย (บรรทัดละ 1 ข้อ): แฟลชการ์ดใช้ "คำถาม :: คำตอบ" | ข้อสอบ 4 ตัวเลือกใช้ "คำถาม :: ก | ข | ค | ง :: 1-4 :: คำอธิบาย"',
+    en: 'Paste from NotebookLM or notes (1 per line): Flashcard "Question :: Answer" | MCQ "Question :: opt1 | opt2 | opt3 | opt4 :: 1-4 :: explanation"',
+  },
+  bulkPlaceholder: {
+    th: 'ตัวอย่าง:\nมาตรา 420 คืออะไร? :: ละเมิดต่อชีวิต ร่างกาย อนามัย เสรีภาพ ทรัพย์สิน\nเซลล์พืชมีอะไรที่เซลล์สัตว์ไม่มี? :: ผนังเซลล์ | นิวเคลียส | ไรโบโซม | ไมโทคอนเดรีย :: 1 :: ผนังเซลล์และคลอโรพลาสต์พบในพืช',
+    en: 'Example:\nWhat is Active Recall? :: Actively retrieving info from memory\nWhich organelle produces ATP? :: Ribosome | Mitochondria | Golgi | Lysosome :: 2 :: Mitochondria generate cellular ATP',
+  },
+  importToDeckBtn: { th: 'นำเข้าสู่สำรับ', en: 'Import to Deck' },
+  skippedLinesLabel: { th: 'บรรทัดที่ข้าม (รูปแบบไม่ครบ)', en: 'Skipped malformed lines' },
+  copyExportBtn: { th: 'คัดลอกข้อความทั้งหมด', en: 'Copy All Text' },
+  copiedToast: { th: 'คัดลอกเรียบร้อยแล้ว!', en: 'Copied to clipboard!' },
+  editBtn: { th: 'แก้ไข', en: 'Edit' },
+  deleteBtn: { th: 'ลบ', en: 'Delete' },
+  saveBtn: { th: 'บันทึก', en: 'Save' },
+  cancelBtn: { th: 'ยกเลิก', en: 'Cancel' },
+  quickJotTitle: { th: 'จดการ์ดด่วน (Quick-Jot)', en: 'Quick-Jot 1 Card' },
+  quickJotSubtitle: { th: 'บันทึกความจำสำคัญลงสำรับใน 10 วินาที', en: 'Capture 1 key takeaway in under 10 seconds' },
+  deckSelectLabel: { th: 'เลือกสำรับ', en: 'Target Deck' },
+  frontInputLabel: { th: 'คำถาม / ด้านหน้า', en: 'Front / Question' },
+  backInputLabel: { th: 'คำตอบ / ด้านหลัง', en: 'Back / Answer' },
+  saveCardBtn: { th: 'บันทึกการ์ดลงคัมภีร์', en: 'Save Card to Deck' },
+  allDecksLabel: { th: 'ทุกสำรับรวมกัน', en: 'All Decks' },
+  boxLabel: { th: 'กล่อง', en: 'Box' },
+  mcqTag: { th: '4 ตัวเลือก', en: 'MCQ' },
+  flashcardTag: { th: 'แฟลชการ์ด', en: 'Flashcard' },
+} as const;
+
+export type RecallI18nKey = keyof typeof RECALL_I18N;
+
+export function tRecall(lang: AppLanguage, key: RecallI18nKey): string {
+  return lang === 'en' ? RECALL_I18N[key].en : RECALL_I18N[key].th;
+}
+
+

@@ -26,6 +26,7 @@ import {
   localizeFocusCategory,
   localizePotion,
   tExpansion,
+  tRecall,
   tx,
 } from '../i18n/translations';
 import type { AmbientSoundId } from '../services/audioEngine';
@@ -89,6 +90,11 @@ interface FocusViewProps {
   onSelectAdventureMode?: (mode: AdventureMode, raidBossId?: RaidBossId) => void;
   onCancelDailyDungeon?: () => void;
   onEventPropPassed?: (prop: TravelPropKind) => void;
+  showBreakRecallBanner?: boolean;
+  recallDueCount?: number;
+  onStartBreakQuickRecall?: () => void;
+  onOpenQuickJot?: () => void;
+  onDismissBreakRecallBanner?: () => void;
 }
 
 export const FocusView: React.FC<FocusViewProps> = ({
@@ -133,6 +139,11 @@ export const FocusView: React.FC<FocusViewProps> = ({
   onSelectAdventureMode,
   onCancelDailyDungeon,
   onEventPropPassed,
+  showBreakRecallBanner = false,
+  recallDueCount = 0,
+  onStartBreakQuickRecall,
+  onOpenQuickJot,
+  onDismissBreakRecallBanner,
 }) => {
   const customAmbientTracks = customTracks.filter((t) => t.kind === 'ambient');
   const initialSoundCat: AmbientCategoryId | 'custom' = isCustomAmbientId(state.ambientSound)
@@ -566,6 +577,62 @@ export const FocusView: React.FC<FocusViewProps> = ({
             </div>
           );
         })()}
+
+        {isBreak && showBreakRecallBanner && (
+          <div
+            style={{
+              padding: '10px 12px',
+              borderRadius: 12,
+              background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.16), rgba(56, 189, 248, 0.12))',
+              border: '1.5px solid rgba(168, 85, 247, 0.5)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text-primary)' }}>
+                ⚔️ {tRecall(lang, 'breakBannerTitle')}
+              </div>
+              {onDismissBreakRecallBanner && (
+                <button
+                  onClick={onDismissBreakRecallBanner}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: 'var(--text-muted)',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    padding: '2px 5px',
+                  }}
+                  aria-label={tRecall(lang, 'dismissBtn')}
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+              {tRecall(lang, 'breakBannerDesc')} ({tRecall(lang, 'dueCardsBadge')}: {recallDueCount})
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <button
+                className="btn-primary"
+                onClick={onStartBreakQuickRecall}
+                style={{ padding: '8px 10px', borderRadius: 10, fontSize: 11.5, fontWeight: 800 }}
+              >
+                ⚔️ {tRecall(lang, 'quickRecallBtn')}
+              </button>
+              <button
+                className="btn-subtle"
+                onClick={onOpenQuickJot}
+                style={{ padding: '8px 10px', borderRadius: 10, fontSize: 11.5, fontWeight: 800 }}
+              >
+                ✍️ {tRecall(lang, 'quickJotBtn')}
+              </button>
+            </div>
+          </div>
+        )}
 
         {!isBreak ? (
           <>

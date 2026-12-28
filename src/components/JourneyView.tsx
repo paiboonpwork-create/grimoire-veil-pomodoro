@@ -29,6 +29,7 @@ import type {
 } from '../types/game';
 import { DailyDungeonCard, StudyContractsPanel, VillageBuilderPanel } from './ExpansionPanels';
 import { Icon } from './Icon';
+import { tRecall } from '../i18n/translations';
 
 interface JourneyViewProps {
   state: GameState;
@@ -40,6 +41,10 @@ interface JourneyViewProps {
   onUpgradeVillage: (id: VillageBuildingId) => void;
   onClaimGardenPotions: () => void;
   onSelectStudyContract: (contractId: StudyContractId | null) => void;
+  recallDueCount: number;
+  recallTotalCount: number;
+  onStartRecallDuel: (limit: number, deckId?: string | null) => void;
+  onOpenRecallManager: () => void;
 }
 
 export const JourneyView: React.FC<JourneyViewProps> = ({
@@ -52,6 +57,10 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
   onUpgradeVillage,
   onClaimGardenPotions,
   onSelectStudyContract,
+  recallDueCount,
+  recallTotalCount,
+  onStartRecallDuel,
+  onOpenRecallManager,
 }) => {
   const [viewMode, setViewMode] = useState<'daily_village' | 'campaign' | 'raid_tower' | 'bestiary'>(
     state.adventureMode === 'raid' || state.adventureMode === 'endless' ? 'raid_tower' : 'daily_village'
@@ -210,6 +219,70 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
 
       {viewMode === 'daily_village' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {/* Grimoire Recall (Active Recall Battle Mode) Entry Card */}
+          <section
+            className="surface-card"
+            style={{
+              padding: 14,
+              border: '1.5px solid rgba(168, 85, 247, 0.5)',
+              background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.12), rgba(56, 189, 248, 0.08))',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Icon name="swords" size={18} style={{ color: '#c084fc' }} />
+                <h3 className="font-display" style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>
+                  {tRecall(lang, 'title')}
+                </h3>
+              </div>
+              <span
+                className="tabular-nums"
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 800,
+                  padding: '2px 9px',
+                  borderRadius: 999,
+                  background: recallDueCount > 0 ? 'var(--chip-gold-bg)' : 'var(--bg-subtle)',
+                  color: recallDueCount > 0 ? 'var(--chip-gold-text)' : 'var(--text-muted)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                {tRecall(lang, 'dueCardsBadge')}: {recallDueCount} · {tRecall(lang, 'totalCardsLabel')}: {recallTotalCount}
+              </span>
+            </div>
+            <p style={{ margin: '5px 0 11px', fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+              {tRecall(lang, 'subtitle')}
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <button
+                className="btn-primary"
+                disabled={recallTotalCount === 0}
+                onClick={() => onStartRecallDuel(10, null)}
+                style={{
+                  padding: '9px 12px',
+                  borderRadius: 11,
+                  fontSize: 12,
+                  fontWeight: 800,
+                  opacity: recallTotalCount === 0 ? 0.45 : 1,
+                }}
+              >
+                ⚔️ {tRecall(lang, 'freeDuelBtn')}
+              </button>
+              <button
+                className="btn-subtle"
+                onClick={onOpenRecallManager}
+                style={{
+                  padding: '9px 12px',
+                  borderRadius: 11,
+                  fontSize: 12,
+                  fontWeight: 800,
+                }}
+              >
+                📚 {tRecall(lang, 'manageDecksBtn')}
+              </button>
+            </div>
+          </section>
+
           <DailyDungeonCard
             state={state}
             lang={lang}

@@ -112,6 +112,14 @@ interface PixelBattleCanvasProps {
   lastHitEffect: { damage: number; isCrit: boolean; key: number } | null;
   onRoadsideReward?: (reward: RoadsideRewardEvent) => void;
   onEventPropPassed?: (prop: TravelPropKind) => void;
+  duelMode?: PixelDuelModeConfig | null;
+}
+
+export interface PixelDuelModeConfig {
+  remainingCards: number;
+  totalCards: number;
+  heroStrike?: { isCrit: boolean; key: number } | null;
+  enemyStrike?: { key: number } | null;
 }
 
 type AdventurePhase =
@@ -282,6 +290,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   lastHitEffect,
   onRoadsideReward,
   onEventPropPassed,
+  duelMode = null,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const initialMaxHp = getHeroMaxHp(
@@ -292,7 +301,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     heroJobLevel,
     masteryHpBonus
   );
-  const initialPhase: AdventurePhase = isBreak ? 'inn_rest' : timerRunning ? 'travel' : 'town_idle';
+  const initialPhase: AdventurePhase = duelMode ? 'stage_boss' : isBreak ? 'inn_rest' : timerRunning ? 'travel' : 'town_idle';
   const initZone = getSubZoneInfo32(
     encounter.chapterId,
     0,
@@ -355,6 +364,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     activeQuestProp,
     onRoadsideReward,
     onEventPropPassed,
+    duelMode,
   });
   propsRef.current = {
     isVisible,
@@ -389,6 +399,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     activeQuestProp,
     onRoadsideReward,
     onEventPropPassed,
+    duelMode,
   };
 
   useEffect(() => {
@@ -471,6 +482,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     const allyCastFrames = [0, 0];
     const allyCooldowns = [130, 190];
     let eventPropSpawnCooldown = 190;
+    let lastDuelHeroKey = 0;
+    let lastDuelEnemyKey = 0;
     let heroHp = calcHeroMaxHp();
     let skirmishWins = 0;
     let prevRunning = propsRef.current.timerRunning;
@@ -1169,11 +1182,58 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         tick += 1;
       }
 
-      const isActive = running && !paused && !breakNow;
+      const duelCfg = propsRef.current.duelMode;
+      const isActive = duelCfg ? false : running && !paused && !breakNow;
       const maxHp = calcHeroMaxHp();
       if (heroHp > maxHp) heroHp = maxHp;
 
-      if (breakNow && !prevBreak) {
+      if (duelCfg) {
+        phase = 'stage_boss';
+        liveTownBlend = 0;
+        monsterX = ENEMY_X;
+        monsterIsStageBoss = true;
+        monsterMaxHp = Math.max(1, duelCfg.totalCards);
+        monsterHp = Math.max(0, duelCfg.remainingCards);
+        const artKind: EnemyArtKind =
+          enc.artKind ||
+          (enc.tier === 'boss' ? 'boss' : enc.tier === 'miniboss' ? 'miniboss' : enc.tier === 'elite' ? 'elite' : 'monster');
+        monsterSpriteId = resolveEnemySpriteId(artKind, enc.id, enc.spriteId);
+        monsterNameTh = enc.thName;
+        monsterNameEn = enc.name;
+
+        if (duelCfg.heroStrike && duelCfg.heroStrike.key !== lastDuelHeroKey) {
+          lastDuelHeroKey = duelCfg.heroStrike.key;
+          const isCrit = duelCfg.heroStrike.isCrit;
+          const pal = getMagePalette64(mc.id);
+          const duelSlot: SpellSlot = isCrit ? 'rank3' : 'basic';
+          const choreo = resolveSpellChoreography(mc.id, duelSlot, rank);
+          castAnimFrames = Math.max(24, choreo.duration - 2);
+          activeCasts.push({
+            kind: choreo.kind,
+            tier: isCrit ? 4 : 2,
+            heroMotion: choreo.motion,
+            color: pal.magic,
+            coreColor: pal.magicCore,
+            accentColor: mc.accent,
+            originX: HERO_X,
+            originY: HERO_FEET_Y,
+            targetX: ENEMY_X,
+            targetY: ENEMY_FEET_Y,
+            age: 0,
+            duration: choreo.duration,
+            impactFrame: choreo.impactFrame,
+            impacted: false,
+            damage: isCrit ? 99 : 45,
+            isCrit,
+            bannerText: isCrit ? '⚡ CRITICAL RECALL!' : undefined,
+            customVfxKey: resolveCustomSpellVfxKey(mc.id, duelSlot),
+          });
+        }
+        if (duelCfg.enemyStrike && duelCfg.enemyStrike.key !== lastDuelEnemyKey) {
+          lastDuelEnemyKey = duelCfg.enemyStrike.key;
+          launchEnemyCombatAttack(true, visible);
+        }
+      } else if (breakNow && !prevBreak) {
         prevBreak = true;
         enterInnRest(false);
       } else if (!breakNow && prevBreak) {
@@ -2628,6 +2688,78 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         return { label: tx(lang, '🏡 หน้าหมู่บ้าน', '🏡 Village Gate'), bg: 'var(--chip-muted-bg)', color: 'var(--text-muted)' };
     }
   })();
+
+  if (duelMode) {
+    const duelBossPct = Math.max(
+      0,
+      Math.min(100, Math.round((duelMode.remainingCards / Math.max(1, duelMode.totalCards)) * 100))
+    );
+    const duelMpPct = Math.max(0, Math.min(100, Math.round((heroMana / Math.max(1, heroMaxMana)) * 100)));
+    const locEnc = localizeEncounter(encounter, lang);
+    return (
+      <div
+        style={{
+          borderRadius: 14,
+          overflow: 'hidden',
+          border: '1px solid var(--border-subtle)',
+          background: '#09070f',
+          display: 'flex',
+          flexDirection: 'column',
+          height: '100%',
+        }}
+      >
+        <div style={{ position: 'relative', flex: 1, minHeight: 0, width: '100%' }}>
+          <canvas
+            ref={canvasRef}
+            width={CANVAS_W_32}
+            height={CANVAS_H_32}
+            style={{
+              display: 'block',
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              imageRendering: 'pixelated',
+            }}
+          />
+        </div>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: 8,
+            padding: '5px 9px',
+            background: 'rgba(11, 9, 20, 0.94)',
+            borderTop: '1px solid rgba(255,255,255,0.08)',
+            fontSize: 10,
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <div className="tabular-nums" style={{ display: 'flex', justifyContent: 'space-between', color: '#e2e8f0', fontWeight: 800 }}>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{heroName}</span>
+              <span style={{ color: '#38bdf8' }}>MP {heroMana}/{heroMaxMana}</span>
+            </div>
+            <div style={{ display: 'flex', gap: 3 }}>
+              <div className="progress-track" style={{ height: 4, flex: 1 }}>
+                <div className="progress-fill" style={{ width: `${heroHpPct}%`, background: heroHpColor }} />
+              </div>
+              <div className="progress-track" style={{ height: 4, flex: 1 }}>
+                <div className="progress-fill" style={{ width: `${duelMpPct}%`, background: '#38bdf8' }} />
+              </div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <div className="tabular-nums" style={{ display: 'flex', justifyContent: 'space-between', color: '#fca5a5', fontWeight: 800 }}>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>👹 {locEnc.name}</span>
+              <span>{duelMode.remainingCards}/{duelMode.totalCards}</span>
+            </div>
+            <div className="progress-track" style={{ height: 4 }}>
+              <div className="progress-fill" style={{ width: `${duelBossPct}%`, background: '#f43f5e' }} />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

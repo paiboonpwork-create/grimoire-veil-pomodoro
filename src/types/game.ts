@@ -667,3 +667,22 @@ export interface SessionResultSummary {
   contractCompletedTitle?: string | null;
   contractBonusJobXp?: number;
 }
+
+export interface FlashcardDeck {
+  id: string;
+  name: string;
+  createdAt: number;
+}
+
+export interface Flashcard {
+  id: string;
+  deckId: string;
+  front: string;
+  back: string;
+  choices?: string[];
+  correctIndex?: number;
+  explanation?: string;
+  box: 0 | 1 | 2 | 3;
+  nextReviewAt: number;
+  streak: number;
+}

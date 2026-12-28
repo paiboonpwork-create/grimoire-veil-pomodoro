@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { ArmoryView } from './components/ArmoryView';
 import { AudioMixerModal } from './components/AudioMixerModal';
+import { FlashcardDuelModal } from './components/FlashcardDuelModal';
+import { FlashcardManagerModal } from './components/FlashcardManagerModal';
 import { FocusView } from './components/FocusView';
 import { HomeView } from './components/HomeView';
 import { Icon } from './components/Icon';
@@ -9,6 +11,14 @@ import { JourneyView } from './components/JourneyView';
 import { BreakTimeEventModal, ClassModal, ConfirmModal, CustomMinModal, EvolutionModal, ResultModal } from './components/Modals';
 import type { RoadsideRewardEvent } from './components/PixelBattleCanvas';
 import { ProfileView } from './components/ProfileView';
+import { QuickJotSheet } from './components/QuickJotSheet';
+import {
+  getDueCards,
+  loadFlashcardStore,
+  selectDuelBatch,
+  updateCardInStore,
+  type FlashcardStoreData,
+} from './data/flashcardStore';
 import {
   ACHIEVEMENTS_CATALOG,
   DAILY_DUNGEON_TIERS,
@@ -102,6 +112,7 @@ import type {
   ClassEvolutionStage,
   DailyDungeonClearSummary,
   DailyDungeonTier,
+  Flashcard,
   FocusCategoryId,
   GameState,
   JourneyQuestOutcome,
@@ -157,6 +168,14 @@ export function App() {
   const [resultSummary, setResultSummary] = useState<SessionResultSummary | null>(null);
   const [pendingBreakEvent, setPendingBreakEvent] = useState<BreakTimeEventDef | null>(null);
   const [breakEventOutcome, setBreakEventOutcome] = useState<BreakEventOutcome | null>(null);
+  const [flashcardStore, setFlashcardStore] = useState<FlashcardStoreData>(() => loadFlashcardStore());
+  const [recallManagerOpen, setRecallManagerOpen] = useState(false);
+  const [quickJotOpen, setQuickJotOpen] = useState(false);
+  const [duelOpen, setDuelOpen] = useState(false);
+  const [duelCards, setDuelCards] = useState<Flashcard[]>([]);
+  const [duelFromBreak, setDuelFromBreak] = useState(false);
+  const [duelRetreatOpen, setDuelRetreatOpen] = useState(false);
+  const [breakRecallDismissed, setBreakRecallDismissed] = useState(false);
   const [evolutionPopup, setEvolutionPopup] = useState<{
     cls: MageClass;
     fromName: string;
@@ -233,6 +252,18 @@ export function App() {
     }
     if (audioMixerOpen) {
       setAudioMixerOpen(false);
+      return;
+    }
+    if (quickJotOpen) {
+      setQuickJotOpen(false);
+      return;
+    }
+    if (duelOpen) {
+      setDuelRetreatOpen((prev) => !prev);
+      return;
+    }
+    if (recallManagerOpen) {
+      setRecallManagerOpen(false);
       return;
     }
     if (evolutionPopup) {
@@ -2361,6 +2392,69 @@ export function App() {
     [pendingBreakEvent, showToast]
   );
 
+  const recallDueCount = getDueCards(flashcardStore.cards).length;
+  const recallTotalCount = flashcardStore.cards.length;
+
+  const handleStartRecallDuel = useCallback(
+    (limit: number, deckId?: string | null, fromBreak = false) => {
+      const batch = selectDuelBatch(flashcardStore.cards, limit, deckId);
+      if (batch.length === 0) {
+        showToast(
+          tx(lang, 'ยังไม่มีการ์ดในสำรับ กรุณาเพิ่มหรือนำเข้าการ์ดก่อน', 'No cards available. Import or jot a card first.'),
+          'book-open'
+        );
+        setRecallManagerOpen(true);
+        return;
+      }
+      setDuelCards(batch);
+      setDuelFromBreak(fromBreak);
+      setDuelRetreatOpen(false);
+      setDuelOpen(true);
+    },
+    [flashcardStore.cards, lang, showToast]
+  );
+
+  const handleRecallCardReviewed = useCallback((updatedCard: Flashcard) => {
+    setFlashcardStore((prev) => updateCardInStore(prev, updatedCard));
+  }, []);
+
+  const handleRecallDuelVictory = useCallback(
+    (summary: {
+      totalJobXp: number;
+      totalShards: number;
+      accuracyPct: number;
+      maxCombo: number;
+      grantBreakBuff: boolean;
+    }) => {
+      setState((prev) => {
+        const next: GameState = {
+          ...prev,
+          shards: prev.shards + summary.totalShards,
+          nextSessionBuff: summary.grantBreakBuff
+            ? {
+                ...(prev.nextSessionBuff || {}),
+                jobXpBonus: Number(((prev.nextSessionBuff?.jobXpBonus || 0) + 0.1).toFixed(2)),
+                thLabel: prev.nextSessionBuff
+                  ? `${prev.nextSessionBuff.thLabel} + 10% Job XP`
+                  : '+10% Job XP จากคัมภีร์ดวลเวท',
+                enLabel: prev.nextSessionBuff
+                  ? `${prev.nextSessionBuff.enLabel} + 10% Job XP`
+                  : '+10% Job XP from Grimoire Recall',
+              }
+            : prev.nextSessionBuff,
+        };
+        applyJobXp(next, summary.totalJobXp, true);
+        next.maxMana = getEffectiveMaxMana(next);
+        next.mana = Math.min(next.mana, next.maxMana);
+        return next;
+      });
+      if (summary.grantBreakBuff) {
+        setBreakRecallDismissed(true);
+      }
+    },
+    []
+  );
+
   const nextBreakSuggestion: TimerMode = state.pomodoroCycleCount > 0 && state.pomodoroCycleCount % 4 === 0 ? 'longBreak' : 'shortBreak';
   const customBgmActive = customTracks.find((t) => t.kind === 'bgm' && t.id === state.bgmTrack);
   const rawBgmInfo = BGM_TRACKS.find((t) => t.id === state.bgmTrack);
@@ -2537,6 +2631,11 @@ export function App() {
             onSelectAdventureMode={handleSelectAdventureMode}
             onCancelDailyDungeon={handleCancelDailyDungeon}
             onEventPropPassed={handleEventPropPassed}
+            showBreakRecallBanner={!breakRecallDismissed}
+            recallDueCount={recallDueCount}
+            onStartBreakQuickRecall={() => handleStartRecallDuel(5, null, true)}
+            onOpenQuickJot={() => setQuickJotOpen(true)}
+            onDismissBreakRecallBanner={() => setBreakRecallDismissed(true)}
           />
         </div>
 
@@ -2561,6 +2660,10 @@ export function App() {
             onUpgradeVillage={handleUpgradeVillage}
             onClaimGardenPotions={handleClaimGardenPotions}
             onSelectStudyContract={handleSelectStudyContract}
+            recallDueCount={recallDueCount}
+            recallTotalCount={recallTotalCount}
+            onStartRecallDuel={(limit, deckId) => handleStartRecallDuel(limit, deckId, false)}
+            onOpenRecallManager={() => setRecallManagerOpen(true)}
           />
         )}
 
@@ -2708,6 +2811,7 @@ export function App() {
           const wasFocus = resultSummary?.mode === 'focus';
           setResultSummary(null);
           navigateToTab('focus');
+          setBreakRecallDismissed(false);
           startTimerForMode(mode);
           if (wasFocus) {
             const ev = pickBreakTimeEvent(stateRef.current, Boolean(stateRef.current.guaranteedRareBreakEvent));
@@ -2727,6 +2831,52 @@ export function App() {
           setPendingBreakEvent(null);
           setBreakEventOutcome(null);
         }}
+      />
+
+      <FlashcardManagerModal
+        open={recallManagerOpen}
+        lang={lang}
+        store={flashcardStore}
+        onStoreChange={setFlashcardStore}
+        onStartDeckDuel={(deckId) => handleStartRecallDuel(10, deckId, false)}
+        onClose={() => setRecallManagerOpen(false)}
+      />
+
+      <FlashcardDuelModal
+        open={duelOpen}
+        lang={lang}
+        state={state}
+        initialCards={duelCards}
+        launchedFromBreak={duelFromBreak}
+        breakRemainingSec={timerMode !== 'focus' ? remainingSeconds : 0}
+        retreatPromptOpen={duelRetreatOpen}
+        onRequestRetreat={() => setDuelRetreatOpen(true)}
+        onCancelRetreat={() => setDuelRetreatOpen(false)}
+        onConfirmRetreat={() => {
+          setDuelRetreatOpen(false);
+          setDuelOpen(false);
+        }}
+        onCardReviewed={handleRecallCardReviewed}
+        onDuelVictory={handleRecallDuelVictory}
+        onOpenQuickJot={() => setQuickJotOpen(true)}
+        onClose={() => {
+          setDuelRetreatOpen(false);
+          setDuelOpen(false);
+        }}
+      />
+
+      <QuickJotSheet
+        open={quickJotOpen}
+        lang={lang}
+        store={flashcardStore}
+        onStoreChange={setFlashcardStore}
+        onSaved={() =>
+          showToast(
+            tx(lang, '✍️ บันทึกการ์ดลงคัมภีร์เรียบร้อยแล้ว!', '✍️ Saved card to Grimoire deck!'),
+            'sparkles'
+          )
+        }
+        onClose={() => setQuickJotOpen(false)}
       />
 
       <CustomMinModal
