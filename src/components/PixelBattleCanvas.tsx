@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PET_COMBAT_SKILLS, resolveEnemySignatureSkill } from '../data/combatSkillsData';
-import { getTodayDailyDungeon } from '../data/expansionData';
+import { getChapterEventProps, getTodayDailyDungeon } from '../data/expansionData';
 import { getClassRankSkills } from '../data/rankSkillsData';
 import { getEncounterXpModifier, getHeroMaxHp, getLiveCastManaCost } from '../engine/gameLogic';
 import { localizeEncounter, tx } from '../i18n/translations';
@@ -22,6 +22,7 @@ import type {
   EnemyArtKind,
   FlatEncounter,
   MageClass,
+  MageClassId,
   PetId,
   SpellSlot,
   ThemeMode,
@@ -78,6 +79,9 @@ interface PixelBattleCanvasProps {
   mageClass: MageClass;
   classRank: ClassRank;
   heroLevel: number;
+  heroJobLevel?: number;
+  masteryHpBonus?: number;
+  partyAllies?: { classId: MageClassId; rank: ClassRank }[];
   heroMana?: number;
   heroMaxMana?: number;
   equippedGearCount?: number;
@@ -107,6 +111,7 @@ interface PixelBattleCanvasProps {
   sessionDistanceM?: number;
   lastHitEffect: { damage: number; isCrit: boolean; key: number } | null;
   onRoadsideReward?: (reward: RoadsideRewardEvent) => void;
+  onEventPropPassed?: (prop: TravelPropKind) => void;
 }
 
 type AdventurePhase =
@@ -244,6 +249,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   mageClass,
   classRank,
   heroLevel,
+  heroJobLevel,
+  masteryHpBonus = 0,
+  partyAllies = [],
   heroMana = 100,
   heroMaxMana = 100,
   equippedGearCount = 0,
@@ -273,9 +281,17 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   sessionDistanceM = 0,
   lastHitEffect,
   onRoadsideReward,
+  onEventPropPassed,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const initialMaxHp = getHeroMaxHp(heroLevel, classRank, villageLevels?.inn || 1, equippedGearCount);
+  const initialMaxHp = getHeroMaxHp(
+    heroLevel,
+    classRank,
+    villageLevels?.inn || 1,
+    equippedGearCount,
+    heroJobLevel,
+    masteryHpBonus
+  );
   const initialPhase: AdventurePhase = isBreak ? 'inn_rest' : timerRunning ? 'travel' : 'town_idle';
   const initZone = getSubZoneInfo32(
     encounter.chapterId,
@@ -311,6 +327,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     mageClass,
     classRank,
     heroLevel,
+    heroJobLevel,
+    masteryHpBonus,
+    partyAllies,
     heroMana,
     heroMaxMana,
     equippedGearCount,
@@ -335,12 +354,16 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     lang,
     activeQuestProp,
     onRoadsideReward,
+    onEventPropPassed,
   });
   propsRef.current = {
     isVisible,
     mageClass,
     classRank,
     heroLevel,
+    heroJobLevel,
+    masteryHpBonus,
+    partyAllies,
     heroMana,
     heroMaxMana,
     equippedGearCount,
@@ -365,6 +388,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     lang,
     activeQuestProp,
     onRoadsideReward,
+    onEventPropPassed,
   };
 
   useEffect(() => {
@@ -379,9 +403,13 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             : 'monster');
     const enemySpriteId = resolveEnemySpriteId(artKind, encounter.id, encounter.spriteId);
     preloadCorePixel32Assets(mageClass.id, classRank, enemySpriteId, encounter.chapterId, activeQuestProp, activePetId);
+    for (const ally of partyAllies) {
+      preloadCorePixel32Assets(ally.classId, ally.rank, enemySpriteId, encounter.chapterId, null, null);
+    }
   }, [
     mageClass.id,
     classRank,
+    partyAllies,
     encounter.id,
     encounter.spriteId,
     encounter.artKind,
@@ -420,7 +448,14 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     const calcHeroMaxHp = () => {
       const innLvl = propsRef.current.villageLevels?.inn || 1;
       const gearCount = propsRef.current.equippedGearCount || 0;
-      return getHeroMaxHp(propsRef.current.heroLevel, propsRef.current.classRank, innLvl, gearCount);
+      return getHeroMaxHp(
+        propsRef.current.heroLevel,
+        propsRef.current.classRank,
+        innLvl,
+        gearCount,
+        propsRef.current.heroJobLevel,
+        propsRef.current.masteryHpBonus || 0
+      );
     };
 
     let phase: AdventurePhase = propsRef.current.isBreak
@@ -433,6 +468,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let villageStopCooldownEvents = 3;
     let villageAnchorX = VILLAGE_REST_X;
     let liveTownBlend = phase === 'town_idle' || phase === 'inn_rest' ? 1 : 0;
+    const allyCastFrames = [0, 0];
+    const allyCooldowns = [130, 190];
+    let eventPropSpawnCooldown = 190;
     let heroHp = calcHeroMaxHp();
     let skirmishWins = 0;
     let prevRunning = propsRef.current.timerRunning;
@@ -725,6 +763,38 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         isGuaranteedCrit: isSignature && Boolean(skill.guaranteedCrit),
         burnTicks: isSignature ? skill.burnTicks : undefined,
         delayEnemyTicks: isSignature ? skill.delayEnemyTicks : undefined,
+      });
+    };
+
+    const launchPartyAllyAttack = (
+      allyIdx: number,
+      ally: { classId: MageClassId; rank: ClassRank },
+      isBossFight: boolean,
+      visibleNow: boolean
+    ) => {
+      const pal = getMagePalette64(ally.classId);
+      const scaleFactor = (isBossFight ? 0.35 : 0.42) + Math.random() * 0.08;
+      const dmg = Math.max(8, Math.round(propsRef.current.heroAttackPower * scaleFactor));
+      const originX = allyIdx === 0 ? HERO_X - 28 : HERO_X - 24;
+      const originY = allyIdx === 0 ? HERO_FEET_Y - 12 : HERO_FEET_Y + 8;
+      allyCastFrames[allyIdx] = 28;
+      if (visibleNow) {
+        spawnVfxBurst(originX + 12, originY - 18, 'sparkle', 20, 14);
+      }
+      const allySlot: SpellSlot = ally.rank >= 3 ? 'rank3' : ally.rank >= 2 ? 'rank2' : 'basic';
+      projectiles.push({
+        x: originX + 14,
+        y: originY - 18,
+        vx: 5.8,
+        vy: 0,
+        vfxKind: 'magic_orb',
+        color: pal.magic,
+        coreColor: pal.magicCore,
+        isUltimate: ally.rank >= 2,
+        damage: dmg,
+        life: 62,
+        age: 0,
+        customImpactVfxKey: resolveCustomSpellVfxKey(ally.classId, allySlot),
       });
     };
 
@@ -1366,6 +1436,14 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               });
             }
           }
+          eventPropSpawnCooldown -= 1;
+          if (eventPropSpawnCooldown <= 0 && passingProps.length < 2) {
+            const chapterProps = getChapterEventProps(enc.chapterId);
+            const picked = chapterProps[Math.floor(Math.random() * chapterProps.length)];
+            passingProps.push({ kind: picked, x: LOGICAL_W + 42 });
+            propsRef.current.onEventPropPassed?.(picked);
+            eventPropSpawnCooldown = 260 + Math.floor(Math.random() * 140);
+          }
           if (curQuestProp && questPropX > QUEST_PARK_X) {
             questPropX = Math.max(QUEST_PARK_X, questPropX - 2.4);
           }
@@ -1696,6 +1774,16 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 }
               }
 
+              // FFV Party Allies periodically contribute scaled assist spells (35-50% hero output)
+              const activeAllies = propsRef.current.partyAllies || [];
+              for (let ai = 0; ai < Math.min(2, activeAllies.length); ai++) {
+                allyCooldowns[ai] -= 1;
+                if (allyCooldowns[ai] <= 0) {
+                  launchPartyAllyAttack(ai, activeAllies[ai], false, visible);
+                  allyCooldowns[ai] = 128 + ai * 34;
+                }
+              }
+
               enemyCounterCooldown -= 1;
               if (enemyCounterCooldown <= 0) {
                 launchEnemyCombatAttack(false, visible);
@@ -1755,6 +1843,15 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               if (petAttackCooldown <= 0) {
                 launchPetCombatAttack(petId, true, visible);
                 petAttackCooldown = totSec <= 20 ? 64 : 108;
+              }
+            }
+
+            const activeAllies = propsRef.current.partyAllies || [];
+            for (let ai = 0; ai < Math.min(2, activeAllies.length); ai++) {
+              allyCooldowns[ai] -= 1;
+              if (allyCooldowns[ai] <= 0) {
+                launchPartyAllyAttack(ai, activeAllies[ai], true, visible);
+                allyCooldowns[ai] = totSec <= 20 ? 78 + ai * 22 : 136 + ai * 36;
               }
             }
 
@@ -2276,6 +2373,18 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           ctx.restore();
         }
 
+        // Classic FFV Staggered 3-Hero Party Formation (Ally 1 back-upper -> Main Hero -> Ally 2 front-lower)
+        const renderAllies = propsRef.current.partyAllies || [];
+        if (allyCastFrames[0] > 0) allyCastFrames[0] -= 1;
+        if (allyCastFrames[1] > 0) allyCastFrames[1] -= 1;
+        const baseAllyAction: 'idle' | 'walk' = heroAction === 'walk' ? 'walk' : 'idle';
+
+        if (renderAllies[0]) {
+          const a0 = renderAllies[0];
+          const a0Action: 'idle' | 'walk' | 'cast' = allyCastFrames[0] > 0 ? 'cast' : baseAllyAction;
+          drawHero32(ctx, HERO_X - 28, HERO_FEET_Y - 12, a0.classId, a0.rank, a0Action, tick + 7, 'none');
+        }
+
         // Compute dynamic Hero casting motion (dash, levitate, recoil, magic circle & ghost trails)
         const latestCast = activeCasts.length > 0 ? activeCasts[activeCasts.length - 1] : null;
         const castMotion = getHeroCastOffsets32(latestCast);
@@ -2287,7 +2396,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           drawCastingCircle32(ctx, heroDrawX, HERO_FEET_Y, castMotion.circleColor, pal.magicCore, tick, latestCast?.tier || 1);
         }
 
-        // Dash ghost afterimages for Spellblade / Illusionist / Voidweaver / Paladin!
+        // Dash ghost afterimages for Spellblade!
         for (const g of castMotion.ghosts) {
           ctx.save();
           ctx.globalAlpha = g.alpha;
@@ -2303,6 +2412,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         }
         drawHero32(ctx, heroDrawX, heroDrawY, mc.id, rank, heroAction, tick, spell);
         ctx.restore();
+
+        if (renderAllies[1]) {
+          const a1 = renderAllies[1];
+          const a1Action: 'idle' | 'walk' | 'cast' = allyCastFrames[1] > 0 ? 'cast' : baseAllyAction;
+          drawHero32(ctx, HERO_X - 24, HERO_FEET_Y + 8, a1.classId, a1.rank, a1Action, tick + 15, 'none');
+        }
 
         if (phase === 'inn_rest') {
           drawVfxFrame32(ctx, 'heal_aura', HERO_X, HERO_FEET_Y - 14, Math.floor(tick / 6) % 8, 30, 0.72);

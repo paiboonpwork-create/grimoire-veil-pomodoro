@@ -2,8 +2,19 @@ import React, { useState } from 'react';
 import { MAGE_CLASSES } from '../data/gameData';
 import { getClassRankSkills, getRankActiveLabel, getRankPassiveLabel } from '../data/rankSkillsData';
 import { getTierMeta } from '../engine/gameLogic';
-import { localizeClass, localizeEncounter, tx } from '../i18n/translations';
-import type { AppLanguage, ClassEvolutionStage, MageClass, MageClassId, SessionResultSummary, TimerMode } from '../types/game';
+import { localizeClass, localizeEncounter, tExpansion, tx } from '../i18n/translations';
+import type {
+  AppLanguage,
+  BreakEventChoice,
+  BreakEventOutcome,
+  BreakTimeEventDef,
+  ClassEvolutionStage,
+  GameState,
+  MageClass,
+  MageClassId,
+  SessionResultSummary,
+  TimerMode,
+} from '../types/game';
 import { HeroSprite32Avatar } from './HeroSprite32Avatar';
 import { Icon } from './Icon';
 
@@ -570,6 +581,47 @@ export const ResultModal: React.FC<ResultModalProps> = ({
           </div>
         )}
 
+        {(summary.jobXpGained ?? 0) > 0 && (
+          <div
+            style={{
+              marginTop: 8,
+              padding: '8px 12px',
+              borderRadius: 10,
+              background: 'rgba(139, 92, 246, 0.14)',
+              border: '1px solid rgba(167, 139, 250, 0.4)',
+              color: 'var(--text-primary)',
+              fontSize: 12,
+              fontWeight: 700,
+            }}
+          >
+            ★ +{summary.jobXpGained} Job XP (ABP)
+            {summary.jobLeveledUp && summary.newJobLevel
+              ? ` · ${tx(lang, `อาชีพอัปเป็น Job Lv.${summary.newJobLevel}!`, `Job Level Up → Job Lv.${summary.newJobLevel}!`)}`
+              : ''}
+            {summary.jobMasteredNow ? ` · ${tExpansion(lang, 'masteredBadge')}` : ''}
+            {(summary.spilloverJobXp ?? 0) > 0
+              ? ` (${tx(lang, `ปาร์ตี้/รอง +${summary.spilloverJobXp}`, `Sub/Party +${summary.spilloverJobXp}`)})`
+              : ''}
+          </div>
+        )}
+
+        {summary.contractCompletedTitle && (
+          <div
+            style={{
+              marginTop: 8,
+              padding: '7px 12px',
+              borderRadius: 10,
+              background: 'var(--chip-emerald-bg)',
+              border: '1px solid var(--chip-emerald-border)',
+              color: 'var(--chip-emerald-text)',
+              fontSize: 12,
+              fontWeight: 700,
+            }}
+          >
+            📜 {tx(lang, `สำเร็จสัญญา "${summary.contractCompletedTitle}" (+${summary.contractBonusJobXp || 0} ABP · การันตีเหตุการณ์ Rare!)`, `Contract "${summary.contractCompletedTitle}" complete (+${summary.contractBonusJobXp || 0} ABP · Rare Event Guaranteed!)`)}
+          </div>
+        )}
+
         {summary.chestDrop && (
           <div
             style={{
@@ -801,6 +853,179 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({ lang, open, title, b
             {tx(lang, 'ยืนยัน', 'Confirm')}
           </button>
         </div>
+      </div>
+    </div>
+  );
+};
+
+interface BreakTimeEventModalProps {
+  lang: AppLanguage;
+  event: BreakTimeEventDef | null;
+  outcome: BreakEventOutcome | null;
+  state: GameState;
+  onSelectChoice: (choice: BreakEventChoice) => void;
+  onClose: () => void;
+}
+
+export const BreakTimeEventModal: React.FC<BreakTimeEventModalProps> = ({
+  lang,
+  event,
+  outcome,
+  state,
+  onSelectChoice,
+  onClose,
+}) => {
+  if (!event) return null;
+  const activeClasses = new Set<MageClassId>([state.classId]);
+  if (state.subClassId) activeClasses.add(state.subClassId);
+
+  return (
+    <div className="modal-backdrop">
+      <div
+        className="surface-card"
+        style={{
+          width: '100%',
+          maxWidth: 420,
+          padding: 20,
+          border: `1.5px solid ${event.accent}66`,
+          boxShadow: `0 18px 46px rgba(0, 0, 0, 0.45)`,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <span
+            style={{
+              fontSize: 10,
+              fontWeight: 800,
+              letterSpacing: '0.06em',
+              textTransform: 'uppercase',
+              padding: '3px 8px',
+              borderRadius: 999,
+              background: `${event.accent}22`,
+              color: event.accent,
+              border: `1px solid ${event.accent}55`,
+            }}
+          >
+            {event.rarity === 'rare' ? tExpansion(lang, 'rareEventTag') : tExpansion(lang, 'breakEventTag')}
+          </span>
+          <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700 }}>
+            💎 {state.shards} · 💧 {state.mana}/{state.maxMana}
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12 }}>
+          <div
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 12,
+              background: `${event.accent}22`,
+              border: `1px solid ${event.accent}66`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: event.accent,
+              flexShrink: 0,
+            }}
+          >
+            <Icon name={event.icon} size={22} />
+          </div>
+          <div>
+            <h3 className="font-display" style={{ fontSize: 20, fontWeight: 800, margin: 0 }}>
+              {lang === 'en' ? event.enTitle : event.thTitle}
+            </h3>
+            <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '4px 0 0', lineHeight: 1.5 }}>
+              {lang === 'en' ? event.enDesc : event.thDesc}
+            </p>
+          </div>
+        </div>
+
+        {outcome ? (
+          <div style={{ marginTop: 16 }}>
+            <div
+              style={{
+                padding: '12px 14px',
+                borderRadius: 12,
+                background: `${event.accent}18`,
+                border: `1px solid ${event.accent}55`,
+              }}
+            >
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700 }}>{outcome.choiceLabel}</div>
+              <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text-primary)', marginTop: 4 }}>
+                ✨ {outcome.summary}
+              </div>
+            </div>
+            <button
+              className="btn-primary"
+              style={{ width: '100%', marginTop: 14, padding: '11px 16px', borderRadius: 12 }}
+              onClick={onClose}
+            >
+              {tExpansion(lang, 'eventOutcomeContinue')}
+            </button>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
+            {event.choices.map((ch) => {
+              const requiresClass = Boolean(ch.requiredClasses && ch.requiredClasses.length > 0);
+              const classMatched = !requiresClass || ch.requiredClasses!.some((cid) => activeClasses.has(cid));
+              const canAfford = !ch.shardCost || state.shards >= ch.shardCost;
+              const disabled = !classMatched || !canAfford;
+
+              return (
+                <button
+                  key={ch.id}
+                  disabled={disabled}
+                  onClick={() => onSelectChoice(ch)}
+                  style={{
+                    textAlign: 'left',
+                    padding: '11px 13px',
+                    borderRadius: 12,
+                    border: requiresClass && classMatched
+                      ? `1.5px solid ${event.accent}`
+                      : '1px solid var(--border-subtle)',
+                    background: disabled
+                      ? 'var(--bg-subtle)'
+                      : requiresClass && classMatched
+                        ? `${event.accent}1c`
+                        : 'var(--bg-surface)',
+                    opacity: disabled ? 0.52 : 1,
+                    cursor: disabled ? 'not-allowed' : 'pointer',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <span style={{ fontSize: 13, fontWeight: 800 }}>
+                      {lang === 'en' ? ch.enLabel : ch.thLabel}
+                    </span>
+                    {requiresClass && classMatched && (
+                      <span
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 800,
+                          padding: '2px 6px',
+                          borderRadius: 999,
+                          background: event.accent,
+                          color: '#0b0914',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {tExpansion(lang, 'classBonusBadge')}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 3 }}>
+                    {!classMatched
+                      ? tExpansion(lang, 'classLockedHint')
+                      : !canAfford
+                        ? `${tExpansion(lang, 'notEnoughShards')} (${ch.shardCost} Shards)`
+                        : lang === 'en'
+                          ? ch.enHint
+                          : ch.thHint}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

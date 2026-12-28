@@ -6,24 +6,27 @@ import { FocusView } from './components/FocusView';
 import { HomeView } from './components/HomeView';
 import { Icon } from './components/Icon';
 import { JourneyView } from './components/JourneyView';
-import { ClassModal, ConfirmModal, CustomMinModal, EvolutionModal, ResultModal } from './components/Modals';
+import { BreakTimeEventModal, ClassModal, ConfirmModal, CustomMinModal, EvolutionModal, ResultModal } from './components/Modals';
 import type { RoadsideRewardEvent } from './components/PixelBattleCanvas';
 import { ProfileView } from './components/ProfileView';
 import {
   ACHIEVEMENTS_CATALOG,
   DAILY_DUNGEON_TIERS,
   getEnhanceCost,
+  getStudyContractDef,
   getTodayDailyDungeon,
   getVillageBonuses,
   getVillageUpgradeCost,
   MAX_ENHANCEMENT_LEVEL,
   PETS_CATALOG,
+  pickBreakTimeEvent,
   VILLAGE_BUILDINGS,
 } from './data/expansionData';
 import { AMBIENT_SOUNDS, ARMORY_ITEMS, BGM_TRACKS, DAILY_QUESTS_DEF, FOCUS_CATEGORIES, NEUTRAL_SPELLS, POTIONS, TALENTS } from './data/gameData';
 import { getRaidBossDef } from './data/raidEndlessData';
 import { getClassRankSkills, getRankActiveLabel } from './data/rankSkillsData';
 import {
+  applyJobXp,
   applyXpAndLevelUp,
   calculateSessionRewards,
   createInitialState,
@@ -38,6 +41,7 @@ import {
   getEncounterXpModifier,
   getLiveCastManaCost,
   getMageClass,
+  getPartyUnlockStatus,
   getTodayStr,
   getTotalSpentSkillPoints,
   isNeutralSpellSlot,
@@ -91,6 +95,9 @@ import type {
   AdventureMode,
   AppLanguage,
   ArmoryItem,
+  BreakEventChoice,
+  BreakEventOutcome,
+  BreakTimeEventDef,
   ChestDropReward,
   ClassEvolutionStage,
   DailyDungeonClearSummary,
@@ -105,9 +112,11 @@ import type {
   RaidBossId,
   SessionResultSummary,
   SpellSlot,
+  StudyContractId,
   TabId,
   TalentId,
   TimerMode,
+  TravelPropKind,
   VillageBuildingId,
 } from './types/game';
 
@@ -146,6 +155,8 @@ export function App() {
   const [audioMixerOpen, setAudioMixerOpen] = useState(false);
   const [ambientPreviewing, setAmbientPreviewing] = useState(false);
   const [resultSummary, setResultSummary] = useState<SessionResultSummary | null>(null);
+  const [pendingBreakEvent, setPendingBreakEvent] = useState<BreakTimeEventDef | null>(null);
+  const [breakEventOutcome, setBreakEventOutcome] = useState<BreakEventOutcome | null>(null);
   const [evolutionPopup, setEvolutionPopup] = useState<{
     cls: MageClass;
     fromName: string;
@@ -630,6 +641,7 @@ export function App() {
         };
         if (reward.xp > 0) {
           applyXpAndLevelUp(next, reward.xp);
+          applyJobXp(next, Math.max(4, Math.round(reward.xp * 0.5)), true);
         }
         if (next.level > beforeLvl) {
           leveledUpTo = next.level;
@@ -1018,6 +1030,42 @@ export function App() {
 
     next.runeStones = (next.runeStones || 0) + runeStonesGained;
 
+    // Award Job XP (ABP) to active class + 25% spillover to Sub-Class & Party Allies
+    const buffJobBonus = next.nextSessionBuff?.jobXpBonus || 0;
+    const rawJobXp = cur.demoFastMode
+      ? Math.max(95, Math.round(rewards.xp * 1.4))
+      : Math.max(18, Math.round(rewards.xp * 0.65));
+    let totalJobXpGained = Math.round(rawJobXp * (1 + buffJobBonus));
+    next.nextSessionBuff = null;
+
+    // Progress Active Study Contract if matching focus category (or accelerated in 10s Test Mode)
+    let contractCompletedTitle: string | null = null;
+    let contractBonusJobXp = 0;
+    const activeContract = getStudyContractDef(next.activeStudyContractId);
+    if (activeContract && (activeContract.categoryId === cur.focusCategory || cur.demoFastMode)) {
+      next.studyContractProgress = (next.studyContractProgress || 0) + 1;
+      if (next.studyContractProgress >= activeContract.targetSessions) {
+        contractBonusJobXp = activeContract.rewardJobXp;
+        totalJobXpGained += contractBonusJobXp;
+        next.shards += activeContract.rewardShards;
+        next.studyContractsCompleted = (next.studyContractsCompleted || 0) + 1;
+        next.studyContractProgress = 0;
+        next.guaranteedRareBreakEvent = true;
+        contractCompletedTitle = curLang === 'en' ? activeContract.enTitle : activeContract.thTitle;
+        rewards.notes.push(
+          tx(
+            curLang,
+            `📜 สำเร็จสัญญา [${activeContract.thTitle}]: +${activeContract.rewardJobXp} Job XP, +${activeContract.rewardShards} Shards & การันตีเหตุการณ์ Rare!`,
+            `📜 Contract Completed [${activeContract.enTitle}]: +${activeContract.rewardJobXp} Job XP, +${activeContract.rewardShards} Shards & Guaranteed Rare Event!`
+          )
+        );
+      }
+    }
+
+    const jobResult = applyJobXp(next, totalJobXpGained, true);
+    next.maxMana = getEffectiveMaxMana(next);
+    next.mana = Math.min(next.mana, next.maxMana);
+
     setState(next);
     setRemainingSeconds(getDurationForMode(next, 'focus'));
     setResultSummary({
@@ -1034,6 +1082,14 @@ export function App() {
       expeditionDistanceGained,
       runeStonesGained,
       dailyDungeonClear,
+      jobXpGained: totalJobXpGained,
+      jobLeveledUp: jobResult.jobLeveledUp,
+      newJobLevel: jobResult.newJobLevel,
+      newJobRank: jobResult.newJobRank,
+      jobMasteredNow: jobResult.jobMasteredNow,
+      spilloverJobXp: jobResult.spilloverAmount,
+      contractCompletedTitle,
+      contractBonusJobXp,
     });
   }, []);
 
@@ -2084,6 +2140,14 @@ export function App() {
           ...(prev.classRanks || {}),
           [prev.classId]: nextEvo.rank,
         },
+        jobProgress: {
+          ...prev.jobProgress,
+          [prev.classId]: {
+            ...(prev.jobProgress?.[prev.classId] || { jobLevel: prev.level, jobXp: 0, rank: 1, mastered: false }),
+            rank: nextEvo.rank,
+            mastered: nextEvo.rank === 3 || Boolean(prev.jobProgress?.[prev.classId]?.mastered),
+          },
+        },
       };
       next.maxMana = getEffectiveMaxMana(next);
       next.mana = Math.min(next.maxMana, next.mana + 30);
@@ -2094,6 +2158,208 @@ export function App() {
     void triggerHaptic('success');
     setEvolutionPopup({ cls, fromName, evolution: nextEvo });
   };
+
+  const handleEventPropPassed = useCallback((prop: TravelPropKind) => {
+    setState((prev) => {
+      const existing = prev.recentEventProps || [];
+      const nextProps = [...existing.filter((p) => p !== prop), prop].slice(-6);
+      return { ...prev, recentEventProps: nextProps };
+    });
+  }, []);
+
+  const handleSwitchMainJob = useCallback(
+    (classId: MageClassId, heroName?: string) => {
+      setState((prev) => {
+        const tried = prev.classesTried?.includes(classId)
+          ? prev.classesTried
+          : [...(prev.classesTried || []), classId];
+        const next: GameState = {
+          ...prev,
+          classId,
+          subClassId: prev.subClassId === classId ? null : prev.subClassId,
+          partyAllyIds: (prev.partyAllyIds || []).filter((id) => id !== classId),
+          classesTried: tried,
+          heroName: heroName || prev.heroName,
+          armedSpellSlot: 'none',
+          armedSpellSlots: [],
+          onboarded: true,
+        };
+        next.maxMana = getEffectiveMaxMana(next);
+        next.mana = Math.min(next.mana, next.maxMana);
+        return next;
+      });
+      const previewInfo = getClassDisplayInfo({ ...stateRef.current, classId });
+      showToast(
+        tx(lang, `เปลี่ยนอาชีพหลักเป็น ${previewInfo.name} แล้ว!`, `Switched Main Job to ${previewInfo.enName}!`),
+        'sparkles'
+      );
+    },
+    [lang, showToast]
+  );
+
+  const handleSetSubClass = useCallback(
+    (classId: MageClassId | null) => {
+      const cur = stateRef.current;
+      const unlock = getPartyUnlockStatus(cur);
+      if (classId !== null) {
+        if (!unlock.subClassUnlocked) {
+          showToast(
+            tx(lang, 'ต้องมีอาชีพใดก็ได้ถึง Rank II (Job Lv.10) ก่อน', 'Reach Rank II (Job Lv.10) on any class first.'),
+            'lock'
+          );
+          return;
+        }
+        if (classId === cur.classId) {
+          showToast(
+            tx(lang, 'ไม่สามารถใช้อาชีพเดียวกับอาชีพหลักเป็นอาชีพรองได้', 'Sub-Class must differ from Main Job.'),
+            'shield'
+          );
+          return;
+        }
+        if (getClassRank(cur, classId) < 2) {
+          showToast(
+            tx(lang, 'อาชีพรองต้องมีระดับ Rank II (Job Lv.10) ขึ้นไป', 'Sub-Class must be Rank II (Job Lv.10) or higher.'),
+            'lock'
+          );
+          return;
+        }
+      }
+      setState((prev) => ({ ...prev, subClassId: classId }));
+      if (classId) {
+        const info = getClassDisplayInfo(cur, classId);
+        showToast(tx(lang, `ตั้งอาชีพรอง: ${info.name}`, `Equipped Sub-Class: ${info.enName}`), 'sparkles');
+      } else {
+        showToast(tx(lang, 'ถอดอาชีพรองแล้ว', 'Unequipped Sub-Class'), 'sparkles');
+      }
+    },
+    [lang, showToast]
+  );
+
+  const handleTogglePartyAlly = useCallback(
+    (classId: MageClassId) => {
+      const cur = stateRef.current;
+      const unlock = getPartyUnlockStatus(cur);
+      const currentAllies = cur.partyAllyIds || [];
+      if (currentAllies.includes(classId)) {
+        setState((prev) => ({
+          ...prev,
+          partyAllyIds: (prev.partyAllyIds || []).filter((id) => id !== classId),
+        }));
+        const info = getClassDisplayInfo(cur, classId);
+        showToast(tx(lang, `นำ ${info.name} ออกจากปาร์ตี้แล้ว`, `Removed ${info.enName} from Party`), 'users');
+        return;
+      }
+      if (classId === cur.classId) {
+        showToast(tx(lang, 'อาชีพหลักอยู่ในทีมอยู่แล้ว', 'Main Job is already leading the party.'), 'shield');
+        return;
+      }
+      if (unlock.maxPartyAllies <= 0) {
+        showToast(
+          tx(lang, 'ปลดล็อกช่องปาร์ตี้เมื่อผ่านบทที่ 3 หรือมี 2 อาชีพ Rank II', 'Unlock Ally Slot 1 by clearing Ch.3 or reaching Rank II on 2 jobs.'),
+          'lock'
+        );
+        return;
+      }
+      const nextAllies = [...currentAllies];
+      if (nextAllies.length >= unlock.maxPartyAllies) {
+        nextAllies[nextAllies.length - 1] = classId;
+      } else {
+        nextAllies.push(classId);
+      }
+      setState((prev) => ({ ...prev, partyAllyIds: nextAllies.slice(0, 2) }));
+      const info = getClassDisplayInfo(cur, classId);
+      showToast(tx(lang, `เพิ่ม ${info.name} เข้าร่วมปาร์ตี้แล้ว!`, `${info.enName} joined your Party!`), 'sparkles');
+    },
+    [lang, showToast]
+  );
+
+  const handleSelectStudyContract = useCallback(
+    (contractId: StudyContractId | null) => {
+      setState((prev) => ({
+        ...prev,
+        activeStudyContractId: contractId,
+        studyContractProgress: 0,
+      }));
+      const def = getStudyContractDef(contractId);
+      if (def) {
+        showToast(
+          tx(lang, `📜 รับสัญญา: ${def.thTitle}`, `📜 Contract Accepted: ${def.enTitle}`),
+          'book-open'
+        );
+      } else {
+        showToast(tx(lang, 'ยกเลิกสัญญาการเรียนรู้แล้ว', 'Cleared active Study Contract'), 'book-open');
+      }
+    },
+    [lang, showToast]
+  );
+
+  const handleResolveBreakEventChoice = useCallback(
+    (choice: BreakEventChoice) => {
+      const ev = pendingBreakEvent;
+      if (!ev) return;
+      const cur = stateRef.current;
+      const curLang: AppLanguage = cur.language === 'en' ? 'en' : 'th';
+      if (choice.shardCost && cur.shards < choice.shardCost) {
+        showToast(tx(curLang, 'Shards ไม่พอสำหรับตัวเลือกนี้', 'Not enough Shards for this choice.'), 'gem');
+        return;
+      }
+
+      let shardsDelta = -(choice.shardCost || 0) + (choice.grantShards || 0);
+      if (choice.gambleShardsRange) {
+        const [minS, maxS] = choice.gambleShardsRange;
+        const rolled = minS + Math.floor(Math.random() * (maxS - minS + 1));
+        shardsDelta += rolled;
+      }
+      const jobXpGained = choice.grantJobXp || 0;
+      const xpGained = choice.grantXp || 0;
+      const runeStonesGained = choice.grantRuneStones || 0;
+      const manaRestored = choice.restoreMpPct ? Math.round(cur.maxMana * choice.restoreMpPct) : 0;
+
+      setState((prev) => {
+        const next: GameState = {
+          ...prev,
+          shards: Math.max(0, prev.shards + shardsDelta),
+          runeStones: (prev.runeStones || 0) + runeStonesGained,
+          mana: Math.min(prev.maxMana, prev.mana + manaRestored),
+          nextSessionBuff: choice.nextBuff ? choice.nextBuff : prev.nextSessionBuff,
+          guaranteedRareBreakEvent: false,
+        };
+        if (xpGained > 0) applyXpAndLevelUp(next, xpGained);
+        if (jobXpGained > 0) applyJobXp(next, jobXpGained, true);
+        next.maxMana = getEffectiveMaxMana(next);
+        next.mana = Math.min(next.mana, next.maxMana);
+        return next;
+      });
+
+      const parts: string[] = [];
+      if (jobXpGained > 0) parts.push(`+${jobXpGained} Job XP`);
+      if (xpGained > 0) parts.push(`+${xpGained} XP`);
+      if (shardsDelta !== 0) parts.push(`${shardsDelta > 0 ? '+' : ''}${shardsDelta} Shards`);
+      if (manaRestored > 0) parts.push(`+${manaRestored} MP`);
+      if (runeStonesGained > 0) parts.push(`+${runeStonesGained} ${tx(curLang, 'หินรูน', 'Runes')}`);
+      if (choice.nextBuff) {
+        parts.push(curLang === 'en' ? choice.nextBuff.enLabel : choice.nextBuff.thLabel);
+      }
+
+      setBreakEventOutcome({
+        eventId: ev.id,
+        title: curLang === 'en' ? ev.enTitle : ev.thTitle,
+        choiceLabel: curLang === 'en' ? choice.enLabel : choice.thLabel,
+        summary: parts.length > 0 ? parts.join(' · ') : tx(curLang, 'พักผ่อนอย่างสงบ', 'Rested peacefully'),
+        icon: ev.icon,
+        accent: ev.accent,
+        jobXpGained,
+        xpGained,
+        shardsDelta,
+        manaRestored,
+        runeStonesGained,
+        nextBuffLabel: choice.nextBuff ? (curLang === 'en' ? choice.nextBuff.enLabel : choice.nextBuff.thLabel) : null,
+      });
+      audioEngine.playChime();
+      void triggerHaptic('medium');
+    },
+    [pendingBreakEvent, showToast]
+  );
 
   const nextBreakSuggestion: TimerMode = state.pomodoroCycleCount > 0 && state.pomodoroCycleCount % 4 === 0 ? 'longBreak' : 'shortBreak';
   const customBgmActive = customTracks.find((t) => t.kind === 'bgm' && t.id === state.bgmTrack);
@@ -2270,6 +2536,7 @@ export function App() {
             onAbandon={handleAbandon}
             onSelectAdventureMode={handleSelectAdventureMode}
             onCancelDailyDungeon={handleCancelDailyDungeon}
+            onEventPropPassed={handleEventPropPassed}
           />
         </div>
 
@@ -2293,6 +2560,7 @@ export function App() {
             onCancelDailyDungeon={handleCancelDailyDungeon}
             onUpgradeVillage={handleUpgradeVillage}
             onClaimGardenPotions={handleClaimGardenPotions}
+            onSelectStudyContract={handleSelectStudyContract}
           />
         )}
 
@@ -2307,6 +2575,9 @@ export function App() {
             onDrinkInstantPotion={handleDrinkInstantPotion}
             onUpgradeTalent={handleUpgradeTalent}
             onResetTalents={handleResetTalents}
+            onSwitchMainJob={handleSwitchMainJob}
+            onSetSubClass={handleSetSubClass}
+            onTogglePartyAlly={handleTogglePartyAlly}
           />
         )}
 
@@ -2417,28 +2688,8 @@ export function App() {
         initialClassId={state.classId}
         onClose={() => setClassModalOpen(false)}
         onConfirm={(classId: MageClassId, heroName?: string) => {
-          setState((prev) => {
-            const tried = prev.classesTried?.includes(classId)
-              ? prev.classesTried
-              : [...(prev.classesTried || []), classId];
-            const next: GameState = {
-              ...prev,
-              classId,
-              classesTried: tried,
-              heroName: heroName || prev.heroName,
-              armedSpellSlot: 'none',
-              onboarded: true,
-            };
-            next.maxMana = getEffectiveMaxMana(next);
-            next.mana = Math.min(next.mana, next.maxMana);
-            return next;
-          });
+          handleSwitchMainJob(classId, heroName);
           setClassModalOpen(false);
-          const previewInfo = getClassDisplayInfo({ ...state, classId });
-          showToast(
-            tx(lang, `เลือกสาย ${previewInfo.name} (${previewInfo.enName}) แล้ว!`, `Selected ${previewInfo.enName}!`),
-            'sparkles'
-          );
         }}
       />
 
@@ -2454,9 +2705,27 @@ export function App() {
         longBreakMins={state.longBreakMinutes}
         onClose={() => setResultSummary(null)}
         onStartSuggestedBreak={(mode) => {
+          const wasFocus = resultSummary?.mode === 'focus';
           setResultSummary(null);
           navigateToTab('focus');
           startTimerForMode(mode);
+          if (wasFocus) {
+            const ev = pickBreakTimeEvent(stateRef.current, Boolean(stateRef.current.guaranteedRareBreakEvent));
+            setBreakEventOutcome(null);
+            setPendingBreakEvent(ev);
+          }
+        }}
+      />
+
+      <BreakTimeEventModal
+        lang={lang}
+        event={pendingBreakEvent}
+        outcome={breakEventOutcome}
+        state={state}
+        onSelectChoice={handleResolveBreakEventChoice}
+        onClose={() => {
+          setPendingBreakEvent(null);
+          setBreakEventOutcome(null);
         }}
       />
 

@@ -119,7 +119,27 @@ export type TravelPropKind =
   | 'watchtower'
   | 'ancient_ruins'
   | 'waterfall_cliff'
-  | 'lantern_arch';
+  | 'lantern_arch'
+  | 'job_obelisk'
+  | 'moon_altar'
+  | 'blood_shrine'
+  | 'chrono_sundial'
+  | 'astral_well'
+  | 'wandering_scribe'
+  | 'goblin_peddler'
+  | 'blind_oracle'
+  | 'smith_wagon'
+  | 'bard_campfire'
+  | 'mimic_chest'
+  | 'sealed_reliquary'
+  | 'cursed_grimoire'
+  | 'sunken_coffer'
+  | 'gilded_urn'
+  | 'crystal_geode'
+  | 'ancient_waystone'
+  | 'whispering_tree'
+  | 'skyforge_anvil'
+  | 'void_rift_shard';
 
 export type TabId = 'home' | 'focus' | 'journey' | 'armory' | 'profile';
 
@@ -360,6 +380,90 @@ export interface PersistedTimer {
   focusMinutesSnapshot: number;
 }
 
+export interface JobProgress {
+  jobLevel: number;
+  jobXp: number;
+  rank: ClassRank;
+  mastered: boolean;
+}
+
+export type StudyContractId =
+  | 'contract_reading'
+  | 'contract_drills'
+  | 'contract_notes'
+  | 'contract_memorize'
+  | 'contract_deepwork';
+
+export interface StudyContractDef {
+  id: StudyContractId;
+  categoryId: FocusCategoryId;
+  icon: string;
+  accent: string;
+  targetSessions: number;
+  rewardJobXp: number;
+  rewardShards: number;
+  thTitle: string;
+  enTitle: string;
+  thDesc: string;
+  enDesc: string;
+}
+
+export interface NextSessionBuff {
+  jobXpBonus?: number;
+  xpBonus?: number;
+  dmgBonus?: number;
+  shardBonus?: number;
+  thLabel: string;
+  enLabel: string;
+}
+
+export interface BreakEventChoice {
+  id: string;
+  thLabel: string;
+  enLabel: string;
+  thHint: string;
+  enHint: string;
+  requiredClasses?: MageClassId[];
+  shardCost?: number;
+  grantJobXp?: number;
+  grantXp?: number;
+  grantShards?: number;
+  gambleShardsRange?: [number, number];
+  restoreMpPct?: number;
+  grantRuneStones?: number;
+  nextBuff?: NextSessionBuff;
+  isSkip?: boolean;
+}
+
+export interface BreakTimeEventDef {
+  id: string;
+  propKind: TravelPropKind;
+  rarity: 'common' | 'rare';
+  chapters: number[];
+  icon: string;
+  accent: string;
+  thTitle: string;
+  enTitle: string;
+  thDesc: string;
+  enDesc: string;
+  choices: BreakEventChoice[];
+}
+
+export interface BreakEventOutcome {
+  eventId: string;
+  title: string;
+  choiceLabel: string;
+  summary: string;
+  icon: string;
+  accent: string;
+  jobXpGained: number;
+  xpGained: number;
+  shardsDelta: number;
+  manaRestored: number;
+  runeStonesGained: number;
+  nextBuffLabel?: string | null;
+}
+
 export interface GameState {
   schemaVersion: number;
   appName: string;
@@ -369,6 +473,9 @@ export interface GameState {
   primaryGoal: string;
   classId: MageClassId;
   classRanks: Partial<Record<MageClassId, ClassRank>>;
+  jobProgress: Record<MageClassId, JobProgress>;
+  subClassId: MageClassId | null;
+  partyAllyIds: MageClassId[];
   classesTried: MageClassId[];
   level: number;
   xp: number;
@@ -440,6 +547,12 @@ export interface GameState {
   dailyDungeonsCleared: number;
   dailyDungeonClearedDate: string | null;
   armedDailyDungeonTier: DailyDungeonTier | null;
+  activeStudyContractId: StudyContractId | null;
+  studyContractProgress: number;
+  studyContractsCompleted: number;
+  guaranteedRareBreakEvent?: boolean;
+  nextSessionBuff?: NextSessionBuff | null;
+  recentEventProps?: TravelPropKind[];
   demoFastMode: boolean;
   armedSpellSlot: SpellSlot;
   armedSpellSlots?: SpellSlot[];
@@ -545,4 +658,12 @@ export interface SessionResultSummary {
   expeditionDistanceGained?: number;
   runeStonesGained?: number;
   dailyDungeonClear?: DailyDungeonClearSummary | null;
+  jobXpGained?: number;
+  jobLeveledUp?: boolean;
+  newJobLevel?: number;
+  newJobRank?: ClassRank;
+  jobMasteredNow?: boolean;
+  spilloverJobXp?: number;
+  contractCompletedTitle?: string | null;
+  contractBonusJobXp?: number;
 }

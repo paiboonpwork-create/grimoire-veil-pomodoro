@@ -7,11 +7,20 @@ import {
   getTodayDailyDungeon,
   getVillageUpgradeCost,
   PETS_CATALOG,
+  STUDY_CONTRACTS,
   VILLAGE_BUILDINGS,
 } from '../data/expansionData';
-import { ARMORY_ITEMS } from '../data/gameData';
-import { getTodayStr } from '../engine/gameLogic';
-import { localizeArmoryItem, tx } from '../i18n/translations';
+import { ARMORY_ITEMS, MAGE_CLASSES } from '../data/gameData';
+import {
+  getActiveJobProgress,
+  getClassDisplayInfo,
+  getClassRank,
+  getGlobalMasteryPassives,
+  getPartyUnlockStatus,
+  getTodayStr,
+  jobXpNeededForLevel,
+} from '../engine/gameLogic';
+import { localizeArmoryItem, localizeClass, tExpansion, tx } from '../i18n/translations';
 import {
   getEnemySpriteSheet,
   getPetSpriteSheet,
@@ -20,7 +29,16 @@ import {
   type Pixel32EnemySpriteId,
   type VillagePropKind,
 } from '../services/pixel32Assets';
-import type { AppLanguage, DailyDungeonTier, GameState, PetId, VillageBuildingId } from '../types/game';
+import type {
+  AppLanguage,
+  DailyDungeonTier,
+  GameState,
+  MageClassId,
+  PetId,
+  StudyContractId,
+  VillageBuildingId,
+} from '../types/game';
+import { HeroSprite32Avatar } from './HeroSprite32Avatar';
 import { Icon } from './Icon';
 
 /** Crisp animated 32-bit Pet Companion preview canvas */
@@ -762,3 +780,377 @@ export const AchievementsTitlesPanel: React.FC<AchievementsTitlesPanelProps> = (
     </section>
   );
 };
+
+// =========================================================================
+// 5. STUDY CONTRACTS PANEL (JourneyView)
+// =========================================================================
+interface StudyContractsPanelProps {
+  state: GameState;
+  lang: AppLanguage;
+  onSelectStudyContract: (contractId: StudyContractId | null) => void;
+}
+
+export const StudyContractsPanel: React.FC<StudyContractsPanelProps> = ({
+  state,
+  lang,
+  onSelectStudyContract,
+}) => {
+  const activeId = state.activeStudyContractId;
+  const completedCount = state.studyContractsCompleted || 0;
+
+  return (
+    <section className="surface-card" style={{ padding: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Icon name="book-open" size={16} style={{ color: '#a855f7' }} />
+          <h3 style={{ margin: 0, fontSize: 14, fontWeight: 800 }}>
+            {tExpansion(lang, 'contractsTitle')}
+          </h3>
+        </div>
+        <span
+          className="tabular-nums"
+          style={{
+            fontSize: 10,
+            fontWeight: 800,
+            padding: '2px 8px',
+            borderRadius: 999,
+            background: 'rgba(168, 85, 247, 0.14)',
+            color: '#c084fc',
+          }}
+        >
+          {tExpansion(lang, 'contractCompletedCount')}: {completedCount}
+        </span>
+      </div>
+      <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '5px 0 10px', lineHeight: 1.45 }}>
+        {tExpansion(lang, 'contractsSubtitle')}
+      </p>
+
+      {state.guaranteedRareBreakEvent && (
+        <div
+          style={{
+            marginBottom: 10,
+            padding: '6px 10px',
+            borderRadius: 9,
+            background: 'var(--chip-gold-bg)',
+            border: '1px solid var(--chip-gold-border)',
+            color: 'var(--chip-gold-text)',
+            fontSize: 11,
+            fontWeight: 800,
+          }}
+        >
+          {tExpansion(lang, 'rareGuaranteedBadge')}
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 8 }}>
+        {STUDY_CONTRACTS.map((c) => {
+          const isActive = activeId === c.id;
+          const prog = isActive ? Math.min(state.studyContractProgress || 0, c.targetSessions) : 0;
+          const pct = Math.round((prog / Math.max(1, c.targetSessions)) * 100);
+          return (
+            <div
+              key={c.id}
+              style={{
+                padding: '10px 12px',
+                borderRadius: 12,
+                border: isActive ? `1.5px solid ${c.accent}` : '1px solid var(--border-subtle)',
+                background: isActive ? `${c.accent}14` : 'var(--bg-subtle)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+              }}
+            >
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <Icon name={c.icon} size={14} style={{ color: c.accent }} />
+                  <span style={{ fontSize: 12.5, fontWeight: 800 }}>
+                    {lang === 'en' ? c.enTitle : c.thTitle}
+                  </span>
+                  {isActive && (
+                    <span
+                      style={{
+                        fontSize: 9.5,
+                        fontWeight: 800,
+                        padding: '1px 6px',
+                        borderRadius: 999,
+                        background: c.accent,
+                        color: '#0b0914',
+                      }}
+                    >
+                      {tExpansion(lang, 'contractActiveBadge')}
+                    </span>
+                  )}
+                </div>
+                <div style={{ fontSize: 10.5, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.4 }}>
+                  {lang === 'en' ? c.enDesc : c.thDesc}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 5 }}>
+                  <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 800, color: c.accent }}>
+                    ★ +{c.rewardJobXp} ABP · 💎 +{c.rewardShards}
+                  </span>
+                  {isActive && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1 }}>
+                      <div className="progress-track" style={{ height: 5, flex: 1 }}>
+                        <div className="progress-fill" style={{ width: `${pct}%`, background: c.accent }} />
+                      </div>
+                      <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 800 }}>
+                        {prog}/{c.targetSessions}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <button
+                onClick={() => onSelectStudyContract(isActive ? null : c.id)}
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: 9,
+                  fontSize: 10.5,
+                  fontWeight: 800,
+                  flexShrink: 0,
+                  border: '1px solid var(--border-subtle)',
+                  background: isActive ? 'var(--bg-surface)' : 'var(--chip-gold-active-bg)',
+                  color: isActive ? 'var(--text-secondary)' : 'var(--chip-gold-active-text)',
+                }}
+              >
+                {isActive
+                  ? tExpansion(lang, 'clearSlotBtn')
+                  : activeId
+                    ? tExpansion(lang, 'contractSwitchBtn')
+                    : tExpansion(lang, 'contractSelectBtn')}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+};
+
+// =========================================================================
+// 6. FFV JOB MASTERY, SUB-CLASS & 3-HERO PARTY PANEL (ArmoryView)
+// =========================================================================
+interface JobPartyPanelProps {
+  state: GameState;
+  lang: AppLanguage;
+  onSwitchMainJob: (classId: MageClassId) => void;
+  onSetSubClass: (classId: MageClassId | null) => void;
+  onTogglePartyAlly: (classId: MageClassId) => void;
+}
+
+export const JobPartyPanel: React.FC<JobPartyPanelProps> = ({
+  state,
+  lang,
+  onSwitchMainJob,
+  onSetSubClass,
+  onTogglePartyAlly,
+}) => {
+  const unlock = getPartyUnlockStatus(state);
+  const mastery = getGlobalMasteryPassives(state);
+  const subInfo = state.subClassId ? getClassDisplayInfo(state, state.subClassId) : null;
+  const partyAllies = state.partyAllyIds || [];
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {/* Global Mastery Passives Banner */}
+      <section className="surface-card" style={{ padding: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <div style={{ fontSize: 13.5, fontWeight: 800 }}>
+            🌟 {tExpansion(lang, 'masteryPassivesTitle')} ({mastery.count}/20)
+          </div>
+          <span
+            className="tabular-nums"
+            style={{
+              fontSize: 10.5,
+              fontWeight: 800,
+              padding: '2px 8px',
+              borderRadius: 999,
+              background: 'var(--chip-gold-bg)',
+              color: 'var(--chip-gold-text)',
+            }}
+          >
+            +{Math.round(mastery.dmgBonus * 100)}% DMG · +{Math.round(mastery.xpBonus * 100)}% XP · +{Math.round(mastery.shardBonus * 100)}% ✦
+          </span>
+        </div>
+        <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '4px 0 0', lineHeight: 1.45 }}>
+          {tExpansion(lang, 'masteryPassivesDesc')}
+        </p>
+      </section>
+
+      {/* Sub-Class & 3-Hero Party Formation Summary */}
+      <section className="surface-card" style={{ padding: 14 }}>
+        <div style={{ fontSize: 13.5, fontWeight: 800, marginBottom: 4 }}>
+          ⚔️ {tExpansion(lang, 'subClassSlotTitle')}
+        </div>
+        <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '0 0 8px' }}>
+          {unlock.subClassUnlocked ? tExpansion(lang, 'subClassSlotDesc') : `🔒 ${tExpansion(lang, 'subClassLockedHint')}`}
+        </p>
+        {unlock.subClassUnlocked && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              padding: '8px 10px',
+              borderRadius: 10,
+              background: 'var(--bg-subtle)',
+              border: '1px solid var(--border-subtle)',
+              marginBottom: 12,
+            }}
+          >
+            {subInfo ? (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <HeroSprite32Avatar classId={subInfo.cls.id} rank={subInfo.rank} size={34} />
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 800 }}>{subInfo.name}</div>
+                    <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                      Job Lv.{subInfo.jobLevel} · {subInfo.rankLabel}
+                    </div>
+                  </div>
+                </div>
+                <button className="btn-subtle" style={{ fontSize: 10.5, padding: '5px 9px' }} onClick={() => onSetSubClass(null)}>
+                  {tExpansion(lang, 'clearSlotBtn')}
+                </button>
+              </>
+            ) : (
+              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{tExpansion(lang, 'noneEquipped')}</span>
+            )}
+          </div>
+        )}
+
+        <div style={{ fontSize: 13.5, fontWeight: 800, marginBottom: 4 }}>
+          🛡️ {tExpansion(lang, 'partySlotsTitle')} ({1 + partyAllies.length}/{1 + unlock.maxPartyAllies})
+        </div>
+        <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '0 0 8px' }}>
+          {tExpansion(lang, 'partySlotsDesc')}
+        </p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 10.5, color: 'var(--text-muted)', marginBottom: 10 }}>
+          {!unlock.partySlot1Unlocked && <div>🔒 {tExpansion(lang, 'partySlot1Locked')}</div>}
+          {!unlock.partySlot2Unlocked && <div>🔒 {tExpansion(lang, 'partySlot2Locked')}</div>}
+        </div>
+      </section>
+
+      {/* All 20 Mage Jobs Grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(156px, 1fr))', gap: 9 }}>
+        {MAGE_CLASSES.map((rawCls) => {
+          const loc = localizeClass(rawCls, lang);
+          const jp = getActiveJobProgress(state, rawCls.id);
+          const rank = getClassRank(state, rawCls.id);
+          const needed = jobXpNeededForLevel(jp.jobLevel);
+          const pct = Math.min(100, Math.round((jp.jobXp / Math.max(1, needed)) * 100));
+          const isMain = state.classId === rawCls.id;
+          const isSub = state.subClassId === rawCls.id;
+          const isAlly = partyAllies.includes(rawCls.id);
+          const canBeSub = unlock.subClassUnlocked && !isMain && rank >= 2;
+          const canBeAlly = unlock.maxPartyAllies > 0 && !isMain;
+
+          return (
+            <div
+              key={rawCls.id}
+              className="surface-card"
+              style={{
+                padding: 10,
+                border: isMain
+                  ? `1.5px solid ${rawCls.accent}`
+                  : isSub || isAlly
+                    ? '1.5px solid rgba(168, 85, 247, 0.55)'
+                    : '1px solid var(--border-subtle)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <HeroSprite32Avatar classId={rawCls.id} rank={rank} size={36} />
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: 11.5, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {lang === 'en' ? loc.enName : loc.name}
+                  </div>
+                  <div className="tabular-nums" style={{ fontSize: 10, color: 'var(--text-secondary)', fontWeight: 700 }}>
+                    Job Lv.{jp.jobLevel} · R{rank}
+                    {jp.mastered ? ' ★' : ''}
+                  </div>
+                </div>
+              </div>
+
+              <div className="progress-track" style={{ height: 4 }}>
+                <div className="progress-fill" style={{ width: `${jp.mastered ? 100 : pct}%`, background: rawCls.accent }} />
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                {isMain ? (
+                  <span
+                    style={{
+                      fontSize: 9.5,
+                      fontWeight: 800,
+                      padding: '3px 7px',
+                      borderRadius: 7,
+                      background: rawCls.accent,
+                      color: '#0b0914',
+                    }}
+                  >
+                    ★ {tExpansion(lang, 'activeLeaderBadge')}
+                  </span>
+                ) : (
+                  <button
+                    onClick={() => onSwitchMainJob(rawCls.id)}
+                    style={{
+                      fontSize: 9.5,
+                      fontWeight: 800,
+                      padding: '3px 7px',
+                      borderRadius: 7,
+                      border: '1px solid var(--border-subtle)',
+                      background: 'var(--bg-subtle)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    {tExpansion(lang, 'setActiveJobBtn')}
+                  </button>
+                )}
+
+                {canBeSub && (
+                  <button
+                    onClick={() => onSetSubClass(isSub ? null : rawCls.id)}
+                    style={{
+                      fontSize: 9.5,
+                      fontWeight: 800,
+                      padding: '3px 7px',
+                      borderRadius: 7,
+                      border: '1px solid rgba(168, 85, 247, 0.45)',
+                      background: isSub ? 'rgba(168, 85, 247, 0.25)' : 'transparent',
+                      color: isSub ? '#e9d5ff' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {isSub ? `✓ ${tExpansion(lang, 'subClassBadge')}` : tExpansion(lang, 'setSubClassBtn')}
+                  </button>
+                )}
+
+                {canBeAlly && (
+                  <button
+                    onClick={() => onTogglePartyAlly(rawCls.id)}
+                    style={{
+                      fontSize: 9.5,
+                      fontWeight: 800,
+                      padding: '3px 7px',
+                      borderRadius: 7,
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: isAlly ? 'rgba(56, 189, 248, 0.22)' : 'transparent',
+                      color: isAlly ? '#7dd3fc' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {isAlly ? tExpansion(lang, 'removePartyAllyBtn') : tExpansion(lang, 'addPartyAllyBtn')}
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+

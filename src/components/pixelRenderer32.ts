@@ -1628,9 +1628,31 @@ export function getPropLogicalSize32(prop: TravelPropKind): number {
     case 'rift':
       return 48;
     case 'campfire_npc':
-      return 44;
+    case 'bard_campfire':
+    case 'smith_wagon':
+    case 'whispering_tree':
+      return 48;
+    case 'job_obelisk':
+    case 'moon_altar':
+    case 'blood_shrine':
+    case 'chrono_sundial':
+    case 'astral_well':
+    case 'ancient_waystone':
+    case 'skyforge_anvil':
+    case 'void_rift_shard':
+      return 46;
+    case 'wandering_scribe':
+    case 'goblin_peddler':
+    case 'blind_oracle':
+    case 'crystal_geode':
+      return 42;
     case 'anvil':
     case 'chest':
+    case 'mimic_chest':
+    case 'sealed_reliquary':
+    case 'cursed_grimoire':
+    case 'sunken_coffer':
+    case 'gilded_urn':
       return 36;
     case 'slime':
       return 34;
@@ -1740,6 +1762,120 @@ export function getPropAtmosphere32(
 }
 
 /**
+ * Graceful 32-bit pixel art fallback renderer for event-linked TravelPropKind sprites
+ * when a dedicated PNG asset is not yet generated.
+ */
+function drawEventPropFallback32(
+  ctx: CanvasRenderingContext2D,
+  prop: TravelPropKind,
+  cx: number,
+  feetY: number,
+  tick: number
+): void {
+  const pulse = Math.sin(tick * 0.12);
+  const glow = pulse > 0 ? 1 : 0;
+
+  switch (prop) {
+    case 'job_obelisk':
+    case 'ancient_waystone': {
+      const accent = prop === 'job_obelisk' ? '#fbbf24' : '#34d399';
+      lpx(ctx, cx - 8, feetY - 6, 16, 6, '#334155');
+      lpx(ctx, cx - 6, feetY - 32, 12, 26, '#475569');
+      lpx(ctx, cx - 4, feetY - 36, 8, 4, '#64748b');
+      lpx(ctx, cx - 2, feetY - 39, 4, 3, accent);
+      lpx(ctx, cx - 2, feetY - 26 + glow, 4, 14, accent);
+      lpx(ctx, cx - 1, feetY - 24 + glow, 2, 10, '#fef9c3');
+      break;
+    }
+    case 'moon_altar':
+    case 'blood_shrine':
+    case 'astral_well': {
+      const col = prop === 'moon_altar' ? '#c084fc' : prop === 'blood_shrine' ? '#f43f5e' : '#818cf8';
+      const core = prop === 'moon_altar' ? '#f5f3ff' : prop === 'blood_shrine' ? '#fecdd3' : '#e0e7ff';
+      lpx(ctx, cx - 12, feetY - 7, 24, 7, '#1e293b');
+      lpx(ctx, cx - 10, feetY - 16, 20, 9, '#334155');
+      lpx(ctx, cx - 7, feetY - 21, 14, 5, col);
+      lpx(ctx, cx - 4, feetY - 26 - glow, 8, 5, core);
+      lpx(ctx, cx - 1, feetY - 30 - glow, 2, 4, col);
+      break;
+    }
+    case 'chrono_sundial':
+    case 'skyforge_anvil': {
+      const col = prop === 'chrono_sundial' ? '#38bdf8' : '#60a5fa';
+      lpx(ctx, cx - 10, feetY - 6, 20, 6, '#334155');
+      lpx(ctx, cx - 6, feetY - 18, 12, 12, '#475569');
+      lpx(ctx, cx - 12, feetY - 23, 24, 5, '#94a3b8');
+      lpx(ctx, cx - 2, feetY - 30, 4, 8, col);
+      lpx(ctx, cx - 1 + glow, feetY - 32, 3, 2, '#fef08a');
+      break;
+    }
+    case 'wandering_scribe':
+    case 'goblin_peddler':
+    case 'blind_oracle': {
+      const cloak = prop === 'wandering_scribe' ? '#10b981' : prop === 'goblin_peddler' ? '#f59e0b' : '#7e22ce';
+      const trim = prop === 'wandering_scribe' ? '#fef08a' : prop === 'goblin_peddler' ? '#fde68a' : '#e9d5ff';
+      lpx(ctx, cx - 6, feetY - 18, 12, 18, cloak);
+      lpx(ctx, cx - 4, feetY - 26, 8, 8, '#fde68a');
+      lpx(ctx, cx - 5, feetY - 29, 10, 4, cloak);
+      lpx(ctx, cx + 6, feetY - 22 - glow, 3, 20, '#92400e');
+      lpx(ctx, cx + 5, feetY - 25 - glow, 5, 4, trim);
+      break;
+    }
+    case 'smith_wagon':
+    case 'bard_campfire': {
+      const fire = tick % 10 < 5 ? '#fb923c' : '#facc15';
+      lpx(ctx, cx - 13, feetY - 16, 26, 12, '#78350f');
+      lpx(ctx, cx - 11, feetY - 22, 22, 6, prop === 'smith_wagon' ? '#b45309' : '#be185d');
+      lpx(ctx, cx - 10, feetY - 5, 6, 5, '#1e293b');
+      lpx(ctx, cx + 4, feetY - 5, 6, 5, '#1e293b');
+      lpx(ctx, cx - 3, feetY - 12 - glow, 6, 6, fire);
+      lpx(ctx, cx - 1, feetY - 15 - glow, 2, 4, '#fef9c3');
+      break;
+    }
+    case 'mimic_chest':
+    case 'sealed_reliquary':
+    case 'sunken_coffer':
+    case 'gilded_urn': {
+      const body =
+        prop === 'mimic_chest'
+          ? '#991b1b'
+          : prop === 'sunken_coffer'
+            ? '#0e7490'
+            : prop === 'gilded_urn'
+              ? '#ca8a04'
+              : '#78350f';
+      const trim = prop === 'mimic_chest' ? '#fca5a5' : '#fde047';
+      lpx(ctx, cx - 9, feetY - 14, 18, 14, body);
+      lpx(ctx, cx - 9, feetY - 16, 18, 3, trim);
+      lpx(ctx, cx - 2, feetY - 12, 4, 4, trim);
+      if (glow) lpx(ctx, cx - 1, feetY - 20, 2, 2, '#fef9c3');
+      break;
+    }
+    case 'cursed_grimoire':
+    case 'void_rift_shard':
+    case 'crystal_geode': {
+      const col = prop === 'cursed_grimoire' ? '#9333ea' : prop === 'void_rift_shard' ? '#e879f9' : '#22d3ee';
+      const hover = Math.round(Math.sin(tick * 0.14) * 2);
+      lpx(ctx, cx - 7, feetY - 24 + hover, 14, 16, col);
+      lpx(ctx, cx - 4, feetY - 21 + hover, 8, 10, '#fdf4ff');
+      lpx(ctx, cx - 2, feetY - 18 + hover, 4, 4, col);
+      break;
+    }
+    case 'whispering_tree': {
+      lpx(ctx, cx - 4, feetY - 18, 8, 18, '#78350f');
+      lpx(ctx, cx - 14, feetY - 34, 28, 18, '#15803d');
+      lpx(ctx, cx - 10, feetY - 40, 20, 10, '#22c55e');
+      lpx(ctx, cx - 6 + glow * 4, feetY - 30, 3, 3, '#bbf7d0');
+      lpx(ctx, cx + 4 - glow * 3, feetY - 26, 2, 2, '#fef08a');
+      break;
+    }
+    default:
+      lpx(ctx, cx - 6, feetY - 16, 12, 14, '#f59e0b');
+      break;
+  }
+}
+
+/**
  * Draw proportionally scaled Roadside Travel Prop with chapter-harmonized atmospheric lighting,
  * soft ground-contact AO shadow, animated accents, and optional quest marker.
  */
@@ -1754,12 +1890,11 @@ export function drawTravelProp32(
 ): void {
   const img = getPropSprite(prop);
   const drawSize = getPropLogicalSize32(prop);
-  const halfW = Math.round(drawSize / 2);
 
   // Wider, softer grounded ambient occlusion ellipse beneath the structure base
   drawGroundShadow32(ctx, centerX, feetY, Math.max(10, Math.round(drawSize * 0.42)));
 
-  const isFloatProp = prop === 'rift' || prop === 'archive' || prop === 'slime';
+  const isFloatProp = prop === 'rift' || prop === 'archive' || prop === 'slime' || prop === 'cursed_grimoire' || prop === 'void_rift_shard';
   const bob = isFloatProp ? Math.round(Math.sin(tick * 0.1) * 1.5) : 0;
 
   if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
@@ -1767,6 +1902,8 @@ export function drawTravelProp32(
     const frameCount = isAnimStrip ? 4 : 1;
     const srcW = Math.max(1, Math.floor(img.naturalWidth / frameCount));
     const srcH = img.naturalHeight;
+    const drawW = drawSize;
+    const drawH = Math.round(drawSize * (srcH / srcW));
     const frameIdx = isAnimStrip ? Math.floor(tick / 9) % frameCount : 0;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
@@ -1779,14 +1916,14 @@ export function drawTravelProp32(
       0,
       srcW,
       srcH,
-      Math.round(centerX - halfW) * PIXEL_SCALE,
-      Math.round(feetY - drawSize + 2 + bob) * PIXEL_SCALE,
-      drawSize * PIXEL_SCALE,
-      drawSize * PIXEL_SCALE
+      Math.round(centerX - drawW / 2) * PIXEL_SCALE,
+      Math.round(feetY - drawH + 2 + bob) * PIXEL_SCALE,
+      drawW * PIXEL_SCALE,
+      drawH * PIXEL_SCALE
     );
     ctx.restore();
   } else {
-    lpx(ctx, centerX - 6, feetY - 16, 12, 14, '#f59e0b');
+    drawEventPropFallback32(ctx, prop, centerX, feetY, tick);
   }
 
   // Living 32-bit animated accents aligned to each landmark's true proportional height

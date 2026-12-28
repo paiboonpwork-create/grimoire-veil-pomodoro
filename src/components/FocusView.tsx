@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { getActivePetBonuses, getEquippedTitleDef, getTodayDailyDungeon } from '../data/expansionData';
+import { getActivePetBonuses, getEquippedTitleDef, getStudyContractDef, getTodayDailyDungeon } from '../data/expansionData';
 import { AMBIENT_SOUNDS, FOCUS_CATEGORIES, NEUTRAL_SPELLS, POTIONS, type AmbientCategoryId } from '../data/gameData';
 import { getRaidPhaseInfo } from '../data/raidEndlessData';
 import { getClassRankSkills, getRankActiveLabel, getRankPassiveLabel } from '../data/rankSkillsData';
@@ -11,8 +11,10 @@ import {
   getBreakManaRestore,
   getCategoryLabel,
   getClassDisplayInfo,
+  getClassRank,
   getCurrentEncounter,
   getEquippedItems,
+  getGlobalMasteryPassives,
   getLiveCastManaCost,
   getTierMeta,
   MAX_ARMED_SPELLS,
@@ -23,6 +25,7 @@ import {
   localizeEncounter,
   localizeFocusCategory,
   localizePotion,
+  tExpansion,
   tx,
 } from '../i18n/translations';
 import type { AmbientSoundId } from '../services/audioEngine';
@@ -39,6 +42,7 @@ import type {
   RaidBossId,
   SpellSlot,
   TimerMode,
+  TravelPropKind,
 } from '../types/game';
 import { Icon } from './Icon';
 import { PixelBattleCanvas, type RoadsideRewardEvent } from './PixelBattleCanvas';
@@ -84,6 +88,7 @@ interface FocusViewProps {
   onAbandon: () => void;
   onSelectAdventureMode?: (mode: AdventureMode, raidBossId?: RaidBossId) => void;
   onCancelDailyDungeon?: () => void;
+  onEventPropPassed?: (prop: TravelPropKind) => void;
 }
 
 export const FocusView: React.FC<FocusViewProps> = ({
@@ -127,6 +132,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
   onAbandon,
   onSelectAdventureMode,
   onCancelDailyDungeon,
+  onEventPropPassed,
 }) => {
   const customAmbientTracks = customTracks.filter((t) => t.kind === 'ambient');
   const initialSoundCat: AmbientCategoryId | 'custom' = isCustomAmbientId(state.ambientSound)
@@ -434,6 +440,12 @@ export const FocusView: React.FC<FocusViewProps> = ({
           mageClass={cls}
           classRank={classInfo.rank}
           heroLevel={state.level}
+          heroJobLevel={classInfo.jobLevel}
+          masteryHpBonus={getGlobalMasteryPassives(state).hpMpBonus}
+          partyAllies={(state.partyAllyIds || []).slice(0, 2).map((cid) => ({
+            classId: cid,
+            rank: getClassRank(state, cid),
+          }))}
           heroMana={state.mana}
           heroMaxMana={state.maxMana}
           equippedGearCount={getEquippedItems(state).length}
@@ -465,7 +477,95 @@ export const FocusView: React.FC<FocusViewProps> = ({
           sessionDistanceM={sessionDistanceM}
           lastHitEffect={lastHitEffect}
           onRoadsideReward={onRoadsideReward}
+          onEventPropPassed={onEventPropPassed}
         />
+
+        {/* Character Level + Active Job Level / Rank ABP Progress Bar */}
+        {(() => {
+          const jobPct = classInfo.mastered
+            ? 100
+            : Math.min(100, Math.round((classInfo.jobXp / Math.max(1, classInfo.jobXpNeeded)) * 100));
+          const subInfo = state.subClassId ? getClassDisplayInfo(state, state.subClassId) : null;
+          const activeContract = getStudyContractDef(state.activeStudyContractId);
+          return (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+                padding: '6px 9px',
+                borderRadius: 10,
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                <div className="tabular-nums" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, fontWeight: 800 }}>
+                  <span style={{ color: 'var(--text-primary)' }}>
+                    {tExpansion(lang, 'charLevelLabel')} {state.level}
+                  </span>
+                  <span style={{ color: 'var(--text-muted)' }}>·</span>
+                  <span style={{ color: classInfo.auraColor }}>
+                    {tExpansion(lang, 'jobLevelLabel')} {classInfo.jobLevel} ({classInfo.rankLabel}
+                    {classInfo.mastered ? ' ★' : ''})
+                  </span>
+                  {subInfo && (
+                    <span
+                      style={{
+                        fontSize: 9.5,
+                        padding: '1px 5px',
+                        borderRadius: 999,
+                        background: 'rgba(168, 85, 247, 0.16)',
+                        color: '#c084fc',
+                      }}
+                    >
+                      +{lang === 'en' ? subInfo.enName : subInfo.name}
+                    </span>
+                  )}
+                </div>
+                <span className="tabular-nums" style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--text-muted)' }}>
+                  {classInfo.mastered ? tExpansion(lang, 'masteredBadge') : `${classInfo.jobXp}/${classInfo.jobXpNeeded} ABP`}
+                </span>
+              </div>
+              <div className="progress-track" style={{ height: 4 }}>
+                <div className="progress-fill" style={{ width: `${jobPct}%`, background: classInfo.auraColor }} />
+              </div>
+              {(state.nextSessionBuff || activeContract) && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 1 }}>
+                  {state.nextSessionBuff && (
+                    <span
+                      style={{
+                        fontSize: 9.5,
+                        fontWeight: 800,
+                        padding: '1px 6px',
+                        borderRadius: 999,
+                        background: 'var(--chip-gold-bg)',
+                        color: 'var(--chip-gold-text)',
+                      }}
+                    >
+                      ✨ {tExpansion(lang, 'nextBuffBadge')}: {lang === 'en' ? state.nextSessionBuff.enLabel : state.nextSessionBuff.thLabel}
+                    </span>
+                  )}
+                  {activeContract && (
+                    <span
+                      className="tabular-nums"
+                      style={{
+                        fontSize: 9.5,
+                        fontWeight: 800,
+                        padding: '1px 6px',
+                        borderRadius: 999,
+                        background: `${activeContract.accent}20`,
+                        color: activeContract.accent,
+                      }}
+                    >
+                      📜 {lang === 'en' ? activeContract.enTitle : activeContract.thTitle} ({state.studyContractProgress || 0}/{activeContract.targetSessions})
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {!isBreak ? (
           <>

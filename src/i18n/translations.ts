@@ -721,3 +721,70 @@ export function localizeCombatNote(note: string, lang: AppLanguage): string {
     .replace(/พิโรธมังกร/g, 'Wyrm Wrath')
     .replace(/และ/g, '&');
 }
+
+export const EXPANSION_I18N = {
+  jobAndPartyTab: { th: 'อาชีพ & ปาร์ตี้', en: 'Jobs & Party' },
+  charLevelLabel: { th: 'เลเวลตัวละคร', en: 'Char Lv.' },
+  jobLevelLabel: { th: 'เลเวลอาชีพ', en: 'Job Lv.' },
+  masteredBadge: { th: '★ MASTERED', en: '★ MASTERED' },
+  masteryPassivesTitle: { th: 'โบนัส Mastery ถาวรทั้งไอดี', en: 'Global Mastery Passives' },
+  masteryPassivesDesc: {
+    th: 'ทุกอาชีพที่ตัน Job Lv.25 (Rank III) มอบโบนัส +2% ถาวรแม้เปลี่ยนอาชีพ',
+    en: 'Every class mastered at Job Lv.25 (Rank III) grants permanent +2% stats across all jobs.',
+  },
+  subClassSlotTitle: { th: 'ช่องอาชีพรอง (Sub-Class)', en: 'Sub-Class Slot' },
+  subClassSlotDesc: {
+    th: 'สวมอาชีพรอง Rank II+ เพื่อรับ Passive 50% + สกิลช่วยร่าย และรับ 25% Job XP',
+    en: 'Equip a Rank II+ Sub-Class for 50% Rank Passive, assist skill & 25% spillover Job XP.',
+  },
+  subClassLockedHint: {
+    th: 'ปลดล็อกเมื่อมีอาชีพใดก็ได้ถึง Rank II (Job Lv.10)',
+    en: 'Unlocks when any class reaches Rank II (Job Lv.10).',
+  },
+  partySlotsTitle: { th: 'จัดทีมปาร์ตี้ 3 จอมเวทย์', en: '3-Hero Party Formation' },
+  partySlotsDesc: {
+    th: 'เพื่อนร่วมทีมจะยืนร่ายเวทย์ช่วยโจมตีบนสนามรบและได้รับ 25% Job XP ทุกครั้งที่จบโฟกัส',
+    en: 'Party Allies fight beside you in staggered formation & earn 25% spillover Job XP.',
+  },
+  partySlot1Locked: {
+    th: 'ช่องผู้ช่วยที่ 1: ปลดล็อกเมื่อผ่านบทที่ 3 หรือมี 2 อาชีพถึง Rank II',
+    en: 'Ally Slot 1: Unlocks at Chapter 3 cleared or 2 classes at Rank II.',
+  },
+  partySlot2Locked: {
+    th: 'ช่องผู้ช่วยที่ 2: ปลดล็อกเมื่อผ่านบทที่ 6 หรือมี 1 อาชีพถึง Rank III',
+    en: 'Ally Slot 2: Unlocks at Chapter 6 cleared or 1 class at Rank III.',
+  },
+  activeLeaderBadge: { th: 'หัวหน้าทีม', en: 'Leader' },
+  subClassBadge: { th: 'อาชีพรอง', en: 'Sub-Class' },
+  partyAllyBadge: { th: 'ปาร์ตี้', en: 'Ally' },
+  noneEquipped: { th: 'ยังไม่ได้ติดตั้ง', en: 'None Equipped' },
+  clearSlotBtn: { th: 'ถอดออก', en: 'Unequip' },
+  setActiveJobBtn: { th: 'ใช้อาชีพนี้', en: 'Set Main Job' },
+  setSubClassBtn: { th: 'ตั้งอาชีพรอง', en: 'Set Sub-Class' },
+  addPartyAllyBtn: { th: '+ เข้าปาร์ตี้', en: '+ Join Party' },
+  removePartyAllyBtn: { th: 'ออกจากปาร์ตี้', en: 'Leave Party' },
+  breakEventTag: { th: 'เหตุการณ์พักเบรก', en: 'Break-Time Chronicle' },
+  rareEventTag: { th: '★ เหตุการณ์หายาก', en: '★ RARE EVENT' },
+  classBonusBadge: { th: 'โบนัสสายอาชีพตรงกัน!', en: 'Class Affinity Bonus!' },
+  classLockedHint: { th: 'ต้องใช้อาชีพหลักหรือรองที่ตรงสาย', en: 'Requires matching Main or Sub-Class' },
+  notEnoughShards: { th: 'Shards ไม่พอ', en: 'Not enough Shards' },
+  eventOutcomeContinue: { th: 'รับผลลัพธ์และพักเบรกต่อ', en: 'Accept & Continue Break' },
+  contractsTitle: { th: 'สัญญาการเรียนรู้ (Study Contracts)', en: 'Study Contracts' },
+  contractsSubtitle: {
+    th: 'เลือก 1 สัญญาตามหมวดที่กำลังอ่าน/ทำงาน เพื่อรับโบนัส Job XP (ABP) + การันตีเหตุการณ์พักเบรก Rare',
+    en: 'Pick 1 active contract matching your study tag for bonus Job XP (ABP), Shards & guaranteed Rare Break-Time Events.',
+  },
+  contractActiveBadge: { th: 'กำลังทำสัญญา', en: 'Active Contract' },
+  contractSelectBtn: { th: 'รับสัญญานี้', en: 'Accept Contract' },
+  contractSwitchBtn: { th: 'เปลี่ยนเป็นสัญญานี้', en: 'Switch Contract' },
+  contractCompletedCount: { th: 'สำเร็จแล้ว', en: 'Completed' },
+  rareGuaranteedBadge: { th: '✨ การันตีเหตุการณ์ Rare รอบถัดไป!', en: '✨ Next Break Event Guaranteed Rare!' },
+  nextBuffBadge: { th: 'บัฟรอบถัดไป', en: 'Next Session Buff' },
+} as const;
+
+export type ExpansionI18nKey = keyof typeof EXPANSION_I18N;
+
+export function tExpansion(lang: AppLanguage, key: ExpansionI18nKey): string {
+  return lang === 'en' ? EXPANSION_I18N[key].en : EXPANSION_I18N[key].th;
+}
+

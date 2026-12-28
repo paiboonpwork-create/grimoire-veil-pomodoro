@@ -48,6 +48,7 @@ import type {
   FocusCategoryId,
   GameState,
   ItemSlot,
+  JobProgress,
   MageClass,
   MageClassId,
   NeutralSpellId,
@@ -55,12 +56,13 @@ import type {
   RaidBossId,
   SessionRewardPreview,
   SpellSlot,
+  StudyContractId,
   TalentDef,
 } from '../types/game';
 
 export const STORAGE_KEY_V3 = 'grimoire_veil_rpg_pomodoro_v3';
 export const STORAGE_KEY_V3_BACKUP = 'grimoire_veil_rpg_pomodoro_v3_backup';
-export const CURRENT_SAVE_SCHEMA_VERSION = 8;
+export const CURRENT_SAVE_SCHEMA_VERSION = 9;
 const LEGACY_STORAGE_KEY_V2 = 'grimoire_veil_rpg_pomodoro_v2';
 
 export function getTodayStr(dateObj = new Date()): string {
@@ -162,10 +164,245 @@ export function getEncounterXpModifier(
   return { multiplier: 1, status: 'optimal', range };
 }
 
+export const EXPANSION_UNLOCK_GATES = {
+  jobSwitchingChapter: 1,
+  subClassMinRank: 2 as ClassRank,
+  subClassMinJobLevel: 10,
+  partyAlly1ChapterCleared: 3,
+  partyAlly1AltRank2Classes: 2,
+  partyAlly2ChapterCleared: 6,
+  partyAlly2AltRank3Classes: 1,
+  jobRank2Level: 10,
+  jobRank3Level: 25,
+} as const;
+
+/** FFV ABP curve per Job Level: fast early progression, rewarding Lv.25 Mastery. */
+export function jobXpNeededForLevel(jobLevel: number): number {
+  const n = Math.max(0, Math.floor(jobLevel) - 1);
+  return Math.round(120 + n * 52 + n * n * 10);
+}
+
+export function deriveJobRank(jobLevel: number): ClassRank {
+  if (jobLevel >= EXPANSION_UNLOCK_GATES.jobRank3Level) return 3;
+  if (jobLevel >= EXPANSION_UNLOCK_GATES.jobRank2Level) return 2;
+  return 1;
+}
+
+export function createInitialJobProgress(
+  activeClassId: MageClassId,
+  seedLevel = 1
+): Record<MageClassId, JobProgress> {
+  const map = {} as Record<MageClassId, JobProgress>;
+  const safeSeed = Math.max(1, Math.floor(seedLevel || 1));
+  for (const cls of MAGE_CLASSES) {
+    if (cls.id === activeClassId) {
+      const rank = deriveJobRank(safeSeed);
+      map[cls.id] = {
+        jobLevel: safeSeed,
+        jobXp: 0,
+        rank,
+        mastered: safeSeed >= EXPANSION_UNLOCK_GATES.jobRank3Level,
+      };
+    } else {
+      map[cls.id] = {
+        jobLevel: 1,
+        jobXp: 0,
+        rank: 1,
+        mastered: false,
+      };
+    }
+  }
+  return map;
+}
+
+export function getActiveJobProgress(state: GameState, classId: MageClassId = state.classId): JobProgress {
+  const entry = state.jobProgress?.[classId];
+  if (entry) return entry;
+  const fallbackRank = state.classRanks?.[classId] === 3 ? 3 : state.classRanks?.[classId] === 2 ? 2 : 1;
+  const fallbackLevel = fallbackRank === 3 ? 25 : fallbackRank === 2 ? 10 : 1;
+  return {
+    jobLevel: fallbackLevel,
+    jobXp: 0,
+    rank: fallbackRank,
+    mastered: fallbackRank === 3,
+  };
+}
+
+export function getMasteredClassIds(state: GameState): MageClassId[] {
+  const out: MageClassId[] = [];
+  for (const cls of MAGE_CLASSES) {
+    const jp = state.jobProgress?.[cls.id];
+    if (jp?.mastered || (jp && jp.jobLevel >= EXPANSION_UNLOCK_GATES.jobRank3Level)) {
+      out.push(cls.id);
+    }
+  }
+  return out;
+}
+
+const MASTERY_OFFENSE_CLASSES = new Set<MageClassId>([
+  'pyromancer',
+  'stormcaller',
+  'bloodmage',
+  'spellblade',
+  'dragonmage',
+  'geomancer',
+  'voidweaver',
+]);
+
+const MASTERY_SCHOLAR_CLASSES = new Set<MageClassId>([
+  'chronomancer',
+  'runesmith',
+  'astromancer',
+  'illusionist',
+  'arcanebard',
+  'summoner',
+  'necromancer',
+]);
+
+export function getGlobalMasteryPassives(state: GameState): {
+  count: number;
+  xpBonus: number;
+  dmgBonus: number;
+  shardBonus: number;
+  hpMpBonus: number;
+} {
+  const masteredIds = getMasteredClassIds(state);
+  let xpBonus = 0;
+  let dmgBonus = 0;
+  let shardBonus = 0;
+  let hpMpBonus = 0;
+  for (const cid of masteredIds) {
+    if (MASTERY_OFFENSE_CLASSES.has(cid)) {
+      dmgBonus += 0.02;
+    } else if (MASTERY_SCHOLAR_CLASSES.has(cid)) {
+      xpBonus += 0.02;
+    } else {
+      shardBonus += 0.02;
+      hpMpBonus += 0.02;
+    }
+  }
+  return { count: masteredIds.length, xpBonus, dmgBonus, shardBonus, hpMpBonus };
+}
+
+export function getClearedChapterCount(state: GameState): number {
+  const byIndex = Math.floor(Math.max(0, Number(state.currentEncounterIndex) || 0) / 6);
+  const defeatedSet = new Set(state.defeatedBossIds || []);
+  let byBoss = 0;
+  for (const ch of CHAPTERS) {
+    const boss = ch.encounters[ch.encounters.length - 1];
+    if (boss && defeatedSet.has(boss.id)) byBoss += 1;
+  }
+  return Math.max(byIndex, byBoss);
+}
+
+export function getPartyUnlockStatus(state: GameState): {
+  clearedChapters: number;
+  rank2Count: number;
+  rank3Count: number;
+  subClassUnlocked: boolean;
+  partySlot1Unlocked: boolean;
+  partySlot2Unlocked: boolean;
+  maxPartyAllies: number;
+} {
+  const clearedChapters = getClearedChapterCount(state);
+  let rank2Count = 0;
+  let rank3Count = 0;
+  for (const cls of MAGE_CLASSES) {
+    const r = getClassRank(state, cls.id);
+    if (r >= 2) rank2Count += 1;
+    if (r >= 3) rank3Count += 1;
+  }
+  const subClassUnlocked = rank2Count >= 1;
+  const partySlot1Unlocked =
+    clearedChapters >= EXPANSION_UNLOCK_GATES.partyAlly1ChapterCleared ||
+    rank2Count >= EXPANSION_UNLOCK_GATES.partyAlly1AltRank2Classes;
+  const partySlot2Unlocked =
+    clearedChapters >= EXPANSION_UNLOCK_GATES.partyAlly2ChapterCleared ||
+    rank3Count >= EXPANSION_UNLOCK_GATES.partyAlly2AltRank3Classes;
+  return {
+    clearedChapters,
+    rank2Count,
+    rank3Count,
+    subClassUnlocked,
+    partySlot1Unlocked,
+    partySlot2Unlocked,
+    maxPartyAllies: partySlot2Unlocked ? 2 : partySlot1Unlocked ? 1 : 0,
+  };
+}
+
+export function applyJobXp(
+  state: GameState,
+  activeAmount: number,
+  includeSpillover = true
+): {
+  jobLeveledUp: boolean;
+  newJobLevel: number;
+  newJobRank: ClassRank;
+  jobMasteredNow: boolean;
+  spilloverAmount: number;
+} {
+  if (!state.jobProgress) {
+    state.jobProgress = createInitialJobProgress(state.classId, state.level);
+  }
+  const safeAmt = Math.max(0, Math.round(activeAmount));
+  const grantToClass = (cid: MageClassId, amount: number) => {
+    if (amount <= 0) return { leveledUp: false, masteredNow: false, jobLevel: 1, rank: 1 as ClassRank };
+    const entry = state.jobProgress[cid] || { jobLevel: 1, jobXp: 0, rank: 1 as ClassRank, mastered: false };
+    const wasMastered = entry.mastered;
+    let lvl = Math.max(1, entry.jobLevel);
+    let xp = Math.max(0, entry.jobXp) + amount;
+    let leveledUp = false;
+    while (xp >= jobXpNeededForLevel(lvl)) {
+      xp -= jobXpNeededForLevel(lvl);
+      lvl += 1;
+      leveledUp = true;
+    }
+    const derived = deriveJobRank(lvl);
+    const existingRank = state.classRanks?.[cid] || 1;
+    const rank = (Math.max(derived, existingRank) as ClassRank);
+    const mastered = wasMastered || lvl >= EXPANSION_UNLOCK_GATES.jobRank3Level;
+    state.jobProgress[cid] = { jobLevel: lvl, jobXp: xp, rank, mastered };
+    if (rank >= 2) {
+      state.classRanks = { ...(state.classRanks || {}), [cid]: rank };
+    }
+    return { leveledUp, masteredNow: !wasMastered && mastered, jobLevel: lvl, rank };
+  };
+
+  const mainRes = grantToClass(state.classId, safeAmt);
+  let spilloverAmount = 0;
+  if (includeSpillover && safeAmt > 0) {
+    const spillTargets = new Set<MageClassId>();
+    if (state.subClassId && state.subClassId !== state.classId) {
+      spillTargets.add(state.subClassId);
+    }
+    for (const allyId of state.partyAllyIds || []) {
+      if (allyId && allyId !== state.classId) {
+        spillTargets.add(allyId);
+      }
+    }
+    if (spillTargets.size > 0) {
+      spilloverAmount = Math.max(1, Math.round(safeAmt * 0.25));
+      for (const targetCid of spillTargets) {
+        grantToClass(targetCid, spilloverAmount);
+      }
+    }
+  }
+
+  return {
+    jobLeveledUp: mainRes.leveledUp,
+    newJobLevel: mainRes.jobLevel,
+    newJobRank: mainRes.rank,
+    jobMasteredNow: mainRes.masteredNow,
+    spilloverAmount,
+  };
+}
+
 export function getClassRank(state: GameState, classId: MageClassId = state.classId): ClassRank {
-  const rank = state.classRanks?.[classId];
-  if (rank === 3) return 3;
-  if (rank === 2) return 2;
+  const jpRank = state.jobProgress?.[classId]?.rank;
+  const legacyRank = state.classRanks?.[classId];
+  const best = Math.max(jpRank || 1, legacyRank || 1);
+  if (best >= 3) return 3;
+  if (best >= 2) return 2;
   return 1;
 }
 
@@ -185,12 +422,17 @@ export function getClassDisplayInfo(state: GameState, classId: MageClassId = sta
   const lang: AppLanguage = state.language === 'en' ? 'en' : 'th';
   const cls = localizeClass(getMageClass(classId), lang);
   const rank = getClassRank(state, classId);
+  const jp = getActiveJobProgress(state, classId);
   const activeEvo = getActiveEvolution(cls, rank);
   const nextEvo = getNextEvolution(cls, rank);
-  const canEvolve = !!nextEvo && state.level >= nextEvo.unlockLevel;
+  const canEvolve = !!nextEvo && (jp.jobLevel >= nextEvo.unlockLevel || state.level >= nextEvo.unlockLevel);
   return {
     cls,
     rank,
+    jobLevel: jp.jobLevel,
+    jobXp: jp.jobXp,
+    jobXpNeeded: jobXpNeededForLevel(jp.jobLevel),
+    mastered: jp.mastered,
     rankLabel: rank === 3 ? 'RANK III' : rank === 2 ? 'RANK II' : 'RANK I',
     name: activeEvo ? activeEvo.name : cls.name,
     enName: activeEvo ? activeEvo.enName : cls.enName,
@@ -203,7 +445,9 @@ export function getClassDisplayInfo(state: GameState, classId: MageClassId = sta
 
 export function getEffectiveMaxMana(state: GameState): number {
   const safeLevel = Math.max(1, Math.floor(Number(state.level) || 1));
-  const levelManaBonus = (safeLevel - 1) * 5;
+  const activeJob = getActiveJobProgress(state, state.classId);
+  // 70% Character Level + 30% Active Job Level MP scaling
+  const levelManaBonus = Math.round((safeLevel - 1) * 3.5 + (activeJob.jobLevel - 1) * 1.5);
   const masteryManaBonus =
     safeLevel >= 3
       ? state.classId === 'necromancer'
@@ -226,19 +470,31 @@ export function getEffectiveMaxMana(state: GameState): number {
     gearManaBonus +=
       item.rarity === 'LEGENDARY' ? 28 : item.rarity === 'EPIC' ? 18 : item.rarity === 'RARE' ? 10 : 5;
   }
-  return 100 + levelManaBonus + (state.talents.mana_reservoir || 0) * 15 + masteryManaBonus + evoMana + gearManaBonus;
+  const globalMastery = getGlobalMasteryPassives(state);
+  const rawMax = 100 + levelManaBonus + (state.talents.mana_reservoir || 0) * 15 + masteryManaBonus + evoMana + gearManaBonus;
+  return Math.round(rawMax * (1 + globalMastery.hpMpBonus));
 }
 
 export function getHeroMaxHp(
   level: number,
   classRank: ClassRank,
   innLevel = 1,
-  equippedGearCount = 0
+  equippedGearCount = 0,
+  jobLevel?: number,
+  masteryHpBonus = 0
 ): number {
   const safeLvl = Math.max(1, Math.floor(level || 1));
+  const safeJobLvl = Math.max(1, Math.floor(jobLevel ?? safeLvl));
   const safeInn = Math.max(1, Math.floor(innLevel || 1));
   const safeGear = Math.max(0, Math.min(3, Math.floor(equippedGearCount || 0)));
-  return 125 + (safeLvl - 1) * 22 + (classRank - 1) * 45 + (safeInn - 1) * 32 + safeGear * 24;
+  // 70% Character Level + 30% Active Job Level HP scaling
+  const rawHp =
+    125 +
+    Math.round((safeLvl - 1) * 15.4 + (safeJobLvl - 1) * 6.6) +
+    (classRank - 1) * 45 +
+    (safeInn - 1) * 32 +
+    safeGear * 24;
+  return Math.round(rawHp * (1 + Math.max(0, masteryHpBonus)));
 }
 
 export function getBreakManaRestore(maxMana: number, mode: 'shortBreak' | 'longBreak'): number {
@@ -281,6 +537,9 @@ export function createInitialState(): GameState {
     primaryGoal: 'อ่านหนังสือ',
     classId: 'pyromancer',
     classRanks: {},
+    jobProgress: createInitialJobProgress('pyromancer', 1),
+    subClassId: null,
+    partyAllyIds: [],
     classesTried: ['pyromancer'],
     level: 1,
     xp: 0,
@@ -396,6 +655,12 @@ export function createInitialState(): GameState {
     dailyDungeonsCleared: 0,
     dailyDungeonClearedDate: null,
     armedDailyDungeonTier: null,
+    activeStudyContractId: null,
+    studyContractProgress: 0,
+    studyContractsCompleted: 0,
+    guaranteedRareBreakEvent: false,
+    nextSessionBuff: null,
+    recentEventProps: [],
     demoFastMode: false,
     armedSpellSlot: 'none',
     armedSpellSlots: [],
@@ -587,6 +852,80 @@ function normalizeAndMigrate(rawObj: Record<string, unknown>): GameState {
       merged.xp = Math.max(0, Math.min(merged.xp, xpNeededForLevel(merged.level) - 1));
     }
   }
+
+  // v9 migration: FFV Job Mastery, Sub-Class, 3-Hero Party, Study Contracts & Break-Time Events
+  const validClassSet = new Set<string>(MAGE_CLASSES.map((c) => c.id));
+  const rawJobProg = rawObj.jobProgress as Partial<Record<MageClassId, Partial<JobProgress>>> | undefined;
+  if (!rawJobProg || typeof rawJobProg !== 'object' || Array.isArray(rawJobProg)) {
+    const seeded = createInitialJobProgress(merged.classId, merged.level);
+    for (const cls of MAGE_CLASSES) {
+      const existingRank = merged.classRanks?.[cls.id];
+      if (existingRank && existingRank > seeded[cls.id].rank) {
+        const minLvl = existingRank === 3 ? EXPANSION_UNLOCK_GATES.jobRank3Level : EXPANSION_UNLOCK_GATES.jobRank2Level;
+        seeded[cls.id] = {
+          jobLevel: Math.max(seeded[cls.id].jobLevel, minLvl),
+          jobXp: 0,
+          rank: existingRank,
+          mastered: existingRank === 3,
+        };
+      }
+      if (seeded[cls.id].rank >= 2) {
+        merged.classRanks = { ...(merged.classRanks || {}), [cls.id]: seeded[cls.id].rank };
+      }
+    }
+    merged.jobProgress = seeded;
+  } else {
+    const normalizedJobs = {} as Record<MageClassId, JobProgress>;
+    for (const cls of MAGE_CLASSES) {
+      const entry = rawJobProg[cls.id];
+      const jl = Math.max(1, Math.floor(Number(entry?.jobLevel) || 1));
+      const jx = Math.max(0, Math.floor(Number(entry?.jobXp) || 0));
+      const derived = deriveJobRank(jl);
+      const legacyR = merged.classRanks?.[cls.id] || 1;
+      const storedR = entry?.rank === 3 ? 3 : entry?.rank === 2 ? 2 : 1;
+      const rank = Math.max(derived, legacyR, storedR) as ClassRank;
+      const mastered = Boolean(entry?.mastered) || jl >= EXPANSION_UNLOCK_GATES.jobRank3Level;
+      normalizedJobs[cls.id] = { jobLevel: jl, jobXp: jx, rank, mastered };
+      if (rank >= 2) {
+        merged.classRanks = { ...(merged.classRanks || {}), [cls.id]: rank };
+      }
+    }
+    merged.jobProgress = normalizedJobs;
+  }
+
+  const rawSub = rawObj.subClassId;
+  merged.subClassId =
+    typeof rawSub === 'string' && validClassSet.has(rawSub) && rawSub !== merged.classId
+      ? (rawSub as MageClassId)
+      : null;
+
+  const rawAllies = Array.isArray(rawObj.partyAllyIds) ? rawObj.partyAllyIds : [];
+  merged.partyAllyIds = Array.from(
+    new Set(
+      rawAllies.filter(
+        (id): id is MageClassId => typeof id === 'string' && validClassSet.has(id) && id !== merged.classId
+      )
+    )
+  ).slice(0, 2);
+
+  const validContracts = new Set<StudyContractId>([
+    'contract_reading',
+    'contract_drills',
+    'contract_notes',
+    'contract_memorize',
+    'contract_deepwork',
+  ]);
+  merged.activeStudyContractId =
+    typeof rawObj.activeStudyContractId === 'string' && validContracts.has(rawObj.activeStudyContractId as StudyContractId)
+      ? (rawObj.activeStudyContractId as StudyContractId)
+      : null;
+  merged.studyContractProgress = Math.max(0, Math.floor(Number(rawObj.studyContractProgress) || 0));
+  merged.studyContractsCompleted = Math.max(0, Math.floor(Number(rawObj.studyContractsCompleted) || 0));
+  merged.guaranteedRareBreakEvent = Boolean(rawObj.guaranteedRareBreakEvent);
+  merged.nextSessionBuff = rawObj.nextSessionBuff && typeof rawObj.nextSessionBuff === 'object' ? (rawObj.nextSessionBuff as GameState['nextSessionBuff']) : null;
+  merged.recentEventProps = Array.isArray(rawObj.recentEventProps)
+    ? (rawObj.recentEventProps.filter((p) => typeof p === 'string').slice(-6) as GameState['recentEventProps'])
+    : [];
 
   merged.maxMana = getEffectiveMaxMana(merged);
   merged.mana = Math.max(0, Math.min(merged.mana, merged.maxMana));
@@ -1000,8 +1339,24 @@ export function calculateSessionRewards(
   const baseDmg = Math.round(minutes * 1.4);
   const baseShards = Math.max(5, Math.round(minutes * 0.36));
 
-  // Hero Level Combat Mastery: leveling up naturally grows arcane attack power (+3%/lvl above Lv.1, up to +120%)
-  const levelDmgBonus = Math.min(1.2, Math.max(0, state.level - 1) * 0.03);
+  // 70% Character Level + 30% Active Job Level Combat Scaling (+3%/lvl equivalent, up to +120%)
+  const activeJob = getActiveJobProgress(state, state.classId);
+  const levelDmgBonus = Math.min(
+    1.2,
+    Math.max(0, state.level - 1) * 0.021 + Math.max(0, activeJob.jobLevel - 1) * 0.009
+  );
+  const globalMastery = getGlobalMasteryPassives(state);
+  const subCls =
+    state.subClassId && state.subClassId !== state.classId && getClassRank(state, state.subClassId) >= 2
+      ? getMageClass(state.subClassId)
+      : null;
+  const subEvo = subCls ? getActiveEvolution(subCls, getClassRank(state, subCls.id)) : null;
+  const subXpBonus = subEvo ? Number((subEvo.xpBonus * 0.5).toFixed(3)) : 0;
+  const subDmgBonus = subEvo ? Number((subEvo.dmgBonus * 0.5).toFixed(3)) : 0;
+  const subShardBonus = subEvo ? Number((subEvo.shardBonus * 0.5).toFixed(3)) : 0;
+  const subCritBonus = subEvo ? Number((subEvo.critBonus * 0.5).toFixed(3)) : 0;
+  const nextBuff = state.nextSessionBuff || null;
+
   // Deep Focus Duration Bonus: longer uninterrupted focus sessions earn stronger combat & study yields
   const durationBonus = minutes >= 60 ? 0.3 : minutes >= 45 ? 0.2 : minutes >= 25 ? 0.1 : 0;
 
@@ -1034,7 +1389,10 @@ export function calculateSessionRewards(
     (equippedTitle?.xpBonus || 0) +
     (hasFullSetBonus ? 0.1 : 0) +
     (activeThemedSet?.xpBonus || 0) +
-    (activeEvo?.xpBonus || 0);
+    (activeEvo?.xpBonus || 0) +
+    globalMastery.xpBonus +
+    subXpBonus +
+    (nextBuff?.xpBonus || 0);
   let dmgMult =
     1 +
     levelDmgBonus +
@@ -1048,7 +1406,10 @@ export function calculateSessionRewards(
     (equippedTitle?.dmgBonus || 0) +
     (hasFullSetBonus ? 0.1 : 0) +
     (activeThemedSet?.dmgBonus || 0) +
-    (activeEvo?.dmgBonus || 0);
+    (activeEvo?.dmgBonus || 0) +
+    globalMastery.dmgBonus +
+    subDmgBonus +
+    (nextBuff?.dmgBonus || 0);
   let shardMult =
     1 +
     durationBonus +
@@ -1059,18 +1420,46 @@ export function calculateSessionRewards(
     (equippedTitle?.shardBonus || 0) +
     (hasFullSetBonus ? 0.1 : 0) +
     (activeThemedSet?.shardBonus || 0) +
-    (activeEvo?.shardBonus || 0);
+    (activeEvo?.shardBonus || 0) +
+    globalMastery.shardBonus +
+    subShardBonus +
+    (nextBuff?.shardBonus || 0);
   let flatDmg = 0;
   let flatXp = 0;
   let flatShards = 0;
   let bonusManaRestore = talentManaRegen + (activeThemedSet?.manaRegen || 0);
   let bonusRuneChance = 0;
   let isCrit = false;
-  let critChance = talentCritChance + (activeEvo?.critBonus || 0) + (activeThemedSet?.critBonus || 0);
+  let critChance = talentCritChance + (activeEvo?.critBonus || 0) + (activeThemedSet?.critBonus || 0) + subCritBonus;
   let critMultiplier = 1.5;
   const notes: string[] = [];
   const curLang: AppLanguage = state.language === 'en' ? 'en' : 'th';
   const rankSkills = getClassRankSkills(cls.id);
+
+  if (globalMastery.count > 0) {
+    notes.push(
+      tx(
+        curLang,
+        `🌟 Job Mastery ถาวร (${globalMastery.count} อาชีพ): +${Math.round(globalMastery.dmgBonus * 100)}% DMG / +${Math.round(globalMastery.xpBonus * 100)}% XP / +${Math.round(globalMastery.shardBonus * 100)}% Shards`,
+        `🌟 Global Job Mastery (${globalMastery.count} mastered): +${Math.round(globalMastery.dmgBonus * 100)}% DMG / +${Math.round(globalMastery.xpBonus * 100)}% XP / +${Math.round(globalMastery.shardBonus * 100)}% Shards`
+      )
+    );
+  }
+  if (subCls && subEvo) {
+    const locSub = localizeClass(subCls, curLang);
+    notes.push(
+      tx(
+        curLang,
+        `⚔️ อาชีพรอง [${locSub.name}]: รับโบนัส Passive 50% + สกิลเสริม`,
+        `⚔️ Sub-Class [${locSub.enName}]: 50% Rank Passive & Assist Skill`
+      )
+    );
+  }
+  if (nextBuff) {
+    notes.push(
+      tx(curLang, `✨ บัฟจากเหตุการณ์พักเบรก: ${nextBuff.thLabel}`, `✨ Break-Time Event Buff: ${nextBuff.enLabel}`)
+    );
+  }
 
   if (activeThemedSet) {
     notes.push(

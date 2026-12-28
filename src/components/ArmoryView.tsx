@@ -8,9 +8,9 @@ import {
 } from '../data/expansionData';
 import { ARMORY_ITEMS, ARMORY_SETS, POTIONS } from '../data/gameData';
 import { getActiveThemedSetBonus, getClassDisplayInfo, getEquippedItems, isItemUnlocked } from '../engine/gameLogic';
-import { localizeArmoryItem, localizePotion, tx } from '../i18n/translations';
-import type { AppLanguage, ArmoryItem, GameState, ItemSlot, PetId, PotionId, TalentId } from '../types/game';
-import { PetsPanel } from './ExpansionPanels';
+import { localizeArmoryItem, localizePotion, tExpansion, tx } from '../i18n/translations';
+import type { AppLanguage, ArmoryItem, GameState, ItemSlot, MageClassId, PetId, PotionId, TalentId } from '../types/game';
+import { JobPartyPanel, PetsPanel } from './ExpansionPanels';
 import { Icon } from './Icon';
 import { SkillTreePanel } from './SkillTreePanel';
 
@@ -24,6 +24,9 @@ interface ArmoryViewProps {
   onDrinkInstantPotion: (id: PotionId) => void;
   onUpgradeTalent: (id: TalentId) => void;
   onResetTalents: () => void;
+  onSwitchMainJob: (classId: MageClassId) => void;
+  onSetSubClass: (classId: MageClassId | null) => void;
+  onTogglePartyAlly: (classId: MageClassId) => void;
 }
 
 const SLOT_META: { id: ItemSlot; thLabel: string; enLabel: string; shortTh: string; shortEn: string; icon: string }[] = [
@@ -44,8 +47,11 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
   onDrinkInstantPotion,
   onUpgradeTalent,
   onResetTalents,
+  onSwitchMainJob,
+  onSetSubClass,
+  onTogglePartyAlly,
 }) => {
-  const [subTab, setSubTab] = useState<'gear' | 'pets' | 'potions' | 'talents'>('gear');
+  const [subTab, setSubTab] = useState<'gear' | 'jobs' | 'pets' | 'potions' | 'talents'>('gear');
   const [slotFilter, setSlotFilter] = useState<ItemSlot | 'all'>('all');
   const [ownershipFilter, setOwnershipFilter] = useState<OwnershipFilter>('all');
 
@@ -177,20 +183,28 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
       </header>
 
       {/* Sub-Tabs (4 Tabs: Gear & Forge, Pets, Potions, Skill Tree) */}
-      <div className="segmented-bar" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+      <div className="segmented-bar" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}>
         <button
           id="armoryTabGear"
           onClick={() => setSubTab('gear')}
           className={`segmented-btn ${subTab === 'gear' ? 'active' : ''}`}
-          style={{ fontSize: 11, padding: '7px 4px' }}
+          style={{ fontSize: 10.5, padding: '7px 3px' }}
         >
           {tx(lang, 'อุปกรณ์', 'Gear')}
+        </button>
+        <button
+          id="armoryTabJobs"
+          onClick={() => setSubTab('jobs')}
+          className={`segmented-btn ${subTab === 'jobs' ? 'active' : ''}`}
+          style={{ fontSize: 10.5, padding: '7px 3px' }}
+        >
+          {tExpansion(lang, 'jobAndPartyTab')}
         </button>
         <button
           id="armoryTabPets"
           onClick={() => setSubTab('pets')}
           className={`segmented-btn ${subTab === 'pets' ? 'active' : ''}`}
-          style={{ fontSize: 11, padding: '7px 4px' }}
+          style={{ fontSize: 10.5, padding: '7px 3px' }}
         >
           {tx(lang, `สัตว์เลี้ยง`, `Pets`)} ({PETS_CATALOG.length})
         </button>
@@ -198,7 +212,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
           id="armoryTabPotions"
           onClick={() => setSubTab('potions')}
           className={`segmented-btn ${subTab === 'potions' ? 'active' : ''}`}
-          style={{ fontSize: 11, padding: '7px 4px' }}
+          style={{ fontSize: 10.5, padding: '7px 3px' }}
         >
           {tx(lang, 'น้ำยา', 'Potions')}
         </button>
@@ -206,7 +220,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
           id="armoryTabTalents"
           onClick={() => setSubTab('talents')}
           className={`segmented-btn ${subTab === 'talents' ? 'active' : ''}`}
-          style={{ fontSize: 11, padding: '7px 4px', position: 'relative' }}
+          style={{ fontSize: 10.5, padding: '7px 3px', position: 'relative' }}
         >
           {tx(lang, 'สกิลทรี', 'Skills')}
           {state.skillPoints > 0 && (
@@ -227,6 +241,17 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
           )}
         </button>
       </div>
+
+      {/* JOBS & PARTY TAB */}
+      {subTab === 'jobs' && (
+        <JobPartyPanel
+          state={state}
+          lang={lang}
+          onSwitchMainJob={onSwitchMainJob}
+          onSetSubClass={onSetSubClass}
+          onTogglePartyAlly={onTogglePartyAlly}
+        />
+      )}
 
       {/* PETS TAB */}
       {subTab === 'pets' && (

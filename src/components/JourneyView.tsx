@@ -24,9 +24,10 @@ import type {
   DailyDungeonTier,
   GameState,
   RaidBossId,
+  StudyContractId,
   VillageBuildingId,
 } from '../types/game';
-import { DailyDungeonCard, VillageBuilderPanel } from './ExpansionPanels';
+import { DailyDungeonCard, StudyContractsPanel, VillageBuilderPanel } from './ExpansionPanels';
 import { Icon } from './Icon';
 
 interface JourneyViewProps {
@@ -38,6 +39,7 @@ interface JourneyViewProps {
   onCancelDailyDungeon: () => void;
   onUpgradeVillage: (id: VillageBuildingId) => void;
   onClaimGardenPotions: () => void;
+  onSelectStudyContract: (contractId: StudyContractId | null) => void;
 }
 
 export const JourneyView: React.FC<JourneyViewProps> = ({
@@ -49,6 +51,7 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
   onCancelDailyDungeon,
   onUpgradeVillage,
   onClaimGardenPotions,
+  onSelectStudyContract,
 }) => {
   const [viewMode, setViewMode] = useState<'daily_village' | 'campaign' | 'raid_tower' | 'bestiary'>(
     state.adventureMode === 'raid' || state.adventureMode === 'endless' ? 'raid_tower' : 'daily_village'
@@ -212,6 +215,11 @@ export const JourneyView: React.FC<JourneyViewProps> = ({
             lang={lang}
             onArmDailyDungeon={onArmDailyDungeon}
             onCancelDailyDungeon={onCancelDailyDungeon}
+          />
+          <StudyContractsPanel
+            state={state}
+            lang={lang}
+            onSelectStudyContract={onSelectStudyContract}
           />
           <VillageBuilderPanel
             state={state}
