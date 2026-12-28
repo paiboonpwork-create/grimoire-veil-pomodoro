@@ -1719,8 +1719,11 @@ export function drawTravelProp32(
   const bob = isFloatProp ? Math.round(Math.sin(tick * 0.1) * 1.5) : 0;
 
   if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
-    const srcW = img.naturalWidth;
+    const isAnimStrip = img.naturalWidth >= img.naturalHeight * 3;
+    const frameCount = isAnimStrip ? 4 : 1;
+    const srcW = Math.max(1, Math.floor(img.naturalWidth / frameCount));
     const srcH = img.naturalHeight;
+    const frameIdx = isAnimStrip ? Math.floor(tick / 9) % frameCount : 0;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     if (atmosphere?.filter) {
@@ -1728,7 +1731,7 @@ export function drawTravelProp32(
     }
     ctx.drawImage(
       img,
-      0,
+      frameIdx * srcW,
       0,
       srcW,
       srcH,
@@ -1949,6 +1952,38 @@ export function drawVillageScene32(
     ctx.save();
     ctx.globalAlpha = Math.max(0.12, 0.72 - p / 14);
     lpx(ctx, sx, sy, p > 6 ? 4 : 3, 3, '#e2e8f0');
+    ctx.restore();
+  }
+
+  // Living accents for unlocked village buildings (forge embers, garden fireflies, library spire glint)
+  if (forgeLvl > 0) {
+    for (let i = 0; i < 3; i++) {
+      const ep = (tick * 0.2 + i * 5) % 15;
+      const ex = anchorX + 68 + Math.round(Math.sin(ep * 0.9 + i * 2) * 5);
+      const ey = feetY - bSize + 10 - Math.round(ep * 1.1);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.15, 0.9 - ep / 16);
+      lpx(ctx, ex, ey, 2, 2, i % 2 === 0 ? '#fb923c' : '#fef08a');
+      ctx.restore();
+    }
+  }
+  if (gardenLvl > 0) {
+    const gxBase = forgeLvl > 0 ? anchorX - 66 : anchorX + 70;
+    for (let i = 0; i < 3; i++) {
+      const fx = gxBase + Math.round(Math.sin(tick * 0.06 + i * 2.1) * 14);
+      const fy = feetY - 24 - Math.round(Math.cos(tick * 0.08 + i * 1.7) * 8);
+      ctx.save();
+      ctx.globalAlpha = 0.45 + 0.45 * Math.sin(tick * 0.14 + i * 2);
+      lpx(ctx, fx, fy, 2, 2, i === 0 ? '#67e8f9' : '#fef08a');
+      ctx.restore();
+    }
+  }
+  if (libLvl > 0) {
+    const glint = 0.35 + 0.55 * Math.abs(Math.sin(tick * 0.08));
+    ctx.save();
+    ctx.globalAlpha = glint;
+    lpx(ctx, anchorX - 67, feetY - bSize + 3, 2, 2, '#fef9c3');
+    lpx(ctx, anchorX - 68, feetY - bSize + 4, 4, 1, '#fde047');
     ctx.restore();
   }
 
