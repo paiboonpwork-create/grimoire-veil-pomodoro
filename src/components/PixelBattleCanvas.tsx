@@ -414,10 +414,14 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           : encounter.tier === 'elite'
             ? 'elite'
             : 'monster');
-    const enemySpriteId = resolveEnemySpriteId(artKind, encounter.id, encounter.spriteId);
-    preloadCorePixel32Assets(mageClass.id, classRank, enemySpriteId, encounter.chapterId, activeQuestProp, activePetId);
+    const activeDd = armedDailyDungeonTier && !encounter.isRaid && !encounter.isEndless ? getTodayDailyDungeon() : null;
+    const enemySpriteId = activeDd
+      ? activeDd.bossSpriteId
+      : resolveEnemySpriteId(artKind, encounter.id, encounter.spriteId);
+    const preloadChapterId = activeDd ? activeDd.themeChapterId : encounter.chapterId;
+    preloadCorePixel32Assets(mageClass.id, classRank, enemySpriteId, preloadChapterId, activeQuestProp, activePetId);
     for (const ally of partyAllies) {
-      preloadCorePixel32Assets(ally.classId, ally.rank, enemySpriteId, encounter.chapterId, null, null);
+      preloadCorePixel32Assets(ally.classId, ally.rank, enemySpriteId, preloadChapterId, null, null);
     }
   }, [
     mageClass.id,
@@ -428,6 +432,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     encounter.artKind,
     encounter.tier,
     encounter.chapterId,
+    encounter.isRaid,
+    encounter.isEndless,
+    armedDailyDungeonTier,
     activeQuestProp,
     activePetId,
   ]);
@@ -1376,11 +1383,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         phase = 'stage_boss';
         phaseTimer = 0;
         const activeDdTier = propsRef.current.armedDailyDungeonTier;
-        if (activeDdTier && !enc.isRaid && !enc.isEndless) {
-          const dd = getTodayDailyDungeon();
-          monsterSpriteId = dd.bossSpriteId;
-          monsterNameTh = `🏰 ${dd.thName.split(' (')[0]}`;
-          monsterNameEn = `🏰 ${dd.enName.split(' (')[0]}`;
+        const activeDd = activeDdTier && !enc.isRaid && !enc.isEndless ? getTodayDailyDungeon() : null;
+        if (activeDd) {
+          monsterSpriteId = activeDd.bossSpriteId;
+          monsterNameTh = activeDd.bossThName;
+          monsterNameEn = activeDd.bossEnName;
         } else {
           monsterSpriteId = getStageEncounterSpriteId(enc);
           monsterNameTh = enc.thName;
@@ -1423,10 +1430,14 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         }
         latestLogTh = enc.isRaid
           ? `🔥 เรดบอสปรากฏกาย! ${enc.thName} แผ่รังสีสังหารทั่วสมรภูมิ!`
-          : `👹 พบอสูรประจำด่าน! ${enc.thName} ปรากฏตัวขวางทาง — เข้าต่อสู้!`;
+          : activeDd
+            ? `🏰 บอสดันเจี้ยนปรากฏกาย! ${activeDd.bossThName} ขวางทาง — เข้าต่อสู้!`
+            : `👹 พบอสูรประจำด่าน! ${enc.thName} ปรากฏตัวขวางทาง — เข้าต่อสู้!`;
         latestLogEn = enc.isRaid
           ? `🔥 Raid Boss Emerged! ${enc.name} unleashes its terrifying aura!`
-          : `👹 Stage Boss Appeared! ${enc.name} blocks the path — Battle!`;
+          : activeDd
+            ? `🏰 Dungeon Boss Emerged! ${activeDd.bossEnName} blocks the path — Battle!`
+            : `👹 Stage Boss Appeared! ${enc.name} blocks the path — Battle!`;
         pushHud();
       }
 
@@ -1509,7 +1520,14 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           }
           eventPropSpawnCooldown -= 1;
           if (eventPropSpawnCooldown <= 0 && passingProps.length < 2) {
-            const chapterProps = getChapterEventProps(enc.chapterId);
+            const activeDdForProp =
+              propsRef.current.armedDailyDungeonTier && !enc.isRaid && !enc.isEndless
+                ? getTodayDailyDungeon()
+                : null;
+            const chapterProps =
+              activeDdForProp && activeDdForProp.themeProps.length > 0
+                ? activeDdForProp.themeProps
+                : getChapterEventProps(enc.chapterId);
             const picked = chapterProps[Math.floor(Math.random() * chapterProps.length)];
             passingProps.push({ kind: picked, x: LOGICAL_W + 42 });
             propsRef.current.onEventPropPassed?.(picked);
@@ -2380,16 +2398,21 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           }
         }
 
-        // 3. Draw Backdrop + Ground-Locked Roadside Trees/Lamps (smooth crossfade between village & chapter wilds!)
-        const chapterBgId = resolveBattleBackgroundId(enc.chapterId, {
-          isEndless: Boolean(enc.isEndless),
-          isRaid: Boolean(enc.raidArenaTheme),
-        });
+        // 3. Draw Backdrop + Ground-Locked Roadside Trees/Lamps (smooth crossfade between village & chapter/daily dungeon!)
+        const activeDailyBg =
+          propsRef.current.armedDailyDungeonTier && !enc.isRaid && !enc.isEndless ? getTodayDailyDungeon() : null;
+        const effectiveChapterId = activeDailyBg ? activeDailyBg.themeChapterId : enc.chapterId;
+        const chapterBgId = activeDailyBg
+          ? activeDailyBg.backdropId
+          : resolveBattleBackgroundId(enc.chapterId, {
+              isEndless: Boolean(enc.isEndless),
+              isRaid: Boolean(enc.raidArenaTheme),
+            });
         const activeBgImg = getBattleBackground(liveTownBlend > 0.5 ? 'village' : chapterBgId);
         const hasFullBleedBg = Boolean(activeBgImg && activeBgImg.naturalWidth > 0 && activeBgImg.naturalHeight > 0);
         const chapterPal = drawSceneBackdrop32(
           ctx,
-          enc.chapterId,
+          effectiveChapterId,
           mode,
           scrollX,
           tick,
@@ -2403,10 +2426,10 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         );
 
         // Dynamic 32-Bit Pixel Weather synced to active White Noise / Ambient sound!
-        const weatherKind = resolveSyncedWeather32(Boolean(ambOn), ambSnd || 'off', enc.chapterId);
+        const weatherKind = resolveSyncedWeather32(Boolean(ambOn), ambSnd || 'off', effectiveChapterId);
         drawSyncedWeather32(ctx, weatherKind, tick, motes, isScrollingRoad, chapterPal.moteColor);
 
-        const propAtmosphere = getPropAtmosphere32(enc.chapterId, Boolean(enc.isEndless), enc.raidArenaTheme);
+        const propAtmosphere = getPropAtmosphere32(effectiveChapterId, Boolean(enc.isEndless), enc.raidArenaTheme);
 
         // Draw verified non-overlapping Scenic Landmarks (only on procedural fallback so full-bleed FFV battle floors stay uncluttered)
         if (!hasFullBleedBg) {
@@ -2879,8 +2902,10 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           <div className="tabular-nums" style={{ fontSize: 10, fontWeight: 800, color: 'var(--text-gold-accent)' }}>
             {weatherIcon} ⚔️{hud.skirmishWins}
           </div>
-          <div style={{ fontSize: 8.5, color: 'var(--text-muted)', fontWeight: 600, maxWidth: 96, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {tx(lang, `บท ${encounter.chapterRoman} · ${hud.subZoneTh}`, `Ch.${encounter.chapterRoman} · ${hud.subZoneEn}`)}
+          <div style={{ fontSize: 8.5, color: 'var(--text-muted)', fontWeight: 600, maxWidth: 112, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {armedDailyDungeonTier && !encounter.isRaid && !encounter.isEndless
+              ? `🏰 ${tx(lang, getTodayDailyDungeon().thName.split(' (')[0], getTodayDailyDungeon().enName.split(' (')[0])}`
+              : tx(lang, `บท ${encounter.chapterRoman} · ${hud.subZoneTh}`, `Ch.${encounter.chapterRoman} · ${hud.subZoneEn}`)}
           </div>
         </div>
       </div>
@@ -2930,7 +2955,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 9.5, marginBottom: 3 }}>
             <span style={{ color: 'var(--text-muted)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {tx(lang, 'บอสประจำด่าน', 'Stage Boss')}: {localizeEncounter(encounter, lang).name}
+              {armedDailyDungeonTier && !encounter.isRaid && !encounter.isEndless
+                ? `${tx(lang, '🏰 บอสดันเจี้ยน', '🏰 Dungeon Boss')}: ${tx(lang, getTodayDailyDungeon().bossThName, getTodayDailyDungeon().bossEnName)}`
+                : `${tx(lang, 'บอสประจำด่าน', 'Stage Boss')}: ${localizeEncounter(encounter, lang).name}`}
             </span>
             <span className="tabular-nums" style={{ color: 'var(--text-crimson-accent)', fontWeight: 700, flexShrink: 0 }}>
               HP {bossRemainHp} / {encounter.maxHp}

@@ -8,7 +8,7 @@ import type {
   TravelPropKind,
   VillageBuildingId,
 } from '../types/game';
-import type { Pixel32EnemySpriteId } from '../services/pixel32Assets';
+import type { Pixel32BackgroundId, Pixel32EnemySpriteId } from '../services/pixel32Assets';
 
 // =========================================================================
 // 1. EIGHT ARCANE FAMILIAR PETS (32-Bit Animated Companions)
@@ -374,8 +374,13 @@ export interface DailyDungeonDef {
   enName: string;
   thDesc: string;
   enDesc: string;
+  backdropId: Pixel32BackgroundId;
+  themeChapterId: number;
   bossSpriteId: Pixel32EnemySpriteId;
+  bossThName: string;
+  bossEnName: string;
   minionSprites: Pixel32EnemySpriteId[];
+  themeProps: TravelPropKind[];
   accent: string;
   icon: string;
   featuredDropIds: string[];
@@ -397,8 +402,13 @@ export const DAILY_DUNGEONS: DailyDungeonDef[] = [
     enName: 'Astral Dragon Citadel (Sun)',
     thDesc: 'รังมังกรโบราณแห่งยอดหอคอย ดรอปหินรูนและศาสตราตำนานระดับสูง',
     enDesc: 'Ancient wyrm spire brimming with Rune Stones and legendary relics.',
+    backdropId: 'ch10_battle',
+    themeChapterId: 10,
     bossSpriteId: 'boss_dragon',
-    minionSprites: ['elite_golem', 'miniboss_knight', 'boss_dragon'],
+    bossThName: 'มังกรดาราจักรโบราณ',
+    bossEnName: 'Ancient Astral Wyrm',
+    minionSprites: ['elite_golem', 'miniboss_knight', 'boss_lich'],
+    themeProps: ['job_obelisk', 'astral_well', 'skyforge_anvil', 'void_rift_shard'],
     accent: '#fbbf24',
     icon: 'flame',
     featuredDropIds: ['wyrmking_halberd_staff', 'celestial_dragon_plate', 'astraldawn_heart'],
@@ -418,8 +428,13 @@ export const DAILY_DUNGEONS: DailyDungeonDef[] = [
     enName: 'Gilded Mimic Vault (Mon)',
     thDesc: 'ห้องนิรภัยทองคำที่เต็มไปด้วยหีบมิมีคและก็อบลิน โบนัส Shards มหาศาล!',
     enDesc: 'A treasure vault guarded by Gilded Mimics & Goblins — huge Shard payout!',
+    backdropId: 'ch4_battle',
+    themeChapterId: 4,
     bossSpriteId: 'elite_mimic',
-    minionSprites: ['monster_goblin', 'monster_slime', 'elite_mimic'],
+    bossThName: 'ราชาหีบมิมีคทองคำ',
+    bossEnName: 'Gilded Mimic King',
+    minionSprites: ['monster_goblin', 'monster_slime', 'elite_skeleton'],
+    themeProps: ['mimic_chest', 'gilded_urn', 'sealed_reliquary', 'goblin_peddler'],
     accent: '#f59e0b',
     icon: 'coins',
     featuredDropIds: ['vaultbreaker_scepter', 'gilded_vault_coat', 'mimic_royal_signet'],
@@ -439,8 +454,13 @@ export const DAILY_DUNGEONS: DailyDungeonDef[] = [
     enName: 'Runestone Golem Foundry (Tue)',
     thDesc: 'โรงหลอมใต้ดินแหล่งขุดหินรูนสำหรับตีบวกอาวุธและชุดเกราะ',
     enDesc: 'Subterranean foundry rich with Rune Stones for Blacksmith forging.',
+    backdropId: 'ch2_battle',
+    themeChapterId: 2,
     bossSpriteId: 'elite_golem',
-    minionSprites: ['elite_orc', 'elite_skeleton', 'elite_golem'],
+    bossThName: 'โกเลมเตาหลอมหินรูน',
+    bossEnName: 'Runeforge Titan Golem',
+    minionSprites: ['elite_orc', 'elite_skeleton', 'monster_goblin'],
+    themeProps: ['smith_wagon', 'skyforge_anvil', 'crystal_geode', 'ancient_waystone'],
     accent: '#38bdf8',
     icon: 'hammer',
     featuredDropIds: ['runeforge_warhammer_wand', 'titanstone_bulwark_robe', 'runecore_prism'],
@@ -460,8 +480,13 @@ export const DAILY_DUNGEONS: DailyDungeonDef[] = [
     enName: 'Emerald Spore Cavern (Wed)',
     thDesc: 'ถ้ำเรืองแสงของเห็ดสปอร์และภูตโคมไฟ เต็มไปด้วยโพชั่นและสมุนไพรหายาก',
     enDesc: 'Bioluminescent caverns teeming with Myconids, wisps, and alchemy loot.',
-    bossSpriteId: 'monster_mushroom',
+    backdropId: 'ch7_battle',
+    themeChapterId: 7,
+    bossSpriteId: 'c7_mb',
+    bossThName: 'จักรพรรดินีสปอร์มรกต',
+    bossEnName: 'Mycelia, Spore Empress',
     minionSprites: ['monster_mushroom', 'monster_ghost', 'monster_slime'],
+    themeProps: ['whispering_tree', 'crystal_geode', 'astral_well', 'wandering_scribe'],
     accent: '#10b981',
     icon: 'leaf',
     featuredDropIds: ['myconid_spore_staff', 'emerald_mycelium_cloak', 'alchemist_spore_vial'],
@@ -481,8 +506,13 @@ export const DAILY_DUNGEONS: DailyDungeonDef[] = [
     enName: 'Crimson Vampire Spire (Thu)',
     thDesc: 'ปราสาทค้างคาวเงาและแวมไพร์ลอร์ด ทดสอบพลังคริติคอลและเวทย์ธาตุ',
     enDesc: 'Nocturnal castle ruled by Shadow Bats and the Crimson Vampire Lord.',
+    backdropId: 'ch5_battle',
+    themeChapterId: 5,
     bossSpriteId: 'miniboss_vampire',
-    minionSprites: ['monster_bat', 'monster_wolf', 'miniboss_vampire'],
+    bossThName: 'แวมไพร์ลอร์ดจันทราแดง',
+    bossEnName: 'Crimson Vampire Lord',
+    minionSprites: ['monster_bat', 'monster_wolf', 'monster_ghost'],
+    themeProps: ['blood_shrine', 'moon_altar', 'cursed_grimoire', 'blind_oracle'],
     accent: '#f43f5e',
     icon: 'moon',
     featuredDropIds: ['nosferatu_blood_blade', 'crimson_count_mantle', 'bloodmoon_fang_brooch'],
@@ -500,10 +530,15 @@ export const DAILY_DUNGEONS: DailyDungeonDef[] = [
     id: 'fri_hydra_trench',
     thName: 'หุบเหวไฮดร้าสามเศียร (วันศุกร์)',
     enName: 'Abyssal Hydra Trench (Fri)',
-    thDesc: 'รังลึกของไฮดร้าสามเศียรขนาดยักษ์ 48×48 แจกอุปกรณ์สายวารีและคริสตัล',
-    enDesc: 'Sunken lair of the 48×48 Abyssal Hydra guarding deep-sea mythic gear.',
+    thDesc: 'รังลึกของไฮดร้าสามเศียรขนาดยักษ์ แจกอุปกรณ์สายวารีและคริสตัล',
+    enDesc: 'Sunken lair of the Abyssal Hydra guarding deep-sea mythic gear.',
+    backdropId: 'ch6_battle',
+    themeChapterId: 6,
     bossSpriteId: 'boss_hydra',
-    minionSprites: ['monster_ghost', 'elite_skeleton', 'boss_hydra'],
+    bossThName: 'ไฮดร้าสามเศียรแห่งหุบเหว',
+    bossEnName: 'Abyssal Three-Headed Hydra',
+    minionSprites: ['monster_ghost', 'elite_skeleton', 'monster_slime'],
+    themeProps: ['sunken_coffer', 'astral_well', 'crystal_geode', 'gilded_urn'],
     accent: '#06b6d4',
     icon: 'waves',
     featuredDropIds: ['hydra_fang_trident', 'abyssal_scale_vestments', 'leviathan_tear_charm'],
@@ -521,10 +556,15 @@ export const DAILY_DUNGEONS: DailyDungeonDef[] = [
     id: 'sat_demon_rift',
     thName: 'รอยแยกจอมมารโลกันตร์ (วันเสาร์)',
     enName: 'Rift Demon Sanctum (Sat)',
-    thDesc: 'ศึกชี้ชะตากับจอมมารดาบเพลิง 48×48 รางวัลใหญ่ทั้งหินรูนและของตำนาน!',
-    enDesc: 'Clash against the 48×48 Rift Demon Lord for massive Rune Stones & mythics!',
+    thDesc: 'ศึกชี้ชะตากับจอมมารดาบเพลิง รางวัลใหญ่ทั้งหินรูนและของตำนาน!',
+    enDesc: 'Clash against the Rift Demon Lord for massive Rune Stones & mythics!',
+    backdropId: 'raid_arena',
+    themeChapterId: 10,
     bossSpriteId: 'boss_demon',
-    minionSprites: ['elite_orc', 'boss_lich', 'boss_demon'],
+    bossThName: 'จอมมารดาบเพลิงโลกันตร์',
+    bossEnName: 'Rift Demon Overlord',
+    minionSprites: ['elite_orc', 'boss_lich', 'miniboss_knight'],
+    themeProps: ['void_rift_shard', 'blood_shrine', 'cursed_grimoire', 'sealed_reliquary'],
     accent: '#ef4444',
     icon: 'swords',
     featuredDropIds: ['hellfire_rift_scythe', 'demonlord_obsidian_mail', 'rift_sovereign_eye'],
