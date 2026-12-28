@@ -1471,7 +1471,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           heroAction = castAnimFrames > 0 ? 'cast' : 'walk';
           scrollX += ROAD_SCROLL_SPEED;
           villageAnchorX -= ROAD_SCROLL_SPEED;
-          if (villageAnchorX < -195 || phaseTimer > 460) {
+          if (villageAnchorX < -268 || phaseTimer > 540) {
             phase = 'travel';
             phaseTimer = 0;
             travelFramesUntilEvent = 260 + Math.floor(Math.random() * 190);
@@ -2250,7 +2250,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           phase === 'village_stop' ||
           phase === 'village_return' ||
           phase === 'town_depart';
-        const showVillageNow = inTownBackdrop && villageAnchorX > -215 && villageAnchorX < LOGICAL_W + 220 && finisherShowFrames <= 0;
+        const showVillageNow = inTownBackdrop && villageAnchorX > -278 && villageAnchorX < LOGICAL_W + 220 && finisherShowFrames <= 0;
 
         // Smooth distance-driven crossfade between village and outdoor chapter backdrop
         const smoothstep = (v: number) => {
@@ -2261,7 +2261,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         if (phase === 'town_idle' || phase === 'inn_rest') {
           targetTownBlend = 1;
         } else if (phase === 'town_depart') {
-          targetTownBlend = smoothstep((villageAnchorX + 145) / 340);
+          targetTownBlend = smoothstep((villageAnchorX + 210) / 400);
         } else if (phase === 'village_stop' || phase === 'village_return') {
           targetTownBlend = smoothstep((530 - villageAnchorX) / 285);
         }

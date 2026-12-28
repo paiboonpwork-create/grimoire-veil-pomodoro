@@ -2099,14 +2099,14 @@ export function drawVillageScene32(
     ctx.restore();
   };
 
-  // Unlocked Arcane Library / Herb Garden tucked behind-left of the Inn
+  // Unlocked Arcane Library / Herb Garden cleanly spaced to the left of the Inn (12px gap)
   if (farLeftBuildingImg && farLeftBuildingImg.naturalWidth > 0) {
-    drawBuilding(farLeftBuildingImg, anchorX - 118);
+    drawBuilding(farLeftBuildingImg, anchorX - 150);
   }
 
-  // Right building: Runic Forge / Herb Garden / Cozy Blue Cottage
+  // Right building: Runic Forge / Herb Garden / Cozy Cottage cleanly spaced to the right of the Inn (12px gap)
   if (rightBuildingImg && rightBuildingImg.naturalWidth > 0) {
-    drawBuilding(rightBuildingImg, anchorX + 36);
+    drawBuilding(rightBuildingImg, anchorX + 58);
   }
 
   // Main Village Inn (or Grand Royal Inn Lv.3+!)
@@ -2130,7 +2130,7 @@ export function drawVillageScene32(
   if (forgeLvl > 0) {
     for (let i = 0; i < 3; i++) {
       const ep = (tick * 0.2 + i * 5) % 15;
-      const ex = anchorX + 68 + Math.round(Math.sin(ep * 0.9 + i * 2) * 5);
+      const ex = anchorX + 104 + Math.round(Math.sin(ep * 0.9 + i * 2) * 5);
       const ey = feetY - bSize + 10 - Math.round(ep * 1.1);
       ctx.save();
       ctx.globalAlpha = Math.max(0.15, 0.9 - ep / 16);
@@ -2139,7 +2139,7 @@ export function drawVillageScene32(
     }
   }
   if (gardenLvl > 0) {
-    const gxBase = forgeLvl > 0 ? anchorX - 66 : anchorX + 70;
+    const gxBase = forgeLvl > 0 ? anchorX - 104 : anchorX + 104;
     for (let i = 0; i < 3; i++) {
       const fx = gxBase + Math.round(Math.sin(tick * 0.06 + i * 2.1) * 14);
       const fy = feetY - 24 - Math.round(Math.cos(tick * 0.08 + i * 1.7) * 8);
@@ -2153,15 +2153,15 @@ export function drawVillageScene32(
     const glint = 0.35 + 0.55 * Math.abs(Math.sin(tick * 0.08));
     ctx.save();
     ctx.globalAlpha = glint;
-    lpx(ctx, anchorX - 67, feetY - bSize + 3, 2, 2, '#fef9c3');
-    lpx(ctx, anchorX - 68, feetY - bSize + 4, 4, 1, '#fde047');
+    lpx(ctx, anchorX - 104, feetY - bSize + 3, 2, 2, '#fef9c3');
+    lpx(ctx, anchorX - 105, feetY - bSize + 4, 4, 1, '#fde047');
     ctx.restore();
   }
 
   // Wooden roadside signpost
   if (signImg && signImg.naturalWidth > 0) {
     const signSize = 38;
-    const signX = anchorX - 62;
+    const signX = anchorX - 72;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     if (atmosphere?.filter) {
@@ -2181,8 +2181,8 @@ export function drawVillageScene32(
     ctx.restore();
   }
 
-  // Eastern village border gate (Lantern Arch framing the transition into the wilds)
-  drawTravelProp32(ctx, 'lantern_arch', anchorX + 136, feetY, tick, false, atmosphere);
+  // Eastern village border gate (Lantern Arch spaced cleanly 19px east of the right cottage)
+  drawTravelProp32(ctx, 'lantern_arch', anchorX + 216, feetY, tick, false, atmosphere);
 
   if (isInnRest) {
     const bob = Math.round(Math.sin(tick * 0.1) * 2);
