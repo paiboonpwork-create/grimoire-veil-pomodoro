@@ -59,6 +59,9 @@ export const QuickJotSheet: React.FC<QuickJotSheetProps> = ({
         style={{
           width: '100%',
           maxWidth: 520,
+          maxHeight: 'calc(100dvh - 16px - env(safe-area-inset-top, 0px))',
+          overflowY: 'auto',
+          overscrollBehavior: 'contain',
           borderRadius: '20px 20px 0 0',
           padding: '16px 18px calc(18px + env(safe-area-inset-bottom, 0px))',
           display: 'flex',

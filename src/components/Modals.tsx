@@ -67,7 +67,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
 
   return (
     <div className="modal-backdrop">
-      <div className="surface-card surface-card-gold modal-panel" style={{ maxHeight: '92dvh' }}>
+      <div className="surface-card surface-card-gold modal-panel">
         {/* Compact Header */}
         <div style={{ padding: '13px 14px 10px', borderBottom: '1px solid var(--divider-color)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>

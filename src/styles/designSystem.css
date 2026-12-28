@@ -585,7 +585,8 @@ html[data-theme='dark'] .enemy-stage-orb {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 14px;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 14px calc(14px + env(safe-area-inset-bottom, 0px));
+  overflow: hidden;
   animation: fadeIn 0.18s ease-out;
 }
 
@@ -593,10 +594,20 @@ html[data-theme='dark'] .modal-backdrop {
   background: rgba(6, 7, 11, 0.82);
 }
 
+.modal-backdrop > * {
+  max-height: calc(100dvh - 28px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+}
+
+.modal-backdrop > :not(.modal-panel) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
 .modal-panel {
   width: 100%;
   max-width: 450px;
-  max-height: 90dvh;
+  max-height: calc(100dvh - 28px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   overflow: hidden;

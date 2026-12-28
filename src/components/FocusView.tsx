@@ -1983,6 +1983,9 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 8,
+                maxHeight: 'calc(100dvh - 160px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))',
+                overflowY: 'auto',
+                overscrollBehavior: 'contain',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>

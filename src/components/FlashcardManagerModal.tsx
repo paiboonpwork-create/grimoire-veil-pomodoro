@@ -108,11 +108,10 @@ export const FlashcardManagerModal: React.FC<FlashcardManagerModalProps> = ({
       }}
     >
       <div
-        className="surface-card"
+        className="surface-card modal-panel"
         style={{
           width: '100%',
           maxWidth: 520,
-          maxHeight: '90dvh',
           display: 'flex',
           flexDirection: 'column',
           padding: 16,
