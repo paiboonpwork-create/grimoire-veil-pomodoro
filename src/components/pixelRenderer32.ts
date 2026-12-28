@@ -1904,9 +1904,6 @@ export function drawTravelProp32(
   const img = getPropSprite(prop);
   const drawSize = getPropLogicalSize32(prop);
 
-  // Wider, softer grounded ambient occlusion ellipse beneath the structure base
-  drawGroundShadow32(ctx, centerX, feetY, Math.max(10, Math.round(drawSize * 0.42)));
-
   const isFloatProp = prop === 'rift' || prop === 'archive' || prop === 'slime' || prop === 'cursed_grimoire' || prop === 'void_rift_shard';
   const bob = isFloatProp ? Math.round(Math.sin(tick * 0.1) * 1.5) : 0;
 
@@ -2083,8 +2080,6 @@ export function drawVillageScene32(
 
   const bSize = 92;
   const drawBuilding = (img: HTMLImageElement, leftX: number) => {
-    const cx = leftX + Math.round(bSize / 2);
-    drawGroundShadow32(ctx, cx, feetY, Math.round(bSize * 0.44));
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     if (atmosphere?.filter) {
@@ -2167,7 +2162,6 @@ export function drawVillageScene32(
   if (signImg && signImg.naturalWidth > 0) {
     const signSize = 38;
     const signX = anchorX - 62;
-    drawGroundShadow32(ctx, signX + Math.round(signSize / 2), feetY, 12);
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     if (atmosphere?.filter) {
