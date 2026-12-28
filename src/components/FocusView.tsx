@@ -11,10 +11,9 @@ import {
   getBreakManaRestore,
   getCategoryLabel,
   getClassDisplayInfo,
-  getCombinedSpellCost,
   getCurrentEncounter,
   getEquippedItems,
-  getSpellCost,
+  getLiveCastManaCost,
   getTierMeta,
   MAX_ARMED_SPELLS,
 } from '../engine/gameLogic';
@@ -146,24 +145,27 @@ export const FocusView: React.FC<FocusViewProps> = ({
   const enc = getCurrentEncounter(state);
   const encLoc = localizeEncounter(enc, lang);
   const tierMeta = getTierMeta(enc.tier, lang);
-  const basicCost = getSpellCost(cls, 'basic', state.level, classInfo.rank);
+  const basicCost = getLiveCastManaCost(cls, 'basic', state.level, classInfo.rank);
   const rankSkills = getClassRankSkills(cls.id);
   const rank2ActiveLoc = getRankActiveLabel(rankSkills.rank2Active, lang);
   const rank3ActiveLoc = getRankActiveLabel(rankSkills.rank3Active, lang);
   const rank2PassiveLoc = getRankPassiveLabel(rankSkills.rank2Passive, lang);
   const rank3PassiveLoc = getRankPassiveLabel(rankSkills.rank3Passive, lang);
-  const rank2Cost = getSpellCost(cls, 'rank2', state.level, classInfo.rank);
-  const ultCost = getSpellCost(cls, 'ultimate', state.level, classInfo.rank);
-  const rank3Cost = getSpellCost(cls, 'rank3', state.level, classInfo.rank);
+  const rank2Cost = getLiveCastManaCost(cls, 'rank2', state.level, classInfo.rank);
+  const ultCost = getLiveCastManaCost(cls, 'ultimate', state.level, classInfo.rank);
+  const rank3Cost = getLiveCastManaCost(cls, 'rank3', state.level, classInfo.rank);
   const rank2Unlocked = classInfo.rank >= 2;
   const ultUnlocked = state.level >= cls.ultimateSpell.unlockLevel;
   const rank3Unlocked = classInfo.rank >= 3;
 
   const armedSlots = getArmedSpellSlots(state);
-  const totalArmedCost = getCombinedSpellCost(cls, armedSlots, state.level, classInfo.rank);
+  const totalArmedCost = armedSlots.reduce(
+    (sum, s) => sum + getLiveCastManaCost(cls, s, state.level, classInfo.rank),
+    0
+  );
   const slotsFull = armedSlots.length >= MAX_ARMED_SPELLS;
   const isSlotArmed = (s: SpellSlot) => armedSlots.includes(s);
-  const canAddSlot = (cost: number) => !slotsFull && state.mana >= totalArmedCost + cost;
+  const canAddSlot = (cost: number) => !slotsFull && state.mana >= cost;
   const canCastBasic = isSlotArmed('basic') || canAddSlot(basicCost);
   const canCastRank2 = rank2Unlocked && (isSlotArmed('rank2') || canAddSlot(rank2Cost));
   const canCastUlt = ultUnlocked && (isSlotArmed('ultimate') || canAddSlot(ultCost));
@@ -1062,7 +1064,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
                   const rank = state.talents[ns.id] || 0;
                   const unlocked = rank >= 1;
                   const armed = isSlotArmed(ns.id);
-                  const canCast = unlocked && (armed || canAddSlot(ns.manaCost));
+                  const liveNsCost = getLiveCastManaCost(cls, ns.id, state.level, classInfo.rank);
+                  const canCast = unlocked && (armed || canAddSlot(liveNsCost));
                   return (
                     <div
                       key={ns.id}
@@ -1136,7 +1139,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
                           ? tx(lang, 'ล็อก', 'Locked')
                           : armed
                             ? tx(lang, '⚡ เตรียมแล้ว', '⚡ Armed')
-                            : `${ns.manaCost} MP`}
+                            : `${liveNsCost} MP`}
                       </button>
                     </div>
                   );

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { PET_COMBAT_SKILLS, resolveEnemySignatureSkill } from '../data/combatSkillsData';
 import { getTodayDailyDungeon } from '../data/expansionData';
 import { getClassRankSkills } from '../data/rankSkillsData';
-import { getEncounterXpModifier, getHeroMaxHp } from '../engine/gameLogic';
+import { getEncounterXpModifier, getHeroMaxHp, getLiveCastManaCost } from '../engine/gameLogic';
 import { localizeEncounter, tx } from '../i18n/translations';
 import {
   getBattleBackground,
@@ -61,12 +61,13 @@ import {
 } from './spellChoreography32';
 
 export interface RoadsideRewardEvent {
-  kind?: 'skirmish' | 'magic_fountain' | 'roadside_loot' | 'boss_hit' | 'boss_hero_defeated';
+  kind?: 'skirmish' | 'magic_fountain' | 'roadside_loot' | 'boss_hit' | 'boss_hero_defeated' | 'spell_cast_mana' | 'travel_mana_regen';
   xp: number;
   shards: number;
   runeStones: number;
   bossChipDmg: number;
   manaGain?: number;
+  manaCost?: number;
   monsterNameTh: string;
   monsterNameEn: string;
   won: boolean;
@@ -833,22 +834,127 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     };
 
     let castRotationIdx = 0;
-    const launchHeroSkirmishSpell = () => {
+    let skirmishCastTurn = 0;
+    let liveManaTracker = Math.max(0, propsRef.current.heroMana ?? 0);
+    let lastSyncedPropMana = liveManaTracker;
+    let travelManaRegenTicks = 0;
+
+    const syncLiveMana = () => {
+      const propMana = Math.max(0, propsRef.current.heroMana ?? 0);
+      if (propMana !== lastSyncedPropMana) {
+        liveManaTracker = propMana;
+        lastSyncedPropMana = propMana;
+      }
+      return liveManaTracker;
+    };
+
+    const launchHeroSkirmishSpell = (isBossFight = false) => {
       const {
         mageClass: mc,
         classRank: rank,
+        heroLevel: lvl,
+        heroMaxMana: maxMpProp,
         heroAttackPower: atk,
         armedSpellSlot: fallbackSpell,
         armedSpellSlots: armedSlots,
+        onRoadsideReward: rewardCb,
+        isVisible: visibleNow,
       } = propsRef.current;
-      const rotationPool: SpellSlot[] =
+
+      const curMana = syncLiveMana();
+      const maxMp = Math.max(100, maxMpProp || 100);
+      const manaPct = curMana / maxMp;
+      const enemyHpPct = monsterHp / Math.max(1, monsterMaxHp);
+
+      const rawPool: SpellSlot[] =
         armedSlots && armedSlots.length > 0
-          ? armedSlots
+          ? armedSlots.filter((s) => s !== 'none')
           : fallbackSpell !== 'none'
             ? [fallbackSpell]
-            : ['none'];
-      const spell: SpellSlot = rotationPool[castRotationIdx % rotationPool.length];
-      castRotationIdx += 1;
+            : [];
+
+      // Smart Hero AI: decide whether to cast an armed spell or conserve MP with a free arcane bolt
+      let spell: SpellSlot = 'none';
+      let liveCastCost = 0;
+
+      if (rawPool.length > 0) {
+        const scored = rawPool
+          .map((sl) => ({ slot: sl, cost: getLiveCastManaCost(mc, sl, lvl, rank) }))
+          .filter((item) => curMana >= item.cost);
+
+        if (scored.length > 0) {
+          if (isBossFight) {
+            // Against Stage / Raid / Tower Boss: unleash armed spells smartly!
+            if (manaPct >= 0.3) {
+              const pick = scored[castRotationIdx % scored.length];
+              spell = pick.slot;
+              liveCastCost = pick.cost;
+              castRotationIdx += 1;
+            } else {
+              // Low MP (<30%): prefer cheapest armed spell to sustain DPS
+              const cheapest = [...scored].sort((a, b) => a.cost - b.cost)[0];
+              spell = cheapest.slot;
+              liveCastCost = cheapest.cost;
+            }
+          } else {
+            // Against wandering skirmish monsters: conserve MP for the Boss!
+            skirmishCastTurn += 1;
+            const isToughAmbush =
+              monsterSpriteId.startsWith('elite_') ||
+              monsterSpriteId.startsWith('miniboss_') ||
+              monsterSpriteId.includes('_mb') ||
+              monsterSpriteId.includes('_e1');
+
+            // Never waste MP finishing off an almost-dead regular mob (<35% HP)
+            if (enemyHpPct >= 0.35 && (skirmishCastTurn % 2 === 0 || isToughAmbush)) {
+              const allowed = isToughAmbush
+                ? manaPct >= 0.5
+                  ? scored
+                  : scored.filter((x) => x.cost <= 15)
+                : manaPct >= 0.45
+                  ? scored.filter((x) => x.cost <= 15)
+                  : [];
+
+              if (allowed.length > 0) {
+                const pick = allowed[castRotationIdx % allowed.length];
+                spell = pick.slot;
+                liveCastCost = pick.cost;
+                castRotationIdx += 1;
+              }
+            }
+          }
+        }
+      }
+
+      // Immediately deduct live per-cast MP when casting an armed spell!
+      if (spell !== 'none' && liveCastCost > 0) {
+        liveManaTracker = Math.max(0, liveManaTracker - liveCastCost);
+        if (visibleNow) {
+          pops.push({
+            x: HERO_X - 10,
+            y: HERO_FEET_Y - 42,
+            vy: -0.42,
+            gravity: 0.01,
+            text: `-${liveCastCost} MP`,
+            color: '#38bdf8',
+            life: 34,
+            maxLife: 34,
+          });
+        }
+        if (rewardCb) {
+          rewardCb({
+            kind: 'spell_cast_mana',
+            xp: 0,
+            shards: 0,
+            runeStones: 0,
+            bossChipDmg: 0,
+            manaCost: liveCastCost,
+            monsterNameTh,
+            monsterNameEn,
+            won: true,
+          });
+        }
+      }
 
       const pal = getMagePalette64(mc.id);
       const choreo = resolveSpellChoreography(mc.id, spell, rank);
@@ -887,7 +993,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         if (spell === 'rank3') bannerText = `★ ${rs.rank3Active.enName.toUpperCase()}!`;
         else if (spell === 'rank2') bannerText = `✦ ${rs.rank2Active.enName.toUpperCase()}`;
         else if (spell === 'ultimate') bannerText = `⚡ ${mc.ultimateSpell.name.split('(')[0].trim().toUpperCase()}!`;
-        else if (spell === 'basic' && rotationPool.length > 1) bannerText = `✦ ${mc.activeSpell.name.split('(')[0].trim().toUpperCase()}`;
+        else if (spell === 'basic' && rawPool.length > 1) bannerText = `✦ ${mc.activeSpell.name.split('(')[0].trim().toUpperCase()}`;
         else if (spell === 'neutral_bolt') {
           bannerText = '⚡ ARCANE BARRAGE';
           castColor = '#38bdf8';
@@ -1239,6 +1345,26 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           isScrollingRoad = true;
           heroAction = castAnimFrames > 0 ? 'cast' : 'walk';
           scrollX += 0.75;
+          travelManaRegenTicks += 1;
+          if (travelManaRegenTicks >= 360) {
+            travelManaRegenTicks = 0;
+            const curMp = syncLiveMana();
+            const maxMp = Math.max(100, propsRef.current.heroMaxMana || 100);
+            if (curMp < maxMp && rewardCb) {
+              liveManaTracker = Math.min(maxMp, curMp + 3);
+              rewardCb({
+                kind: 'travel_mana_regen',
+                xp: 0,
+                shards: 0,
+                runeStones: 0,
+                bossChipDmg: 0,
+                manaGain: 3,
+                monsterNameTh: '',
+                monsterNameEn: '',
+                won: true,
+              });
+            }
+          }
           if (curQuestProp && questPropX > QUEST_PARK_X) {
             questPropX = Math.max(QUEST_PARK_X, questPropX - 2.4);
           }
@@ -1556,7 +1682,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             } else {
               attackCooldown -= 1;
               if (attackCooldown <= 0) {
-                launchHeroSkirmishSpell();
+                launchHeroSkirmishSpell(false);
                 attackCooldown = spell !== 'none' ? 54 : 70;
               }
 
@@ -1618,7 +1744,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             heroAction = castAnimFrames > 0 ? 'cast' : 'idle';
             attackCooldown -= 1;
             if (attackCooldown <= 0) {
-              launchHeroSkirmishSpell();
+              launchHeroSkirmishSpell(true);
               attackCooldown =
                 totSec <= 20 ? (spell !== 'none' ? 32 : 42) : spell !== 'none' ? 56 : 70;
             }

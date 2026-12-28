@@ -33,12 +33,11 @@ import {
   getBreakManaRestore,
   getClassDisplayInfo,
   getClassRank,
-  getCombinedSpellCost,
   getCurrentEncounter,
   getEffectiveMaxMana,
   getEncounterXpModifier,
+  getLiveCastManaCost,
   getMageClass,
-  getSpellCost,
   getTodayStr,
   getTotalSpentSkillPoints,
   isNeutralSpellSlot,
@@ -425,6 +424,29 @@ export function App() {
           ),
           'skull'
         );
+        return;
+      }
+
+      if (reward.kind === 'spell_cast_mana') {
+        const cost = Math.max(0, reward.manaCost || 0);
+        if (cost > 0) {
+          setState((prev) => ({
+            ...prev,
+            mana: Math.max(0, prev.mana - cost),
+            spellsCastToday: prev.spellsCastToday + 1,
+          }));
+        }
+        return;
+      }
+
+      if (reward.kind === 'travel_mana_regen') {
+        const gain = Math.max(0, reward.manaGain || 0);
+        if (gain > 0) {
+          setState((prev) => ({
+            ...prev,
+            mana: Math.min(prev.maxMana, prev.mana + gain),
+          }));
+        }
         return;
       }
 
@@ -1145,20 +1167,8 @@ export function App() {
     const nextPotions = { ...cur.potions };
 
     if (mode === 'focus' && armedSlots.length > 0) {
-      const cls = getMageClass(cur.classId);
-      const curRank = getClassRank(cur);
-      const affordable: SpellSlot[] = [];
-      for (const s of armedSlots) {
-        const cost = getSpellCost(cls, s, cur.level, curRank);
-        if (nextMana >= cost) {
-          nextMana -= cost;
-          affordable.push(s);
-        }
-      }
-      armedSlots = affordable;
-      if (armedSlots.length > 0) {
-        audioEngine.playSpellCast();
-      }
+      // MP is now deducted live per cast during combat by Hero AI (no upfront lump deduction!)
+      audioEngine.playSpellCast();
     }
     const spellSlot: SpellSlot = armedSlots[0] || 'none';
 
@@ -1392,10 +1402,10 @@ export function App() {
     }
 
     const candidateSlots = [...currentSlots, slot];
-    const combinedCost = getCombinedSpellCost(rawCls, candidateSlots, state.level, curRank);
-    if (state.mana < combinedCost) {
+    const perCastCost = getLiveCastManaCost(rawCls, slot, state.level, curRank);
+    if (state.mana < perCastCost) {
       showToast(
-        tx(lang, `Mana ไม่พอ (ต้องใช้รวม ${combinedCost} MP · มี ${state.mana} MP)`, `Not enough Mana (needs ${combinedCost} MP total · have ${state.mana} MP)`),
+        tx(lang, `Mana ไม่พอ (สกิลนี้ใช้ ${perCastCost} MP/ครั้ง · มี ${state.mana} MP)`, `Not enough Mana (needs ${perCastCost} MP/cast · have ${state.mana} MP)`),
         'alert-circle'
       );
       return;

@@ -714,6 +714,22 @@ export function getSpellCost(cls: MageClass, slot: SpellSlot, level: number, ran
   return cost;
 }
 
+/**
+ * Balanced real-time per-cast MP cost deducted each time the hero casts an armed spell in combat.
+ * Scaled to ~28% of the base spell sheet cost so a 25m focus session supports multiple smart casts
+ * without draining the mana bar on the first skirmish.
+ */
+export function getLiveCastManaCost(
+  cls: MageClass,
+  slot: SpellSlot,
+  level: number,
+  rank: ClassRank = 1
+): number {
+  if (slot === 'none') return 0;
+  const base = getSpellCost(cls, slot, level, rank);
+  return Math.max(5, Math.round(base * 0.28));
+}
+
 export function getCombinedSpellCost(cls: MageClass, slots: SpellSlot[], level: number, rank: ClassRank = 1): number {
   return slots.reduce((sum, sl) => sum + getSpellCost(cls, sl, level, rank), 0);
 }

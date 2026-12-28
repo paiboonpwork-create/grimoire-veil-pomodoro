@@ -1741,14 +1741,6 @@ export function drawTravelProp32(
       drawSize * PIXEL_SCALE
     );
     ctx.restore();
-
-    // Soft base contact grounding strip so structure base blends smoothly into the stone tiles
-    if (!isFloatProp) {
-      ctx.save();
-      ctx.globalAlpha = atmosphere?.baseTintAlpha ?? 0.22;
-      lpx(ctx, centerX - Math.round(drawSize * 0.34), feetY - 2, Math.round(drawSize * 0.68), 3, atmosphere?.baseTint || '#181425');
-      ctx.restore();
-    }
   } else {
     lpx(ctx, centerX - 6, feetY - 16, 12, 14, '#f59e0b');
   }
@@ -1916,10 +1908,6 @@ export function drawVillageScene32(
       bSize * PIXEL_SCALE
     );
     ctx.restore();
-    ctx.save();
-    ctx.globalAlpha = atmosphere?.baseTintAlpha ?? 0.22;
-    lpx(ctx, cx - Math.round(bSize * 0.36), feetY - 2, Math.round(bSize * 0.72), 3, atmosphere?.baseTint || '#181425');
-    ctx.restore();
   };
 
   // Unlocked Arcane Library / Herb Garden tucked behind-left of the Inn
@@ -1936,12 +1924,6 @@ export function drawVillageScene32(
   if (innImg && innImg.naturalWidth > 0) {
     drawBuilding(innImg, anchorX - 38);
   }
-
-  // Warm pulsing lantern aura around the Inn doorway
-  ctx.save();
-  ctx.globalAlpha = 0.2 + 0.09 * Math.sin(tick * 0.12);
-  lpx(ctx, anchorX - 20, feetY - 24, 22, 18, '#fef08a');
-  ctx.restore();
 
   // Rising pixel chimney smoke puffs
   const smokePhase = (tick * 0.12) % 12;
