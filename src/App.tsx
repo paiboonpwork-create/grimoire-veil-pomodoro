@@ -1262,6 +1262,18 @@ export function App() {
 
     let nextMana = cur.mana;
     let armedSlots: SpellSlot[] = mode === 'focus' ? getArmedSpellSlots(cur) : [];
+    if (mode === 'focus' && armedSlots.length === 0) {
+      void triggerHaptic('light');
+      showToast(
+        tx(
+          curLang,
+          'กรุณาเลือกเวทย์โจมตีอย่างน้อย 1 เวทย์ก่อนเริ่มโฟกัส!',
+          'Please select at least 1 attack spell before starting Focus!'
+        ),
+        'wand-2'
+      );
+      return;
+    }
     let potionId = mode === 'focus' ? cur.armedPotionId : null;
     const nextPotions = { ...cur.potions };
 
@@ -1504,13 +1516,10 @@ export function App() {
     const candidateSlots = [...currentSlots, slot];
     const perCastCost = getLiveCastManaCost(rawCls, slot, state.level, curRank, state.activeNeutralKeystone, rankChoice);
     const bloodPactBypass = isNeutralSpellSlot(slot) && state.activeNeutralKeystone === 'blood_pact';
-    if (!bloodPactBypass && state.mana < perCastCost) {
-      showToast(
-        tx(lang, `Mana ไม่พอ (สกิลนี้ใช้ ${perCastCost} MP/ครั้ง · มี ${state.mana} MP)`, `Not enough Mana (needs ${perCastCost} MP/cast · have ${state.mana} MP)`),
-        'alert-circle'
-      );
-      return;
-    }
+    const lowManaHint =
+      !bloodPactBypass && state.mana < perCastCost
+        ? tx(lang, ' (มานาจะค่อย ๆ ฟื้นระหว่างเดินทาง)', ' (Mana regens during travel)')
+        : '';
 
     setState((prev) => ({
       ...prev,
@@ -1518,7 +1527,7 @@ export function App() {
       armedSpellSlot: candidateSlots[0] || 'none',
     }));
     void triggerHaptic('light');
-    if (slot === 'basic') showToast(tx(lang, `เพิ่ม ${cls.activeSpell.name} (${candidateSlots.length}/${MAX_ARMED_SPELLS})`, `Armed ${cls.activeSpell.name} (${candidateSlots.length}/${MAX_ARMED_SPELLS})`), 'wand-2');
+    if (slot === 'basic') showToast(tx(lang, `เพิ่ม ${cls.activeSpell.name} (${candidateSlots.length}/${MAX_ARMED_SPELLS})${lowManaHint}`, `Armed ${cls.activeSpell.name} (${candidateSlots.length}/${MAX_ARMED_SPELLS})${lowManaHint}`), 'wand-2');
     else if (slot === 'rank2') {
       const lbl = getRankActiveLabel(rankSkills.rank2Active, lang);
       showToast(tx(lang, `เพิ่ม Rank II: ${lbl.name} (${candidateSlots.length}/${MAX_ARMED_SPELLS})`, `Armed Rank II: ${lbl.name} (${candidateSlots.length}/${MAX_ARMED_SPELLS})`), 'sparkles');

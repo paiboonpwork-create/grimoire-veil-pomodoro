@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { getActivePetBonuses, getEquippedTitleDef, getStudyContractDef, getTodayDailyDungeon } from '../data/expansionData';
 import { AMBIENT_SOUNDS, FOCUS_CATEGORIES, NEUTRAL_SPELLS, POTIONS, type AmbientCategoryId } from '../data/gameData';
 import {
@@ -194,6 +194,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
   const ultUnlocked = state.level >= cls.ultimateSpell.unlockLevel;
   const rank3Unlocked = classInfo.rank >= 3;
 
+  const spellDrawerRef = useRef<HTMLElement | null>(null);
   const armedSlots = getArmedSpellSlots(state);
   const totalArmedCost = armedSlots.reduce(
     (sum, s) => sum + getLiveCastManaCost(cls, s, state.level, classInfo.rank, state.activeNeutralKeystone, classRankChoice),
@@ -201,7 +202,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
   );
   const slotsFull = armedSlots.length >= MAX_ARMED_SPELLS;
   const isSlotArmed = (s: SpellSlot) => armedSlots.includes(s);
-  const canAddSlot = (cost: number) => !slotsFull && state.mana >= cost;
+  const canAddSlot = (_cost: number) => !slotsFull;
   const canCastBasic = isSlotArmed('basic') || canAddSlot(basicCost);
   const canCastRank2 = rank2Unlocked && (isSlotArmed('rank2') || canAddSlot(rank2Cost));
   const canCastUlt = ultUnlocked && (isSlotArmed('ultimate') || canAddSlot(ultCost));
@@ -953,9 +954,28 @@ export const FocusView: React.FC<FocusViewProps> = ({
               </button>
             </div>
           ) : (
-            <button id="beginFocusBtn" className="btn-gold" onClick={onStart} style={{ padding: '11px 16px' }}>
-              <Icon name={isBreak ? 'coffee' : 'play'} size={15} />
-              <span>{isBreak ? tx(lang, 'เริ่มเวลาพัก · เติมมานา', 'Start Break · Restore Mana') : tx(lang, 'เริ่มโฟกัสและต่อสู้!', 'Begin Focus Battle!')}</span>
+            <button
+              id="beginFocusBtn"
+              className={!isBreak && armedSlots.length === 0 ? 'btn-outline-gold' : 'btn-gold'}
+              onClick={() => {
+                if (!isBreak && armedSlots.length === 0) {
+                  setOpenDrawer('spells');
+                  window.setTimeout(() => {
+                    spellDrawerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                  }, 40);
+                }
+                onStart();
+              }}
+              style={{ padding: '11px 16px' }}
+            >
+              <Icon name={isBreak ? 'coffee' : armedSlots.length === 0 ? 'wand-2' : 'play'} size={15} />
+              <span>
+                {isBreak
+                  ? tx(lang, 'เริ่มเวลาพัก · เติมมานา', 'Start Break · Restore Mana')
+                  : armedSlots.length === 0
+                    ? tx(lang, 'เลือกเวทย์อย่างน้อย 1 เวทย์ก่อนเริ่มโฟกัส', 'Select ≥1 Spell to Begin Focus')
+                    : tx(lang, 'เริ่มโฟกัสและต่อสู้!', 'Begin Focus Battle!')}
+              </span>
             </button>
           )}
         </div>
@@ -977,20 +997,21 @@ export const FocusView: React.FC<FocusViewProps> = ({
         )}
       </section>
 
-      {/* Collapsible 1: Attack Spells Loadout (เวทย์โจมตี · เลือกได้สูงสุด 3 สกิล) */}
+      {/* Collapsible 1: Attack Spells Loadout (เวทย์โจมตี · เลือกได้สูงสุด 3 สกิล · บังคับอย่างน้อย 1 สกิล) */}
       {!isBreak && (
         <section
+          ref={spellDrawerRef}
           className="surface-card"
           style={{
             padding: openDrawer === 'spells' ? '11px 13px 13px' : '10px 13px',
             borderColor:
-              armedSlots.includes('rank3')
-                ? '#f59e0b'
-                : armedSlots.includes('ultimate')
-                  ? 'var(--border-gold)'
-                  : armedSlots.length > 0
-                    ? 'var(--chip-sky-border)'
-                    : 'var(--border-subtle)',
+              armedSlots.length === 0
+                ? 'var(--border-gold)'
+                : armedSlots.includes('rank3')
+                  ? '#f59e0b'
+                  : armedSlots.includes('ultimate')
+                    ? 'var(--border-gold)'
+                    : 'var(--chip-sky-border)',
             display: 'flex',
             flexDirection: 'column',
             gap: 9,
@@ -1015,7 +1036,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 700, color: 'var(--sky)', minWidth: 0 }}>
               <Icon name="wand-2" size={15} style={{ flexShrink: 0 }} />
               <span style={{ whiteSpace: 'nowrap' }}>{tx(lang, 'เวทย์โจมตี', 'Attack Spells')}</span>
-              {armedSpellLabel && (
+              {armedSpellLabel ? (
                 <span
                   style={{
                     fontSize: 10,
@@ -1032,6 +1053,21 @@ export const FocusView: React.FC<FocusViewProps> = ({
                   }}
                 >
                   {armedSpellLabel}
+                </span>
+              ) : (
+                <span
+                  style={{
+                    fontSize: 9.5,
+                    fontWeight: 800,
+                    padding: '2px 7px',
+                    borderRadius: 999,
+                    background: 'var(--chip-gold-bg)',
+                    color: 'var(--chip-gold-text)',
+                    border: '1px solid var(--chip-gold-border)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {tx(lang, '⚠️ บังคับเลือก ≥1', '⚠️ Required ≥1')}
                 </span>
               )}
             </div>
