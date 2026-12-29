@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   formatHoursMinutes,
   getAllEncountersFlat,
@@ -14,16 +14,20 @@ import {
   type CustomAudioKind,
   type CustomAudioTrack,
 } from '../services/customAudioStore';
-import type { AppLanguage, GameState } from '../types/game';
+import type { AppLanguage, ArcaneKeystoneId, GameState, NeutralSpellId, SpellSlot, TalentId } from '../types/game';
 import { AchievementsTitlesPanel } from './ExpansionPanels';
 import { ClassSkillTreeView } from './ClassSkillTreeView';
 import { HeroSprite32Avatar } from './HeroSprite32Avatar';
 import { Icon } from './Icon';
+import { SkillTreePanel } from './SkillTreePanel';
+
+export type ProfileTab = 'class' | 'skills' | 'stats' | 'settings';
 
 interface ProfileViewProps {
   state: GameState;
   customTracks: CustomAudioTrack[];
   ambientPreviewing: boolean;
+  requestedTab?: { tab: ProfileTab; key: number } | null;
   onUpdateProfile: (patch: Partial<GameState>) => void;
   onOpenClassModal: () => void;
   onPromoteClass: () => void;
@@ -37,17 +41,26 @@ interface ProfileViewProps {
   onExportSave: () => void;
   onImportSave: (jsonText: string) => void;
   onResetProgress: () => void;
+  onUpgradeTalent: (id: TalentId) => void;
+  onResetTalents: () => void;
+  onToggleArcaneKeystone: (keystoneId: ArcaneKeystoneId) => void;
+  onUpgradeNeutralNode: (nodeId: string) => void;
+  onToggleNeutralKeystone: (keystoneId: 'overload' | 'blood_pact' | 'polymath') => void;
+  onResetNeutralTree: () => void;
+  onSelectSpellSlot: (slot: SpellSlot) => void;
+  onToggleSupportSlot: (slot: NeutralSpellId) => void;
+  onCycleSpellGambit: (slot: SpellSlot) => void;
+  timerRunning: boolean;
 }
 
 const TH_WEEKDAYS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
 const EN_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-type ProfileTab = 'class' | 'stats' | 'settings';
-
 export const ProfileView: React.FC<ProfileViewProps> = ({
   state,
   customTracks,
   ambientPreviewing,
+  requestedTab = null,
   onUpdateProfile,
   onOpenClassModal,
   onPromoteClass,
@@ -61,9 +74,25 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onExportSave,
   onImportSave,
   onResetProgress,
+  onUpgradeTalent,
+  onResetTalents,
+  onToggleArcaneKeystone,
+  onUpgradeNeutralNode,
+  onToggleNeutralKeystone,
+  onResetNeutralTree,
+  onSelectSpellSlot,
+  onToggleSupportSlot,
+  onCycleSpellGambit,
+  timerRunning,
 }) => {
-  const [profileTab, setProfileTab] = useState<ProfileTab>('class');
+  const [profileTab, setProfileTab] = useState<ProfileTab>(requestedTab?.tab || 'class');
   const [showClassSkills, setShowClassSkills] = useState(false);
+
+  useEffect(() => {
+    if (requestedTab?.tab) {
+      setProfileTab(requestedTab.tab);
+    }
+  }, [requestedTab]);
   const [openMilestone, setOpenMilestone] = useState<string | null>(null);
   const [showAllSessions, setShowAllSessions] = useState(false);
   const [audioTab, setAudioTab] = useState<CustomAudioKind>('bgm');
@@ -227,33 +256,57 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </button>
       </header>
 
-      {/* Clean 3-Tab Sub-Navigation (Class & Profile | Stats & Honors | Settings) */}
-      <div className="segmented-bar" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+      {/* Clean 4-Tab Sub-Navigation (Class | Skills | Stats | Settings) */}
+      <div className="segmented-bar" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
         <button
           id="profileTabClass"
           onClick={() => setProfileTab('class')}
           className={`segmented-btn ${profileTab === 'class' ? 'active' : ''}`}
-          style={{ fontSize: 11.5, padding: '7px 6px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}
+          style={{ fontSize: 10.5, padding: '7px 3px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}
         >
-          <Icon name="sparkles" size={13} />
+          <Icon name="sparkles" size={12} />
           <span>{tx(lang, 'สายอาชีพ', 'Class')}</span>
+        </button>
+        <button
+          id="profileTabSkills"
+          onClick={() => setProfileTab('skills')}
+          className={`segmented-btn ${profileTab === 'skills' ? 'active' : ''}`}
+          style={{ fontSize: 10.5, padding: '7px 3px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}
+        >
+          <Icon name="wand-2" size={12} />
+          <span>{tx(lang, 'สกิลทรี', 'Skills')}</span>
+          {state.skillPoints > 0 && (
+            <span
+              className="tabular-nums"
+              style={{
+                padding: '0 4px',
+                borderRadius: 999,
+                background: 'var(--chip-gold-active-bg)',
+                color: 'var(--chip-gold-active-text)',
+                fontSize: 9,
+                fontWeight: 900,
+              }}
+            >
+              {state.skillPoints}
+            </span>
+          )}
         </button>
         <button
           id="profileTabStats"
           onClick={() => setProfileTab('stats')}
           className={`segmented-btn ${profileTab === 'stats' ? 'active' : ''}`}
-          style={{ fontSize: 11.5, padding: '7px 6px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}
+          style={{ fontSize: 10.5, padding: '7px 3px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}
         >
-          <Icon name="trophy" size={13} />
+          <Icon name="trophy" size={12} />
           <span>{tx(lang, 'สถิติ', 'Stats')}</span>
         </button>
         <button
           id="profileTabSettings"
           onClick={() => setProfileTab('settings')}
           className={`segmented-btn ${profileTab === 'settings' ? 'active' : ''}`}
-          style={{ fontSize: 11.5, padding: '7px 6px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}
+          style={{ fontSize: 10.5, padding: '7px 3px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}
         >
-          <Icon name="sliders" size={13} />
+          <Icon name="sliders" size={12} />
           <span>{tx(lang, 'ตั้งค่า', 'Settings')}</span>
         </button>
       </div>
@@ -495,6 +548,73 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             )}
           </section>
         </>
+      )}
+
+      {/* ================================================================
+          TAB 2: SKILL TREES HUB (CLASS A/B + NEUTRAL 32-NODE + ARCANE 28-NODE)
+         ================================================================ */}
+      {profileTab === 'skills' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <section className="surface-card surface-card-gold" style={{ padding: 13, display: 'flex', flexDirection: 'column', gap: 9 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                <Icon name="book-open" size={15} style={{ color: 'var(--text-gold-accent)', flexShrink: 0 }} />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-gold-accent)' }}>
+                    {tx(lang, `ผังสกิลสายอาชีพ · ${classInfo.name}`, `Class Skill Tree · ${classInfo.name}`)}
+                  </div>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                    {tx(lang, 'เลือกสลับสกิลสาย A / สาย B ของ Rank I–III ได้ฟรีทุกเมื่อ', 'Switch freely between Path A & Path B across Rank I–III')}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenClassModal}
+                className="btn-subtle"
+                style={{ padding: '4px 9px', fontSize: 10, flexShrink: 0 }}
+              >
+                {tx(lang, 'เปลี่ยนอาชีพ', 'Switch')}
+              </button>
+            </div>
+            <ClassSkillTreeView
+              cls={cls}
+              classRank={classInfo.rank}
+              level={state.level}
+              lang={lang}
+              choice={state.rankSkillChoices?.[cls.id]}
+              activeNeutralKeystone={state.activeNeutralKeystone}
+              onSelectPath={(rank, path) => {
+                const prev = state.rankSkillChoices || {};
+                const cur = prev[cls.id] || {};
+                onUpdateProfile({
+                  rankSkillChoices: {
+                    ...prev,
+                    [cls.id]: {
+                      ...cur,
+                      ...(rank === 1 ? { rank1: path } : rank === 2 ? { rank2: path } : { rank3: path }),
+                    },
+                  },
+                });
+              }}
+            />
+          </section>
+
+          <SkillTreePanel
+            state={state}
+            lang={lang}
+            onUpgradeTalent={onUpgradeTalent}
+            onResetTalents={onResetTalents}
+            onToggleArcaneKeystone={onToggleArcaneKeystone}
+            onUpgradeNeutralNode={onUpgradeNeutralNode}
+            onToggleNeutralKeystone={onToggleNeutralKeystone}
+            onResetNeutralTree={onResetNeutralTree}
+            onSelectSpellSlot={onSelectSpellSlot}
+            onToggleSupportSlot={onToggleSupportSlot}
+            onCycleSpellGambit={onCycleSpellGambit}
+            timerRunning={timerRunning}
+          />
+        </div>
       )}
 
       {/* ================================================================

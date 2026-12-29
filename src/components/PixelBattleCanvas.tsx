@@ -523,6 +523,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let phaseTimer = 0;
     let travelFramesUntilEvent = 320;
     let villageStopCooldownEvents = 3;
+    let fountainStopCooldownEvents = 1;
     let villageAnchorX = VILLAGE_REST_X;
     let liveTownBlend = phase === 'town_idle' || phase === 'inn_rest' ? 1 : 0;
     const allyCastFrames = [0, 0];
@@ -2138,13 +2139,15 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               const curMana = propsRef.current.heroMana ?? 100;
               const curMaxMana = Math.max(1, propsRef.current.heroMaxMana ?? 100);
               const manaRatio = curMana / curMaxMana;
-              const fountainChance = manaRatio < 0.5 ? 0.38 : manaRatio < 0.9 ? 0.24 : 0.14;
+              const canFountain = fountainStopCooldownEvents <= 0 && manaRatio < 0.85;
+              const fountainChance = !canFountain ? 0 : manaRatio < 0.35 ? 0.22 : 0.10;
               const canRandomVillage = villageStopCooldownEvents <= 0 && heroHp < maxHp * 0.85;
               const roll = Math.random();
               if (needHeal) {
                 phase = 'village_stop';
                 phaseTimer = 0;
                 villageStopCooldownEvents = 5;
+                fountainStopCooldownEvents = Math.max(0, fountainStopCooldownEvents - 1);
                 villageAnchorX = LOGICAL_W + 170;
                 latestLogTh = '🏡 เจอหมู่บ้านข้างทาง! กำลังแวะพักเติมพลัง...';
                 latestLogEn = '🏡 Spotted a roadside village! Stopping to rest...';
@@ -2152,6 +2155,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               } else if (sessionBossOutcome === 'won' && roll < 0.7) {
                 // Post-Boss Victory Patrol: discover roadside Treasure/Shrine/Merchant Loot Assets!
                 villageStopCooldownEvents = Math.max(0, villageStopCooldownEvents - 1);
+                fountainStopCooldownEvents = Math.max(0, fountainStopCooldownEvents - 1);
                 activeLootDef = LOOT_ASSETS[Math.floor(Math.random() * LOOT_ASSETS.length)];
                 lootPropKind = activeLootDef.prop;
                 lootTitleTh = activeLootDef.th;
@@ -2164,6 +2168,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 pushHud();
               } else if (roll < fountainChance) {
                 villageStopCooldownEvents = Math.max(0, villageStopCooldownEvents - 1);
+                fountainStopCooldownEvents = 3;
                 phase = 'fountain_rest';
                 phaseTimer = 0;
                 fountainX = LOGICAL_W + 60;
@@ -2174,6 +2179,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 phase = 'village_stop';
                 phaseTimer = 0;
                 villageStopCooldownEvents = 5;
+                fountainStopCooldownEvents = Math.max(0, fountainStopCooldownEvents - 1);
                 villageAnchorX = LOGICAL_W + 170;
                 latestLogTh = '🏡 เจอหมู่บ้านข้างทาง! กำลังแวะพักเติมพลัง...';
                 latestLogEn = '🏡 Spotted a roadside village! Stopping to rest...';
@@ -2181,6 +2187,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               } else if (sessionBossOutcome === 'won') {
                 // Peaceful patrol after winning: pick another loot asset instead of heavy combat
                 villageStopCooldownEvents = Math.max(0, villageStopCooldownEvents - 1);
+                fountainStopCooldownEvents = Math.max(0, fountainStopCooldownEvents - 1);
                 activeLootDef = LOOT_ASSETS[Math.floor(Math.random() * LOOT_ASSETS.length)];
                 lootPropKind = activeLootDef.prop;
                 lootTitleTh = activeLootDef.th;
@@ -2193,6 +2200,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 pushHud();
               } else {
                 villageStopCooldownEvents = Math.max(0, villageStopCooldownEvents - 1);
+                fountainStopCooldownEvents = Math.max(0, fountainStopCooldownEvents - 1);
                 pickRoadsideMonster();
                 phase = 'skirmish';
                 phaseTimer = 0;

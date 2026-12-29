@@ -9,12 +9,11 @@ import {
 import { ARMORY_ITEMS, ARMORY_SETS, POTIONS } from '../data/gameData';
 import { getActiveThemedSetBonus, getClassDisplayInfo, getEquippedItems, isItemUnlocked } from '../engine/gameLogic';
 import { localizeArmoryItem, localizePotion, tExpansion, tx } from '../i18n/translations';
-import type { AppLanguage, ArmoryItem, GameState, ItemSlot, MageClassId, PetId, PotionId, TalentId } from '../types/game';
+import type { AppLanguage, ArmoryItem, GameState, ItemSlot, MageClassId, PetId, PotionId } from '../types/game';
 import { JobPartyPanel, PetsPanel } from './ExpansionPanels';
 import { HeroSprite32Avatar } from './HeroSprite32Avatar';
 import { Icon } from './Icon';
 import { RpgItemIcon } from './RpgItemIcon';
-import { SkillTreePanel } from './SkillTreePanel';
 
 interface ArmoryViewProps {
   state: GameState;
@@ -24,16 +23,6 @@ interface ArmoryViewProps {
   onUnlockOrEquipPet: (petId: PetId) => void;
   onBuyPotion: (id: PotionId) => void;
   onDrinkInstantPotion: (id: PotionId) => void;
-  onUpgradeTalent: (id: TalentId) => void;
-  onResetTalents: () => void;
-  onToggleArcaneKeystone: (keystoneId: import('../types/game').ArcaneKeystoneId) => void;
-  onUpgradeNeutralNode: (nodeId: string) => void;
-  onToggleNeutralKeystone: (keystoneId: 'overload' | 'blood_pact' | 'polymath') => void;
-  onResetNeutralTree: () => void;
-  onSelectSpellSlot: (slot: import('../types/game').SpellSlot) => void;
-  onToggleSupportSlot: (slot: import('../types/game').NeutralSpellId) => void;
-  onCycleSpellGambit: (slot: import('../types/game').SpellSlot) => void;
-  timerRunning: boolean;
   onSwitchMainJob: (classId: MageClassId) => void;
   onSetSubClass: (classId: MageClassId | null) => void;
   onTogglePartyAlly: (classId: MageClassId) => void;
@@ -55,21 +44,11 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
   onUnlockOrEquipPet,
   onBuyPotion,
   onDrinkInstantPotion,
-  onUpgradeTalent,
-  onResetTalents,
-  onToggleArcaneKeystone,
-  onUpgradeNeutralNode,
-  onToggleNeutralKeystone,
-  onResetNeutralTree,
-  onSelectSpellSlot,
-  onToggleSupportSlot,
-  onCycleSpellGambit,
-  timerRunning,
   onSwitchMainJob,
   onSetSubClass,
   onTogglePartyAlly,
 }) => {
-  const [subTab, setSubTab] = useState<'gear' | 'jobs' | 'pets' | 'potions' | 'talents'>('gear');
+  const [subTab, setSubTab] = useState<'gear' | 'jobs' | 'pets' | 'potions'>('gear');
   const [slotFilter, setSlotFilter] = useState<ItemSlot | 'all'>('all');
   const [ownershipFilter, setOwnershipFilter] = useState<OwnershipFilter>('all');
 
@@ -200,13 +179,13 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
         </div>
       </header>
 
-      {/* Sub-Tabs (4 Tabs: Gear & Forge, Pets, Potions, Skill Tree) */}
-      <div className="segmented-bar" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}>
+      {/* Sub-Tabs (4 Tabs: Gear & Forge, Jobs & Party, Pets, Potions) */}
+      <div className="segmented-bar" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
         <button
           id="armoryTabGear"
           onClick={() => setSubTab('gear')}
           className={`segmented-btn ${subTab === 'gear' ? 'active' : ''}`}
-          style={{ fontSize: 10.5, padding: '7px 3px' }}
+          style={{ fontSize: 11, padding: '7px 4px' }}
         >
           {tx(lang, 'อุปกรณ์', 'Gear')}
         </button>
@@ -214,7 +193,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
           id="armoryTabJobs"
           onClick={() => setSubTab('jobs')}
           className={`segmented-btn ${subTab === 'jobs' ? 'active' : ''}`}
-          style={{ fontSize: 10.5, padding: '7px 3px' }}
+          style={{ fontSize: 11, padding: '7px 4px' }}
         >
           {tExpansion(lang, 'jobAndPartyTab')}
         </button>
@@ -222,7 +201,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
           id="armoryTabPets"
           onClick={() => setSubTab('pets')}
           className={`segmented-btn ${subTab === 'pets' ? 'active' : ''}`}
-          style={{ fontSize: 10.5, padding: '7px 3px' }}
+          style={{ fontSize: 11, padding: '7px 4px' }}
         >
           {tx(lang, `สัตว์เลี้ยง`, `Pets`)} ({PETS_CATALOG.length})
         </button>
@@ -230,33 +209,9 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
           id="armoryTabPotions"
           onClick={() => setSubTab('potions')}
           className={`segmented-btn ${subTab === 'potions' ? 'active' : ''}`}
-          style={{ fontSize: 10.5, padding: '7px 3px' }}
+          style={{ fontSize: 11, padding: '7px 4px' }}
         >
           {tx(lang, 'น้ำยา', 'Potions')}
-        </button>
-        <button
-          id="armoryTabTalents"
-          onClick={() => setSubTab('talents')}
-          className={`segmented-btn ${subTab === 'talents' ? 'active' : ''}`}
-          style={{ fontSize: 10.5, padding: '7px 3px', position: 'relative' }}
-        >
-          {tx(lang, 'สกิลทรี', 'Skills')}
-          {state.skillPoints > 0 && (
-            <span
-              className="tabular-nums"
-              style={{
-                marginLeft: 3,
-                padding: '0 4px',
-                borderRadius: 999,
-                background: 'var(--chip-gold-active-bg)',
-                color: 'var(--chip-gold-active-text)',
-                fontSize: 9.5,
-                fontWeight: 900,
-              }}
-            >
-              {state.skillPoints}
-            </span>
-          )}
         </button>
       </div>
 
@@ -923,24 +878,6 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
             );
           })}
         </section>
-      )}
-
-      {/* SKILL TREE TAB (16-Node Arcane Skill Tree + 32-Node Neutral Magic Tree) */}
-      {subTab === 'talents' && (
-        <SkillTreePanel
-          state={state}
-          lang={lang}
-          onUpgradeTalent={onUpgradeTalent}
-          onResetTalents={onResetTalents}
-          onToggleArcaneKeystone={onToggleArcaneKeystone}
-          onUpgradeNeutralNode={onUpgradeNeutralNode}
-          onToggleNeutralKeystone={onToggleNeutralKeystone}
-          onResetNeutralTree={onResetNeutralTree}
-          onSelectSpellSlot={onSelectSpellSlot}
-          onToggleSupportSlot={onToggleSupportSlot}
-          onCycleSpellGambit={onCycleSpellGambit}
-          timerRunning={timerRunning}
-        />
       )}
     </div>
   );

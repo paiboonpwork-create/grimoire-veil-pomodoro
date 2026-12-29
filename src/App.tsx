@@ -10,7 +10,7 @@ import { Icon } from './components/Icon';
 import { JourneyView } from './components/JourneyView';
 import { BreakTimeEventModal, ClassModal, ConfirmModal, CustomMinModal, EvolutionModal, ResultModal } from './components/Modals';
 import type { RoadsideRewardEvent } from './components/PixelBattleCanvas';
-import { ProfileView } from './components/ProfileView';
+import { ProfileView, type ProfileTab } from './components/ProfileView';
 import { QuickJotSheet } from './components/QuickJotSheet';
 import {
   getDueCards,
@@ -161,6 +161,7 @@ export function App() {
   const [state, setState] = useState<GameState>(() => loadGameState());
   const [customTracks, setCustomTracks] = useState<CustomAudioTrack[]>(() => customAudioStore.getAllTracks());
   const [activeTab, setActiveTab] = useState<TabId>('home');
+  const [requestedProfileTab, setRequestedProfileTab] = useState<{ tab: ProfileTab; key: number } | null>(null);
   const [timerMode, setTimerMode] = useState<TimerMode>(() => state.activeTimer?.mode || 'focus');
   const [remainingSeconds, setRemainingSeconds] = useState<number>(() => {
     const t = state.activeTimer;
@@ -2801,6 +2802,10 @@ export function App() {
             state={state}
             timerRunning={timerRunning}
             onNavigate={navigateToTab}
+            onOpenSkillTrees={() => {
+              setRequestedProfileTab({ tab: 'skills', key: Date.now() });
+              navigateToTab('profile');
+            }}
             onOpenClassModal={() => {
               setClassModalAllowClose(true);
               setClassModalOpen(true);
@@ -2905,16 +2910,6 @@ export function App() {
             onUnlockOrEquipPet={handleUnlockOrEquipPet}
             onBuyPotion={handleBuyPotion}
             onDrinkInstantPotion={handleDrinkInstantPotion}
-            onUpgradeTalent={handleUpgradeTalent}
-            onResetTalents={handleResetTalents}
-            onToggleArcaneKeystone={handleToggleArcaneKeystone}
-            onUpgradeNeutralNode={handleUpgradeNeutralNode}
-            onToggleNeutralKeystone={handleToggleNeutralKeystone}
-            onResetNeutralTree={handleResetNeutralTree}
-            onSelectSpellSlot={handleSelectSpellSlot}
-            onToggleSupportSlot={handleToggleSupportSlot}
-            onCycleSpellGambit={handleCycleSpellGambit}
-            timerRunning={timerRunning}
             onSwitchMainJob={handleSwitchMainJob}
             onSetSubClass={handleSetSubClass}
             onTogglePartyAlly={handleTogglePartyAlly}
@@ -2926,6 +2921,7 @@ export function App() {
             state={state}
             customTracks={customTracks}
             ambientPreviewing={ambientPreviewing}
+            requestedTab={requestedProfileTab}
             onUpdateProfile={(patch) => {
               const nextLang: AppLanguage = patch.language || lang;
               setState((prev) => ({ ...prev, ...patch }));
@@ -2972,6 +2968,16 @@ export function App() {
             onExportSave={handleExportSave}
             onImportSave={handleImportSave}
             onResetProgress={handleResetProgress}
+            onUpgradeTalent={handleUpgradeTalent}
+            onResetTalents={handleResetTalents}
+            onToggleArcaneKeystone={handleToggleArcaneKeystone}
+            onUpgradeNeutralNode={handleUpgradeNeutralNode}
+            onToggleNeutralKeystone={handleToggleNeutralKeystone}
+            onResetNeutralTree={handleResetNeutralTree}
+            onSelectSpellSlot={handleSelectSpellSlot}
+            onToggleSupportSlot={handleToggleSupportSlot}
+            onCycleSpellGambit={handleCycleSpellGambit}
+            timerRunning={timerRunning}
           />
         )}
       </main>
@@ -2983,8 +2989,7 @@ export function App() {
             const active = activeTab === t.id;
             const showDot =
               (t.id === 'focus' && timerRunning) ||
-              (t.id === 'armory' && state.skillPoints > 0) ||
-              (t.id === 'profile' && canEvolveNow);
+              (t.id === 'profile' && (canEvolveNow || state.skillPoints > 0));
             return (
               <button
                 key={t.id}

@@ -20,6 +20,7 @@ interface HomeViewProps {
   state: GameState;
   timerRunning: boolean;
   onNavigate: (tab: TabId) => void;
+  onOpenSkillTrees: () => void;
   onOpenClassModal: () => void;
   onPromoteClass: () => void;
   onClaimQuest: (questId: string) => void;
@@ -33,6 +34,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   state,
   timerRunning,
   onNavigate,
+  onOpenSkillTrees,
   onOpenClassModal,
   onPromoteClass,
   onClaimQuest,
@@ -151,7 +153,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </h2>
               {state.skillPoints > 0 && (
                 <button
-                  onClick={() => onNavigate('armory')}
+                  onClick={onOpenSkillTrees}
                   style={{
                     padding: '1px 7px',
                     borderRadius: 999,
@@ -330,6 +332,83 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </button>
         ) : null}
       </section>
+
+      {/* Quick Skill Trees & Class Path A/B Shortcut Card */}
+      {(() => {
+        const curChoice = state.rankSkillChoices?.[cls.id];
+        const r1 = (curChoice?.rank1 || 'a').toUpperCase();
+        const r2 = (curChoice?.rank2 || 'a').toUpperCase();
+        const r3 = (curChoice?.rank3 || 'a').toUpperCase();
+        const pathSummary =
+          classInfo.rank >= 3
+            ? `R1:${r1} · R2:${r2} · R3:${r3}`
+            : classInfo.rank >= 2
+              ? `R1:${r1} · R2:${r2}`
+              : `Rank I: ${tx(lang, `สาย ${r1}`, `Path ${r1}`)}`;
+        return (
+          <button
+            id="homeOpenSkillTreesBtn"
+            onClick={onOpenSkillTrees}
+            className="surface-card"
+            style={{
+              width: '100%',
+              padding: '10px 12px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              textAlign: 'left',
+              borderColor: state.skillPoints > 0 ? 'var(--chip-gold-border)' : 'var(--border-subtle)',
+              background: state.skillPoints > 0 ? 'var(--chip-gold-bg)' : 'var(--bg-surface)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0, flex: 1 }}>
+              <div
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 10,
+                  background: 'var(--bg-inset)',
+                  border: '1px solid var(--chip-gold-border)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'var(--text-gold-accent)',
+                  flexShrink: 0,
+                }}
+              >
+                <Icon name="wand-2" size={16} />
+              </div>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-main)' }}>
+                  {tx(lang, '🌳 ตั้งค่าสกิล & ผังสกิลทรี', '🌳 Skill Trees & Class Paths')}
+                </div>
+                <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {tx(lang, `อาชีพ A/B (${pathSummary}) · เวทย์กลาง · อาเคน`, `Class A/B (${pathSummary}) · Neutral · Arcane`)}
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+              {state.skillPoints > 0 && (
+                <span
+                  className="tabular-nums"
+                  style={{
+                    padding: '2px 7px',
+                    borderRadius: 999,
+                    background: 'var(--chip-gold-active-bg)',
+                    color: 'var(--chip-gold-active-text)',
+                    fontSize: 10,
+                    fontWeight: 900,
+                  }}
+                >
+                  +{state.skillPoints} SP
+                </span>
+              )}
+              <Icon name="chevron-right" size={15} style={{ color: 'var(--text-gold-accent)' }} />
+            </div>
+          </button>
+        );
+      })()}
 
       {/* Compact 3-Stat Strip (Today Focus · Streak · Shards) */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
