@@ -1203,194 +1203,194 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 </button>
               </div>
 
-              {/* Spell 2: Rank II Active Spell */}
-              <div
-                className="surface-inset"
-                style={{
-                  padding: '8px 10px',
-                  background: isSlotArmed('rank2') ? 'rgba(139, 92, 246, 0.16)' : 'var(--bg-inset)',
-                  borderColor: isSlotArmed('rank2') ? 'rgba(167, 139, 250, 0.6)' : 'var(--border-subtle)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                }}
-              >
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: rank2Unlocked ? '#a78bfa' : 'var(--text-muted)' }}>
-                      {rank2ActiveLoc.name}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: 9,
-                        fontWeight: 800,
-                        padding: '1px 6px',
-                        borderRadius: 99,
-                        background: rank2Unlocked ? 'rgba(139, 92, 246, 0.18)' : 'var(--chip-muted-bg)',
-                        color: rank2Unlocked ? '#c4b5fd' : 'var(--text-muted)',
-                      }}
-                    >
-                      RANK II
-                    </span>
-                  </div>
-                  <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>{rank2ActiveLoc.desc}</div>
-                </div>
-                <button
-                  id="toggleRank2SpellBtn"
-                  disabled={timerRunning || !canCastRank2}
-                  onClick={() => onSelectSpellSlot('rank2')}
+              {/* Spell 2: Rank II Active Spell (only shown once unlocked) */}
+              {rank2Unlocked && (
+                <div
+                  className="surface-inset"
                   style={{
-                    padding: '6px 11px',
-                    borderRadius: 9,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    flexShrink: 0,
-                    background: isSlotArmed('rank2')
-                      ? '#7c3aed'
-                      : canCastRank2
-                        ? 'rgba(139, 92, 246, 0.2)'
-                        : 'var(--chip-muted-bg)',
-                    color: isSlotArmed('rank2')
-                      ? '#ffffff'
-                      : canCastRank2
-                        ? '#c4b5fd'
-                        : 'var(--text-muted)',
+                    padding: '8px 10px',
+                    background: isSlotArmed('rank2') ? 'rgba(139, 92, 246, 0.16)' : 'var(--bg-inset)',
+                    borderColor: isSlotArmed('rank2') ? 'rgba(167, 139, 250, 0.6)' : 'var(--border-subtle)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
                   }}
                 >
-                  {!rank2Unlocked
-                    ? 'Rank II'
-                    : isSlotArmed('rank2')
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: '#a78bfa' }}>
+                        {rank2ActiveLoc.name}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 9,
+                          fontWeight: 800,
+                          padding: '1px 6px',
+                          borderRadius: 99,
+                          background: 'rgba(139, 92, 246, 0.18)',
+                          color: '#c4b5fd',
+                        }}
+                      >
+                        RANK II
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>{rank2ActiveLoc.desc}</div>
+                  </div>
+                  <button
+                    id="toggleRank2SpellBtn"
+                    disabled={timerRunning || !canCastRank2}
+                    onClick={() => onSelectSpellSlot('rank2')}
+                    style={{
+                      padding: '6px 11px',
+                      borderRadius: 9,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      flexShrink: 0,
+                      background: isSlotArmed('rank2')
+                        ? '#7c3aed'
+                        : canCastRank2
+                          ? 'rgba(139, 92, 246, 0.2)'
+                          : 'var(--chip-muted-bg)',
+                      color: isSlotArmed('rank2')
+                        ? '#ffffff'
+                        : canCastRank2
+                          ? '#c4b5fd'
+                          : 'var(--text-muted)',
+                    }}
+                  >
+                    {isSlotArmed('rank2')
                       ? tx(lang, '✦ พร้อมร่าย', '✦ Armed')
                       : `${rank2Cost} MP`}
-                </button>
-              </div>
-
-              {/* Spell 3: Ultimate */}
-              <div
-                className="surface-inset"
-                style={{
-                  padding: '8px 10px',
-                  background: isSlotArmed('ultimate') ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
-                  borderColor: isSlotArmed('ultimate') ? 'var(--chip-gold-border)' : 'var(--border-subtle)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                }}
-              >
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: ultUnlocked ? 'var(--text-gold-accent)' : 'var(--text-muted)' }}>
-                      {cls.ultimateSpell.name}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: 9,
-                        fontWeight: 800,
-                        padding: '1px 6px',
-                        borderRadius: 99,
-                        background: ultUnlocked ? 'var(--chip-gold-bg)' : 'var(--chip-muted-bg)',
-                        color: ultUnlocked ? 'var(--chip-gold-text)' : 'var(--text-muted)',
-                      }}
-                    >
-                      ULT Lv.{cls.ultimateSpell.unlockLevel}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>{cls.ultimateSpell.desc}</div>
+                  </button>
                 </div>
-                <button
-                  id="toggleUltimateSpellBtn"
-                  disabled={timerRunning || !canCastUlt}
-                  onClick={() => onSelectSpellSlot('ultimate')}
+              )}
+
+              {/* Spell 3: Ultimate (only shown once unlocked) */}
+              {ultUnlocked && (
+                <div
+                  className="surface-inset"
                   style={{
-                    padding: '6px 11px',
-                    borderRadius: 9,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    flexShrink: 0,
-                    background: isSlotArmed('ultimate')
-                      ? 'var(--chip-gold-active-bg)'
-                      : canCastUlt
-                        ? 'var(--chip-gold-bg)'
-                        : 'var(--chip-muted-bg)',
-                    color: isSlotArmed('ultimate')
-                      ? 'var(--chip-gold-active-text)'
-                      : canCastUlt
-                        ? 'var(--chip-gold-text)'
-                        : 'var(--text-muted)',
+                    padding: '8px 10px',
+                    background: isSlotArmed('ultimate') ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
+                    borderColor: isSlotArmed('ultimate') ? 'var(--chip-gold-border)' : 'var(--border-subtle)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
                   }}
                 >
-                  {!ultUnlocked
-                    ? `Lv.${cls.ultimateSpell.unlockLevel}`
-                    : isSlotArmed('ultimate')
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-gold-accent)' }}>
+                        {cls.ultimateSpell.name}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 9,
+                          fontWeight: 800,
+                          padding: '1px 6px',
+                          borderRadius: 99,
+                          background: 'var(--chip-gold-bg)',
+                          color: 'var(--chip-gold-text)',
+                        }}
+                      >
+                        ULT Lv.{cls.ultimateSpell.unlockLevel}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>{cls.ultimateSpell.desc}</div>
+                  </div>
+                  <button
+                    id="toggleUltimateSpellBtn"
+                    disabled={timerRunning || !canCastUlt}
+                    onClick={() => onSelectSpellSlot('ultimate')}
+                    style={{
+                      padding: '6px 11px',
+                      borderRadius: 9,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      flexShrink: 0,
+                      background: isSlotArmed('ultimate')
+                        ? 'var(--chip-gold-active-bg)'
+                        : canCastUlt
+                          ? 'var(--chip-gold-bg)'
+                          : 'var(--chip-muted-bg)',
+                      color: isSlotArmed('ultimate')
+                        ? 'var(--chip-gold-active-text)'
+                        : canCastUlt
+                          ? 'var(--chip-gold-text)'
+                          : 'var(--text-muted)',
+                    }}
+                  >
+                    {isSlotArmed('ultimate')
                       ? tx(lang, '✦ ไม้ตายพร้อม', '✦ Ult Ready')
                       : `${ultCost} MP`}
-                </button>
-              </div>
-
-              {/* Spell 4: Rank III Ascended Mythic Spell */}
-              <div
-                className="surface-inset"
-                style={{
-                  padding: '8px 10px',
-                  background: isSlotArmed('rank3') ? 'rgba(245, 158, 11, 0.18)' : 'var(--bg-inset)',
-                  borderColor: isSlotArmed('rank3') ? '#f59e0b' : 'var(--border-subtle)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                }}
-              >
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: rank3Unlocked ? '#f59e0b' : 'var(--text-muted)' }}>
-                      👑 {rank3ActiveLoc.name}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: 9,
-                        fontWeight: 800,
-                        padding: '1px 6px',
-                        borderRadius: 99,
-                        background: rank3Unlocked ? 'rgba(245, 158, 11, 0.2)' : 'var(--chip-muted-bg)',
-                        color: rank3Unlocked ? '#fbbf24' : 'var(--text-muted)',
-                      }}
-                    >
-                      RANK III · ASCENDED
-                    </span>
-                  </div>
-                  <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>{rank3ActiveLoc.desc}</div>
+                  </button>
                 </div>
-                <button
-                  id="toggleRank3SpellBtn"
-                  disabled={timerRunning || !canCastRank3}
-                  onClick={() => onSelectSpellSlot('rank3')}
+              )}
+
+              {/* Spell 4: Rank III Ascended Mythic Spell (only shown once unlocked) */}
+              {rank3Unlocked && (
+                <div
+                  className="surface-inset"
                   style={{
-                    padding: '6px 11px',
-                    borderRadius: 9,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    flexShrink: 0,
-                    background: isSlotArmed('rank3')
-                      ? 'linear-gradient(135deg, #f59e0b, #ea580c)'
-                      : canCastRank3
-                        ? 'rgba(245, 158, 11, 0.2)'
-                        : 'var(--chip-muted-bg)',
-                    color: isSlotArmed('rank3')
-                      ? '#ffffff'
-                      : canCastRank3
-                        ? '#fbbf24'
-                        : 'var(--text-muted)',
+                    padding: '8px 10px',
+                    background: isSlotArmed('rank3') ? 'rgba(245, 158, 11, 0.18)' : 'var(--bg-inset)',
+                    borderColor: isSlotArmed('rank3') ? '#f59e0b' : 'var(--border-subtle)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
                   }}
                 >
-                  {!rank3Unlocked
-                    ? 'Rank III'
-                    : isSlotArmed('rank3')
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>
+                        👑 {rank3ActiveLoc.name}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 9,
+                          fontWeight: 800,
+                          padding: '1px 6px',
+                          borderRadius: 99,
+                          background: 'rgba(245, 158, 11, 0.2)',
+                          color: '#fbbf24',
+                        }}
+                      >
+                        RANK III · ASCENDED
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>{rank3ActiveLoc.desc}</div>
+                  </div>
+                  <button
+                    id="toggleRank3SpellBtn"
+                    disabled={timerRunning || !canCastRank3}
+                    onClick={() => onSelectSpellSlot('rank3')}
+                    style={{
+                      padding: '6px 11px',
+                      borderRadius: 9,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      flexShrink: 0,
+                      background: isSlotArmed('rank3')
+                        ? 'linear-gradient(135deg, #f59e0b, #ea580c)'
+                        : canCastRank3
+                          ? 'rgba(245, 158, 11, 0.2)'
+                          : 'var(--chip-muted-bg)',
+                      color: isSlotArmed('rank3')
+                        ? '#ffffff'
+                        : canCastRank3
+                          ? '#fbbf24'
+                          : 'var(--text-muted)',
+                    }}
+                  >
+                    {isSlotArmed('rank3')
                       ? tx(lang, '👑 มหาเวทย์พร้อม', '👑 Mythic Ready')
                       : `${rank3Cost} MP`}
-                </button>
-              </div>
+                  </button>
+                </div>
+              )}
 
               {/* Armed Spells Gambit Trigger Strip (1-tap per-spell Auto-Cast rule!) */}
               {(armedSlots.length > 0 || (state.armedSupportSlots || []).length > 0) && (
@@ -1454,185 +1454,176 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 </div>
               )}
 
-              {/* Dedicated Auto-Support / Gambit Slots (2 Slots — separate from 3 Attack Slots!) */}
-              <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ fontSize: 10.5, fontWeight: 800, color: '#34d399', letterSpacing: '0.04em', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 5 }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                    <Icon name="shield" size={12} />
-                    <span>{tx(lang, 'ช่องสนับสนุนอัตโนมัติ (ไม่กินช่องโจมตี)', 'Auto-Support Slots (Separate from Attack)')}</span>
-                  </span>
-                  <span className="tabular-nums" style={{ fontSize: 10, color: '#6ee7b7' }}>
-                    {(state.armedSupportSlots || []).length}/{MAX_SUPPORT_SPELLS}
-                  </span>
-                </div>
-                {(() => {
-                  const supportCandidates = NEUTRAL_SPELLS.filter(
-                    (ns) => isNeutralSupportSpell(ns.id) && getNeutralNodeRank(state, ns.id) >= 1
-                  );
-                  if (supportCandidates.length === 0) {
-                    return (
-                      <div className="surface-inset" style={{ padding: '7px 10px', fontSize: 10, color: 'var(--text-muted)' }}>
-                        {tx(
-                          lang,
-                          'ปลดล็อกสกิลสายพิทักษ์/กลยุทธ์ในผังเวทย์กลาง 32 โหนด (แท็บคลังแสง → สกิลทรี) เพื่อติดตั้งฮีล/โล่/บัฟอัตโนมัติฟรี 2 ช่อง!',
-                          'Unlock Sustain/Tactician spells in the 32-Node Neutral Tree (Armory → Skills) to equip 2 free Auto-Support slots!'
-                        )}
-                      </div>
-                    );
-                  }
-                  return supportCandidates.map((ns) => {
-                    const armedSup = (state.armedSupportSlots || []).includes(ns.id);
-                    const gambit = getGambitOption(state.spellGambits?.[ns.id]);
-                    return (
-                      <div
-                        key={ns.id}
-                        className="surface-inset"
-                        style={{
-                          padding: '8px 10px',
-                          background: armedSup ? 'rgba(16, 185, 129, 0.16)' : 'var(--bg-inset)',
-                          borderColor: armedSup ? 'rgba(52, 211, 153, 0.65)' : 'var(--border-subtle)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 8,
-                        }}
-                      >
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                            <span style={{ fontSize: 12, fontWeight: 700, color: ns.accent }}>
-                              {ns.emoji} {lang === 'en' ? ns.enName : ns.thName}
-                            </span>
-                            <span style={{ fontSize: 9, fontWeight: 800, color: '#7dd3fc' }}>{ns.manaCost} MP</span>
+              {/* Dedicated Auto-Support / Gambit Slots (only shown once at least 1 support spell is learned) */}
+              {(() => {
+                const supportCandidates = NEUTRAL_SPELLS.filter(
+                  (ns) => isNeutralSupportSpell(ns.id) && getNeutralNodeRank(state, ns.id) >= 1
+                );
+                if (supportCandidates.length === 0) return null;
+                return (
+                  <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ fontSize: 10.5, fontWeight: 800, color: '#34d399', letterSpacing: '0.04em', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 5 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <Icon name="shield" size={12} />
+                        <span>{tx(lang, 'ช่องสนับสนุนอัตโนมัติ (ไม่กินช่องโจมตี)', 'Auto-Support Slots (Separate from Attack)')}</span>
+                      </span>
+                      <span className="tabular-nums" style={{ fontSize: 10, color: '#6ee7b7' }}>
+                        {(state.armedSupportSlots || []).length}/{MAX_SUPPORT_SPELLS}
+                      </span>
+                    </div>
+                    {supportCandidates.map((ns) => {
+                      const armedSup = (state.armedSupportSlots || []).includes(ns.id);
+                      const gambit = getGambitOption(state.spellGambits?.[ns.id]);
+                      return (
+                        <div
+                          key={ns.id}
+                          className="surface-inset"
+                          style={{
+                            padding: '8px 10px',
+                            background: armedSup ? 'rgba(16, 185, 129, 0.16)' : 'var(--bg-inset)',
+                            borderColor: armedSup ? 'rgba(52, 211, 153, 0.65)' : 'var(--border-subtle)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                          }}
+                        >
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                              <span style={{ fontSize: 12, fontWeight: 700, color: ns.accent }}>
+                                {ns.emoji} {lang === 'en' ? ns.enName : ns.thName}
+                              </span>
+                              <span style={{ fontSize: 9, fontWeight: 800, color: '#7dd3fc' }}>{ns.manaCost} MP</span>
+                            </div>
+                            <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>
+                              {lang === 'en' ? ns.enEffect : ns.thEffect}
+                            </div>
                           </div>
-                          <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>
-                            {lang === 'en' ? ns.enEffect : ns.thEffect}
-                          </div>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
-                          {armedSup && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+                            {armedSup && (
+                              <button
+                                disabled={timerRunning}
+                                onClick={() => onCycleSpellGambit(ns.id)}
+                                style={{
+                                  padding: '5px 7px',
+                                  borderRadius: 8,
+                                  fontSize: 9.5,
+                                  fontWeight: 800,
+                                  background: 'var(--bg-card)',
+                                  border: '1px solid var(--border-gold)',
+                                  color: 'var(--text-gold-accent)',
+                                }}
+                              >
+                                {gambit.emoji}
+                              </button>
+                            )}
                             <button
+                              id={`toggleSupport_${ns.id}`}
                               disabled={timerRunning}
-                              onClick={() => onCycleSpellGambit(ns.id)}
+                              onClick={() => onToggleSupportSlot(ns.id)}
                               style={{
-                                padding: '5px 7px',
-                                borderRadius: 8,
-                                fontSize: 9.5,
-                                fontWeight: 800,
-                                background: 'var(--bg-card)',
-                                border: '1px solid var(--border-gold)',
-                                color: 'var(--text-gold-accent)',
+                                padding: '6px 10px',
+                                borderRadius: 9,
+                                fontSize: 10.5,
+                                fontWeight: 700,
+                                background: armedSup ? '#059669' : 'rgba(16, 185, 129, 0.18)',
+                                color: armedSup ? '#ffffff' : '#6ee7b7',
                               }}
                             >
-                              {gambit.emoji}
+                              {armedSup ? tx(lang, '✓ สนับสนุน', '✓ Active') : tx(lang, '+ ใส่ช่อง', '+ Equip')}
                             </button>
-                          )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
+              {/* Universal Neutral Magic Attack Spells (only shown once learned via Skill Tree) */}
+              {(() => {
+                const learnedNeutralAttacks = NEUTRAL_SPELLS.filter(
+                  (ns) => !isNeutralSupportSpell(ns.id) && getNeutralNodeRank(state, ns.id) >= 1
+                );
+                if (learnedNeutralAttacks.length === 0) return null;
+                return (
+                  <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ fontSize: 10.5, fontWeight: 800, color: '#38bdf8', letterSpacing: '0.04em', display: 'flex', alignItems: 'center', gap: 5 }}>
+                      <Icon name="zap" size={12} />
+                      <span>{tx(lang, 'เวทย์กลางสายโจมตี (ช่องโจมตี 3 ช่อง · ทุกอาชีพใช้ได้)', 'Neutral Attack Magic (3 Attack Slots · All Classes)')}</span>
+                    </div>
+                    {learnedNeutralAttacks.map((ns) => {
+                      const armed = isSlotArmed(ns.id);
+                      const liveNsCost = getLiveCastManaCost(cls, ns.id, state.level, classInfo.rank, state.activeNeutralKeystone);
+                      const canCast = armed || canAddSlot(state.activeNeutralKeystone === 'blood_pact' ? 0 : liveNsCost);
+                      return (
+                        <div
+                          key={ns.id}
+                          className="surface-inset"
+                          style={{
+                            padding: '8px 10px',
+                            background: armed ? 'rgba(56, 189, 248, 0.16)' : 'var(--bg-inset)',
+                            borderColor: armed ? 'rgba(125, 211, 252, 0.65)' : 'var(--border-subtle)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 10,
+                          }}
+                        >
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                              <span style={{ fontSize: 12, fontWeight: 700, color: ns.accent }}>
+                                {ns.emoji} {lang === 'en' ? ns.enName : ns.thName}
+                              </span>
+                              <span
+                                style={{
+                                  fontSize: 9,
+                                  fontWeight: 800,
+                                  padding: '1px 6px',
+                                  borderRadius: 99,
+                                  background: 'rgba(56, 189, 248, 0.18)',
+                                  color: '#7dd3fc',
+                                }}
+                              >
+                                {ns.manaCost} MP
+                              </span>
+                            </div>
+                            <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>
+                              {lang === 'en' ? ns.enEffect : ns.thEffect}
+                            </div>
+                          </div>
                           <button
-                            id={`toggleSupport_${ns.id}`}
-                            disabled={timerRunning}
-                            onClick={() => onToggleSupportSlot(ns.id)}
+                            id={`toggleSpell_${ns.id}`}
+                            disabled={timerRunning || !canCast}
+                            onClick={() => onSelectSpellSlot(ns.id)}
                             style={{
-                              padding: '6px 10px',
+                              padding: '6px 11px',
                               borderRadius: 9,
-                              fontSize: 10.5,
+                              fontSize: 11,
                               fontWeight: 700,
-                              background: armedSup ? '#059669' : 'rgba(16, 185, 129, 0.18)',
-                              color: armedSup ? '#ffffff' : '#6ee7b7',
+                              flexShrink: 0,
+                              background: armed
+                                ? '#0284c7'
+                                : canCast
+                                  ? 'rgba(56, 189, 248, 0.18)'
+                                  : 'var(--chip-muted-bg)',
+                              color: armed
+                                ? '#ffffff'
+                                : canCast
+                                  ? '#7dd3fc'
+                                  : 'var(--text-muted)',
                             }}
                           >
-                            {armedSup ? tx(lang, '✓ สนับสนุน', '✓ Active') : tx(lang, '+ ใส่ช่อง', '+ Equip')}
+                            {armed
+                              ? tx(lang, '⚡ เตรียมแล้ว', '⚡ Armed')
+                              : `${liveNsCost} MP`}
                           </button>
                         </div>
-                      </div>
-                    );
-                  });
-                })()}
-              </div>
-
-              {/* Universal Neutral Magic Attack Spells (Unlocked via Skill Tree) */}
-              <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ fontSize: 10.5, fontWeight: 800, color: '#38bdf8', letterSpacing: '0.04em', display: 'flex', alignItems: 'center', gap: 5 }}>
-                  <Icon name="zap" size={12} />
-                  <span>{tx(lang, 'เวทย์กลางสายโจมตี (ช่องโจมตี 3 ช่อง · ทุกอาชีพใช้ได้)', 'Neutral Attack Magic (3 Attack Slots · All Classes)')}</span>
-                </div>
-                {NEUTRAL_SPELLS.filter(
-                  (ns, idx) => !isNeutralSupportSpell(ns.id) && (getNeutralNodeRank(state, ns.id) >= 1 || idx < 4)
-                ).map((ns) => {
-                  const rank = getNeutralNodeRank(state, ns.id);
-                  const unlocked = rank >= 1;
-                  const armed = isSlotArmed(ns.id);
-                  const liveNsCost = getLiveCastManaCost(cls, ns.id, state.level, classInfo.rank, state.activeNeutralKeystone);
-                  const canCast =
-                    unlocked &&
-                    (armed || canAddSlot(state.activeNeutralKeystone === 'blood_pact' ? 0 : liveNsCost));
-                  return (
-                    <div
-                      key={ns.id}
-                      className="surface-inset"
-                      style={{
-                        padding: '8px 10px',
-                        background: armed ? 'rgba(56, 189, 248, 0.16)' : 'var(--bg-inset)',
-                        borderColor: armed ? 'rgba(125, 211, 252, 0.65)' : 'var(--border-subtle)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 10,
-                        opacity: unlocked ? 1 : 0.72,
-                      }}
-                    >
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 12, fontWeight: 700, color: unlocked ? ns.accent : 'var(--text-muted)' }}>
-                            {ns.emoji} {lang === 'en' ? ns.enName : ns.thName}
-                          </span>
-                          <span
-                            style={{
-                              fontSize: 9,
-                              fontWeight: 800,
-                              padding: '1px 6px',
-                              borderRadius: 99,
-                              background: unlocked ? 'rgba(56, 189, 248, 0.18)' : 'var(--chip-muted-bg)',
-                              color: unlocked ? '#7dd3fc' : 'var(--text-muted)',
-                            }}
-                          >
-                            {unlocked ? `${ns.manaCost} MP` : tx(lang, 'Skill Tree', 'Skill Tree')}
-                          </span>
-                        </div>
-                        <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>
-                          {lang === 'en' ? ns.enEffect : ns.thEffect}
-                        </div>
-                      </div>
-                      <button
-                        id={`toggleSpell_${ns.id}`}
-                        disabled={timerRunning || !canCast}
-                        onClick={() => onSelectSpellSlot(ns.id)}
-                        style={{
-                          padding: '6px 11px',
-                          borderRadius: 9,
-                          fontSize: 11,
-                          fontWeight: 700,
-                          flexShrink: 0,
-                          background: armed
-                            ? '#0284c7'
-                            : canCast
-                              ? 'rgba(56, 189, 248, 0.18)'
-                              : 'var(--chip-muted-bg)',
-                          color: armed
-                            ? '#ffffff'
-                            : canCast
-                              ? '#7dd3fc'
-                              : 'var(--text-muted)',
-                        }}
-                      >
-                        {!unlocked
-                          ? tx(lang, 'ล็อก', 'Locked')
-                          : armed
-                            ? tx(lang, '⚡ เตรียมแล้ว', '⚡ Armed')
-                            : `${liveNsCost} MP`}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </div>
           )}
         </section>
