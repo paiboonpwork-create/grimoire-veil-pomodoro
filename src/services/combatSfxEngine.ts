@@ -186,10 +186,291 @@ export function resolveProjectileSfxFamily(vfxKind: Pixel32VfxKind, customVfxKey
   }
 }
 
+export type CombatSfxSampleKey =
+  | `${CombatSfxFamily}_cast`
+  | `${CombatSfxFamily}_impact`
+  | 'crit_overlay'
+  | 'guard_block'
+  | 'mirror_reflect'
+  | 'hero_hurt'
+  | 'heal_chime'
+  | 'phoenix_revive';
+
+const STUDIO_SFX_FILES: Record<CombatSfxSampleKey, string> = {
+  fire_cast: 'sfx_fire_cast.mp3',
+  fire_impact: 'sfx_fire_impact.mp3',
+  ice_cast: 'sfx_ice_cast.mp3',
+  ice_impact: 'sfx_ice_impact.mp3',
+  lightning_cast: 'sfx_lightning_cast.mp3',
+  lightning_impact: 'sfx_lightning_impact.mp3',
+  water_cast: 'sfx_water_cast.mp3',
+  water_impact: 'sfx_water_impact.mp3',
+  earth_cast: 'sfx_earth_cast.mp3',
+  earth_impact: 'sfx_earth_impact.mp3',
+  slash_cast: 'sfx_slash_cast.mp3',
+  slash_impact: 'sfx_slash_impact.mp3',
+  arcane_cast: 'sfx_arcane_cast.mp3',
+  arcane_impact: 'sfx_arcane_impact.mp3',
+  void_cast: 'sfx_void_cast.mp3',
+  void_impact: 'sfx_void_impact.mp3',
+  holy_cast: 'sfx_holy_cast.mp3',
+  holy_impact: 'sfx_holy_impact.mp3',
+  nature_cast: 'sfx_nature_cast.mp3',
+  nature_impact: 'sfx_nature_impact.mp3',
+  sonic_cast: 'sfx_sonic_cast.mp3',
+  sonic_impact: 'sfx_sonic_impact.mp3',
+  chrono_cast: 'sfx_chrono_cast.mp3',
+  chrono_impact: 'sfx_chrono_impact.mp3',
+  crit_overlay: 'sfx_crit_overlay.mp3',
+  guard_block: 'sfx_guard_block.mp3',
+  mirror_reflect: 'sfx_mirror_reflect.mp3',
+  hero_hurt: 'sfx_hero_hurt.mp3',
+  heal_chime: 'sfx_heal_chime.mp3',
+  phoenix_revive: 'sfx_phoenix_revive.mp3',
+};
+
+function resolveStudioSfxUrl(filename: string): string {
+  const base = import.meta.env.BASE_URL || '/';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  return `${normalizedBase}audio/sfx/${filename}`;
+}
+
+export type CombatSfxLane = 'hero_cast' | 'hero_impact' | 'companion' | 'enemy' | 'reaction';
+
+interface ActiveVoice {
+  src: AudioBufferSourceNode;
+  gain: GainNode;
+  endAt: number;
+}
+
 export class CombatSfxSynthesizer {
   private noiseBuffer: AudioBuffer | null = null;
   private noiseCtx: AudioContext | null = null;
   private lastPlayTime: Record<string, number> = {};
+  private sampleCache: Map<CombatSfxSampleKey, AudioBuffer> = new Map();
+  private sampleCtx: AudioContext | null = null;
+  private loadingKeys: Set<CombatSfxSampleKey> = new Set();
+  private preloadStarted = false;
+
+  // Master Combat Bus (DynamicsCompressor + Master Gain) to prevent clipping/muddy overlap
+  private busCtx: AudioContext | null = null;
+  private masterBus: GainNode | null = null;
+  private activeLaneVoice: Partial<Record<CombatSfxLane, ActiveVoice>> = {};
+
+  private ensureMasterBus(ctx: AudioContext): AudioNode {
+    if (this.masterBus && this.busCtx === ctx) {
+      return this.masterBus;
+    }
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16;
+    comp.knee.value = 18;
+    comp.ratio.value = 5;
+    comp.attack.value = 0.004;
+    comp.release.value = 0.14;
+
+    const bus = ctx.createGain();
+    bus.gain.value = 0.92;
+    bus.connect(comp);
+    comp.connect(ctx.destination);
+
+    this.busCtx = ctx;
+    this.masterBus = bus;
+    this.activeLaneVoice = {};
+    return bus;
+  }
+
+  /**
+   * Smoothly fades out & stops any currently playing voice in the given lane
+   * so consecutive spells or Cast -> Impact transitions never overlap muddily.
+   */
+  private chokeLane(ctx: AudioContext, lane: CombatSfxLane, fadeSec = 0.055) {
+    const prev = this.activeLaneVoice[lane];
+    if (!prev) return;
+    delete this.activeLaneVoice[lane];
+    const now = ctx.currentTime;
+    if (now >= prev.endAt) return;
+    try {
+      prev.gain.gain.cancelScheduledValues(now);
+      prev.gain.gain.setValueAtTime(Math.max(0.0002, prev.gain.gain.value), now);
+      prev.gain.gain.exponentialRampToValueAtTime(0.0001, now + fadeSec);
+      prev.src.stop(now + fadeSec + 0.015);
+    } catch {
+      // Already stopped
+    }
+  }
+
+  /**
+   * Trims leading silence/pre-noise accurately and normalizes RMS loudness
+   * specifically over the first 0.9s active punch window (so long 3-8s reverb tails
+   * don't skew loudness normalization).
+   */
+  private trimAndNormalizeBuffer(ctx: AudioContext, decoded: AudioBuffer): AudioBuffer {
+    const sr = decoded.sampleRate;
+    const total = decoded.length;
+    const chCount = Math.min(2, decoded.numberOfChannels);
+    if (total < 64) return decoded;
+
+    const ch0 = decoded.getChannelData(0);
+    const ch1 = chCount > 1 ? decoded.getChannelData(1) : ch0;
+
+    // 1. Find real transient onset (skip leading silence / faint pre-roll up to 320ms)
+    const maxLeadTrim = Math.min(Math.floor(sr * 0.32), Math.floor(total * 0.35));
+    const leadThresh = 0.012;
+    let startIdx = 0;
+    while (startIdx < maxLeadTrim && Math.abs(ch0[startIdx]) < leadThresh && Math.abs(ch1[startIdx]) < leadThresh) {
+      startIdx++;
+    }
+    startIdx = Math.max(0, startIdx - Math.floor(sr * 0.004));
+
+    // 2. Cap stored buffer at 1.6s max (plenty for Phoenix Revive, trims wasteful 5-8s tails!)
+    const maxKeepSamples = Math.floor(sr * 1.6);
+    const rawEnd = Math.min(total - 1, startIdx + maxKeepSamples);
+    const tailThresh = 0.002;
+    let endIdx = rawEnd;
+    while (endIdx > startIdx + 64 && Math.abs(ch0[endIdx]) < tailThresh && Math.abs(ch1[endIdx]) < tailThresh) {
+      endIdx--;
+    }
+    endIdx = Math.min(rawEnd, endIdx + Math.floor(sr * 0.02));
+
+    const trimmedLen = endIdx - startIdx + 1;
+    if (trimmedLen < 64) return decoded;
+
+    // 3. Measure RMS over the active first 0.85s window so normalization is consistent
+    const rmsEnd = Math.min(endIdx, startIdx + Math.floor(sr * 0.85));
+    let sumSq = 0;
+    let peak = 0;
+    let counted = 0;
+    for (let i = startIdx; i <= rmsEnd; i += 2) {
+      const aL = Math.abs(ch0[i]);
+      const aR = Math.abs(ch1[i]);
+      if (aL > peak) peak = aL;
+      if (aR > peak) peak = aR;
+      sumSq += aL * aL + aR * aR;
+      counted += 2;
+    }
+    const rms = Math.sqrt(sumSq / Math.max(1, counted));
+    const targetRms = 0.145;
+    let gain = rms > 0.005 ? targetRms / rms : 1.0;
+    gain = Math.max(0.45, Math.min(2.0, gain));
+    if (peak * gain > 0.86) {
+      gain = 0.86 / Math.max(peak, 0.001);
+    }
+
+    const out = ctx.createBuffer(chCount, trimmedLen, sr);
+    const fadeOutLen = Math.min(Math.floor(sr * 0.04), Math.floor(trimmedLen * 0.2));
+    for (let ch = 0; ch < chCount; ch++) {
+      const src = ch === 0 ? ch0 : ch1;
+      const dest = out.getChannelData(ch);
+      for (let i = 0; i < trimmedLen; i++) {
+        let s = src[startIdx + i] * gain;
+        if (i >= trimmedLen - fadeOutLen) {
+          s *= (trimmedLen - i) / Math.max(1, fadeOutLen);
+        }
+        dest[i] = s;
+      }
+    }
+    return out;
+  }
+
+  private ensureSampleLoaded(ctx: AudioContext, key: CombatSfxSampleKey): AudioBuffer | null {
+    if (this.sampleCtx !== ctx) {
+      this.sampleCache.clear();
+      this.loadingKeys.clear();
+      this.preloadStarted = false;
+      this.sampleCtx = ctx;
+    }
+    const cached = this.sampleCache.get(key);
+    if (cached) return cached;
+    if (this.loadingKeys.has(key)) return null;
+
+    this.loadingKeys.add(key);
+    const url = resolveStudioSfxUrl(STUDIO_SFX_FILES[key]);
+    void fetch(url)
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((arr) => ctx.decodeAudioData(arr))
+      .then((decoded) => {
+        if (this.sampleCtx === ctx) {
+          this.sampleCache.set(key, this.trimAndNormalizeBuffer(ctx, decoded));
+        }
+      })
+      .catch(() => {
+        // Fallback to procedural Web Audio synthesis
+      })
+      .finally(() => {
+        this.loadingKeys.delete(key);
+      });
+    return null;
+  }
+
+  public preloadAll(ctx: AudioContext) {
+    if (this.sampleCtx !== ctx) {
+      this.sampleCache.clear();
+      this.loadingKeys.clear();
+      this.preloadStarted = false;
+      this.sampleCtx = ctx;
+    }
+    if (this.preloadStarted) return;
+    this.preloadStarted = true;
+    (Object.keys(STUDIO_SFX_FILES) as CombatSfxSampleKey[]).forEach((key) => {
+      this.ensureSampleLoaded(ctx, key);
+    });
+  }
+
+  private playSampleBuffer(
+    ctx: AudioContext,
+    key: CombatSfxSampleKey,
+    gainLevel: number,
+    options: {
+      lane?: CombatSfxLane;
+      maxDurationSec: number;
+      releaseSec?: number;
+      baseRate?: number;
+      rateJitter?: number;
+      startOffset?: number;
+    }
+  ): boolean {
+    const buf = this.ensureSampleLoaded(ctx, key);
+    if (!buf) return false;
+
+    const {
+      lane,
+      maxDurationSec,
+      releaseSec = 0.14,
+      baseRate = 1.0,
+      rateJitter = 0.045,
+      startOffset = 0,
+    } = options;
+
+    if (lane) {
+      this.chokeLane(ctx, lane, 0.05);
+    }
+
+    const now = ctx.currentTime + startOffset;
+    const rate = Math.max(0.8, Math.min(1.35, baseRate * (1 + (Math.random() * 2 - 1) * rateJitter)));
+    const effectiveDur = Math.min(buf.duration / rate, maxDurationSec);
+    const fadeStart = Math.max(0.04, effectiveDur - Math.min(releaseSec, effectiveDur * 0.45));
+
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate;
+
+    const g = ctx.createGain();
+    const peak = Math.max(0.01, Math.min(0.85, gainLevel));
+    g.gain.setValueAtTime(0.0002, now);
+    g.gain.linearRampToValueAtTime(peak, now + 0.008);
+    g.gain.setValueAtTime(peak, now + fadeStart);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + effectiveDur);
+
+    src.connect(g);
+    g.connect(this.ensureMasterBus(ctx));
+    src.start(now);
+    src.stop(now + effectiveDur + 0.02);
+
+    if (lane) {
+      this.activeLaneVoice[lane] = { src, gain: g, endAt: now + effectiveDur };
+    }
+    return true;
+  }
 
   private canPlay(channel: string, minGapMs = 75): boolean {
     const now = performance.now();
@@ -249,7 +530,7 @@ export class CombatSfxSynthesizer {
 
     src.connect(filter);
     filter.connect(g);
-    g.connect(ctx.destination);
+    g.connect(this.ensureMasterBus(ctx));
     src.start(now, Math.random() * 0.35, duration + 0.04);
     src.stop(now + duration + 0.05);
   }
@@ -276,33 +557,58 @@ export class CombatSfxSynthesizer {
     g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(g);
-    g.connect(ctx.destination);
+    g.connect(this.ensureMasterBus(ctx));
     osc.start(now);
     osc.stop(now + duration + 0.03);
   }
 
   /**
-   * Plays the skill launch / cast sound tailored to the elemental family and tier (0..4).
+   * Plays the skill launch / cast sound tailored to the elemental family, tier (0..4),
+   * actor lane, and exact visual cast-to-impact window (seconds) so Cast never bleeds over Impact!
    */
-  public playCast(ctx: AudioContext, family: CombatSfxFamily, tier: 0 | 1 | 2 | 3 | 4, volScale = 1) {
-    if (!this.canPlay(`cast_${family}`, 80)) return;
+  public playCast(
+    ctx: AudioContext,
+    family: CombatSfxFamily,
+    tier: 0 | 1 | 2 | 3 | 4,
+    volScale = 1,
+    lane: CombatSfxLane = 'hero_cast',
+    castWindowSec?: number
+  ) {
+    const minGap = lane === 'companion' ? 420 : lane === 'enemy' ? 320 : 180;
+    if (!this.canPlay(`cast_${lane}`, minGap)) return;
+
+    const maxDur = castWindowSec
+      ? Math.max(0.36, Math.min(0.88, castWindowSec + 0.08))
+      : 0.48 + tier * 0.07;
+    const sampleGain = (lane === 'companion' ? 0.19 : lane === 'enemy' ? 0.21 : 0.27) * (0.78 + tier * 0.07) * volScale;
+    // Gently speed up longer cast clips so the gesture completes crisply inside the cast window
+    const baseRate = family === 'earth' || family === 'void' || family === 'holy' ? 1.14 : 1.08;
+    if (
+      this.playSampleBuffer(ctx, `${family}_cast`, sampleGain, {
+        lane,
+        maxDurationSec: maxDur,
+        releaseSec: 0.12,
+        baseRate,
+        rateJitter: 0.045,
+      })
+    ) {
+      return;
+    }
+
     const jitter = 0.94 + Math.random() * 0.12;
     const tierGain = (0.72 + tier * 0.11) * volScale;
 
     switch (family) {
       case 'fire':
-        // Warm surging flame whoosh + ember crackle
         this.playFilteredNoise(ctx, 0, 0.22 + tier * 0.04, 'bandpass', 260 * jitter, 1150 * jitter, 1.3, 0.075 * tierGain, 0.03);
         this.playSweepOsc(ctx, 0, 0.16, 'triangle', 150 * jitter, 90 * jitter, 0.045 * tierGain);
         break;
       case 'ice':
-        // Crystalline frosty shimmer chime
         this.playSweepOsc(ctx, 0, 0.18, 'sine', 1320 * jitter, 1980 * jitter, 0.048 * tierGain, 0.008);
         this.playSweepOsc(ctx, 0.035, 0.2, 'triangle', 1760 * jitter, 2480 * jitter, 0.034 * tierGain, 0.008);
         this.playFilteredNoise(ctx, 0, 0.14, 'highpass', 3200, 5600, 1.2, 0.028 * tierGain);
         break;
       case 'lightning':
-        // Crisp electric arc zap
         this.playFilteredNoise(ctx, 0, 0.12, 'bandpass', 2200 * jitter, 4800 * jitter, 2.2, 0.068 * tierGain, 0.004);
         this.playSweepOsc(ctx, 0, 0.11, 'sawtooth', 780 * jitter, 210 * jitter, 0.038 * tierGain, 0.004);
         if (tier >= 2) {
@@ -310,51 +616,42 @@ export class CombatSfxSynthesizer {
         }
         break;
       case 'water':
-        // Flowing tidal wave sweep
         this.playFilteredNoise(ctx, 0, 0.24 + tier * 0.03, 'bandpass', 320 * jitter, 1380 * jitter, 2.0, 0.072 * tierGain, 0.04);
         this.playSweepOsc(ctx, 0.03, 0.14, 'sine', 420 * jitter, 680 * jitter, 0.032 * tierGain);
         break;
       case 'earth':
-        // Deep stone rumble + anvil strike
         this.playSweepOsc(ctx, 0, 0.2, 'triangle', 130 * jitter, 52 * jitter, 0.075 * tierGain, 0.008);
         this.playFilteredNoise(ctx, 0, 0.2, 'lowpass', 540, 180, 1.2, 0.068 * tierGain, 0.015);
         break;
       case 'slash':
-        // Fast blade air-slice whoosh + subtle steel ring
         this.playFilteredNoise(ctx, 0, 0.11, 'highpass', 1400 * jitter, 4600 * jitter, 1.4, 0.065 * tierGain, 0.005);
         this.playSweepOsc(ctx, 0.01, 0.13, 'triangle', 920 * jitter, 380 * jitter, 0.04 * tierGain, 0.004);
         break;
       case 'void':
-        // Eerie dark gravity warp
         this.playSweepOsc(ctx, 0, 0.26, 'sawtooth', 220 * jitter, 76 * jitter, 0.04 * tierGain, 0.03);
         this.playSweepOsc(ctx, 0.02, 0.26, 'sine', 165 * jitter, 58 * jitter, 0.055 * tierGain, 0.03);
         break;
       case 'holy':
-        // Radiant celestial major chord swell
         [523.25, 659.25, 783.99].forEach((f, idx) => {
           this.playSweepOsc(ctx, idx * 0.035, 0.28, 'sine', f * jitter, f * jitter * 1.02, 0.038 * tierGain, 0.015);
         });
         break;
       case 'nature':
-        // Vine whip / alchemy bubble pop
         this.playSweepOsc(ctx, 0, 0.12, 'sine', 290 * jitter, 640 * jitter, 0.044 * tierGain, 0.01);
         this.playFilteredNoise(ctx, 0.02, 0.15, 'bandpass', 900 * jitter, 2200 * jitter, 1.8, 0.048 * tierGain);
         break;
       case 'sonic':
-        // Melodic harp/wind harmonic sweep
         [440, 554.37, 659.25].forEach((f, idx) => {
           this.playSweepOsc(ctx, idx * 0.03, 0.22, 'triangle', f * jitter, f * jitter * 1.04, 0.034 * tierGain, 0.01);
         });
         break;
       case 'chrono':
-        // Crisp clockwork double-tick + hourglass shimmer
         this.playSweepOsc(ctx, 0, 0.045, 'triangle', 1480 * jitter, 980 * jitter, 0.048 * tierGain, 0.003);
         this.playSweepOsc(ctx, 0.075, 0.055, 'triangle', 1860 * jitter, 1240 * jitter, 0.044 * tierGain, 0.003);
         this.playSweepOsc(ctx, 0.04, 0.2, 'sine', 660 * jitter, 990 * jitter, 0.03 * tierGain, 0.02);
         break;
       case 'arcane':
       default:
-        // Resonant arcane charge-up
         this.playSweepOsc(ctx, 0, 0.18, 'triangle', 380 * jitter, 820 * jitter, 0.046 * tierGain, 0.012);
         this.playSweepOsc(ctx, 0.03, 0.2, 'sine', 570 * jitter, 1140 * jitter, 0.034 * tierGain, 0.015);
         break;
@@ -362,87 +659,107 @@ export class CombatSfxSynthesizer {
   }
 
   /**
-   * Plays the skill impact / hit sound tailored to the elemental family, tier, and crit flag.
+   * Plays the skill impact / hit sound with smooth Cast->Impact handoff choking
+   * and tight duration envelopes so rapid hits stay crystal-clear.
    */
   public playImpact(
     ctx: AudioContext,
     family: CombatSfxFamily,
     tier: 0 | 1 | 2 | 3 | 4,
     isCrit: boolean,
-    volScale = 1
+    volScale = 1,
+    lane: CombatSfxLane = 'hero_impact'
   ) {
-    if (!this.canPlay(`impact_${family}`, 70)) return;
+    const minGap = lane === 'companion' ? 380 : 140;
+    if (!this.canPlay(`impact_${lane}`, minGap)) return;
+
+    // Cross-fade out hero's Cast voice right as Impact lands so Cast never muddies Impact!
+    if (lane === 'hero_impact') {
+      this.chokeLane(ctx, 'hero_cast', 0.065);
+    }
+
+    const maxDur = lane === 'companion' ? 0.62 : 0.72 + tier * 0.1 + (isCrit ? 0.1 : 0);
+    const sampleGain = (lane === 'companion' ? 0.22 : 0.34) * (0.78 + tier * 0.07 + (isCrit ? 0.08 : 0)) * volScale;
+    const baseRate = family === 'fire' || family === 'earth' || family === 'void' ? 1.08 : 1.04;
+    if (
+      this.playSampleBuffer(ctx, `${family}_impact`, sampleGain, {
+        lane,
+        maxDurationSec: maxDur,
+        releaseSec: 0.18,
+        baseRate,
+        rateJitter: 0.055,
+      })
+    ) {
+      if (isCrit && lane === 'hero_impact') {
+        this.playSampleBuffer(ctx, 'crit_overlay', 0.27 * volScale, {
+          lane: 'reaction',
+          maxDurationSec: 0.55,
+          releaseSec: 0.14,
+          rateJitter: 0.035,
+          startOffset: 0.02,
+        });
+      }
+      return;
+    }
+
     const jitter = 0.92 + Math.random() * 0.16;
     const tierGain = (0.76 + tier * 0.1 + (isCrit ? 0.16 : 0)) * volScale;
 
     switch (family) {
       case 'fire':
-        // Punchy fiery detonation boom
         this.playSweepOsc(ctx, 0, 0.22 + tier * 0.03, 'sine', 135 * jitter, 38 * jitter, 0.095 * tierGain, 0.005);
         this.playFilteredNoise(ctx, 0, 0.24 + tier * 0.04, 'lowpass', 1400 * jitter, 260, 0.9, 0.085 * tierGain, 0.006);
         break;
       case 'ice':
-        // Crisp crystal shatter crunch
         this.playFilteredNoise(ctx, 0, 0.16, 'highpass', 2400 * jitter, 5200, 1.5, 0.068 * tierGain, 0.003);
         this.playSweepOsc(ctx, 0, 0.14, 'triangle', 1680 * jitter, 720 * jitter, 0.052 * tierGain, 0.003);
         this.playSweepOsc(ctx, 0.02, 0.18, 'sine', 2420 * jitter, 1180 * jitter, 0.036 * tierGain, 0.004);
         break;
       case 'lightning':
-        // Sharp thunder snap + brief low rumble
         this.playFilteredNoise(ctx, 0, 0.15, 'bandpass', 2600 * jitter, 780, 1.3, 0.082 * tierGain, 0.003);
         this.playSweepOsc(ctx, 0, 0.19, 'sawtooth', 320 * jitter, 55 * jitter, 0.052 * tierGain, 0.004);
         break;
       case 'water':
-        // Splash crash + water bubble resonance
         this.playFilteredNoise(ctx, 0, 0.22, 'bandpass', 1200 * jitter, 420, 1.1, 0.075 * tierGain, 0.008);
         this.playSweepOsc(ctx, 0, 0.14, 'sine', 260 * jitter, 110 * jitter, 0.06 * tierGain, 0.006);
         break;
       case 'earth':
-        // Heavy seismic slam
         this.playSweepOsc(ctx, 0, 0.24, 'triangle', 118 * jitter, 34 * jitter, 0.105 * tierGain, 0.004);
         this.playFilteredNoise(ctx, 0, 0.2, 'lowpass', 720, 140, 1.0, 0.082 * tierGain, 0.005);
         break;
       case 'slash':
-        // Crisp metallic cut + sharp hit snap
         this.playFilteredNoise(ctx, 0, 0.1, 'bandpass', 2800 * jitter, 1100, 1.6, 0.072 * tierGain, 0.002);
         this.playSweepOsc(ctx, 0, 0.13, 'sawtooth', 460 * jitter, 120 * jitter, 0.056 * tierGain, 0.003);
         this.playSweepOsc(ctx, 0.015, 0.14, 'triangle', 1520 * jitter, 1120 * jitter, 0.034 * tierGain, 0.003);
         break;
       case 'void':
-        // Deep implosion sub-bass + eerie overtone
         this.playSweepOsc(ctx, 0, 0.28, 'sine', 125 * jitter, 32 * jitter, 0.1 * tierGain, 0.006);
         this.playSweepOsc(ctx, 0.01, 0.22, 'sawtooth', 195 * jitter, 62 * jitter, 0.042 * tierGain, 0.008);
         break;
       case 'holy':
-        // Luminous bell resonance + soft impact
         this.playSweepOsc(ctx, 0, 0.18, 'sine', 240 * jitter, 110 * jitter, 0.055 * tierGain, 0.005);
         this.playSweepOsc(ctx, 0.01, 0.28, 'sine', 1046.5 * jitter, 1046.5 * jitter, 0.046 * tierGain, 0.006);
         this.playSweepOsc(ctx, 0.03, 0.3, 'triangle', 1567.98 * jitter, 1567.98 * jitter, 0.03 * tierGain, 0.006);
         break;
       case 'nature':
-        // Lash snap + bubbly acid sizzle
         this.playFilteredNoise(ctx, 0, 0.18, 'bandpass', 1800 * jitter, 760, 1.8, 0.064 * tierGain, 0.005);
         this.playSweepOsc(ctx, 0, 0.15, 'triangle', 260 * jitter, 88 * jitter, 0.062 * tierGain, 0.005);
         break;
       case 'sonic':
-        // Resonant harmonic pulse boom
         this.playSweepOsc(ctx, 0, 0.2, 'triangle', 330 * jitter, 110 * jitter, 0.065 * tierGain, 0.005);
         this.playSweepOsc(ctx, 0.015, 0.24, 'sine', 880 * jitter, 660 * jitter, 0.042 * tierGain, 0.008);
         break;
       case 'chrono':
-        // Temporal gong + crisp tick echo
         this.playSweepOsc(ctx, 0, 0.24, 'sine', 420 * jitter, 180 * jitter, 0.065 * tierGain, 0.005);
         this.playSweepOsc(ctx, 0.02, 0.22, 'triangle', 1320 * jitter, 1180 * jitter, 0.04 * tierGain, 0.004);
         break;
       case 'arcane':
       default:
-        // Crisp magical burst
         this.playSweepOsc(ctx, 0, 0.17, 'triangle', 280 * jitter, 72 * jitter, 0.072 * tierGain, 0.005);
         this.playSweepOsc(ctx, 0.01, 0.22, 'sine', 980 * jitter, 620 * jitter, 0.044 * tierGain, 0.005);
         break;
     }
 
-    // Critical hit bright crystalline ring overlay
     if (isCrit) {
       this.playSweepOsc(ctx, 0.02, 0.24, 'triangle', 1174.66 * jitter, 1567.98 * jitter, 0.052 * volScale, 0.004);
       this.playSweepOsc(ctx, 0.05, 0.26, 'sine', 1760 * jitter, 1760 * jitter, 0.036 * volScale, 0.005);
@@ -453,7 +770,17 @@ export class CombatSfxSynthesizer {
    * Crisp shield block / guard / mirror deflection chime.
    */
   public playGuard(ctx: AudioContext, isMirror = false) {
-    if (!this.canPlay('guard', 90)) return;
+    if (!this.canPlay('guard', 220)) return;
+    if (
+      this.playSampleBuffer(ctx, isMirror ? 'mirror_reflect' : 'guard_block', isMirror ? 0.32 : 0.28, {
+        lane: 'reaction',
+        maxDurationSec: isMirror ? 0.65 : 0.48,
+        releaseSec: 0.14,
+        rateJitter: 0.04,
+      })
+    ) {
+      return;
+    }
     const jitter = 0.96 + Math.random() * 0.08;
     if (isMirror) {
       this.playSweepOsc(ctx, 0, 0.22, 'sine', 1046.5 * jitter, 1567.98 * jitter, 0.055, 0.004);
@@ -468,7 +795,17 @@ export class CombatSfxSynthesizer {
    * Distinct low thud when an enemy attack lands on the hero.
    */
   public playHeroHurt(ctx: AudioContext, heavy = false) {
-    if (!this.canPlay('hero_hurt', 90)) return;
+    if (!this.canPlay('hero_hurt', 220)) return;
+    if (
+      this.playSampleBuffer(ctx, 'hero_hurt', heavy ? 0.32 : 0.24, {
+        lane: 'enemy',
+        maxDurationSec: heavy ? 0.46 : 0.36,
+        releaseSec: 0.1,
+        rateJitter: 0.05,
+      })
+    ) {
+      return;
+    }
     const jitter = 0.94 + Math.random() * 0.12;
     this.playSweepOsc(ctx, 0, heavy ? 0.2 : 0.14, 'sawtooth', (heavy ? 145 : 120) * jitter, 44 * jitter, heavy ? 0.068 : 0.048, 0.004);
     this.playFilteredNoise(ctx, 0, heavy ? 0.15 : 0.1, 'lowpass', 620, 180, 1.0, heavy ? 0.055 : 0.036, 0.004);
@@ -478,7 +815,17 @@ export class CombatSfxSynthesizer {
    * Gentle warm ascending chime for mid-battle heals and Phoenix revive.
    */
   public playHeal(ctx: AudioContext, isRevive = false) {
-    if (!this.canPlay('heal', 140)) return;
+    if (!this.canPlay('heal', 280)) return;
+    if (
+      this.playSampleBuffer(ctx, isRevive ? 'phoenix_revive' : 'heal_chime', isRevive ? 0.36 : 0.26, {
+        lane: 'reaction',
+        maxDurationSec: isRevive ? 1.35 : 0.72,
+        releaseSec: isRevive ? 0.28 : 0.18,
+        rateJitter: 0.025,
+      })
+    ) {
+      return;
+    }
     const notes = isRevive ? [523.25, 659.25, 783.99, 1046.5] : [587.33, 783.99];
     notes.forEach((f, idx) => {
       this.playSweepOsc(ctx, idx * 0.065, isRevive ? 0.34 : 0.22, 'sine', f, f * 1.01, isRevive ? 0.052 : 0.036, 0.01);

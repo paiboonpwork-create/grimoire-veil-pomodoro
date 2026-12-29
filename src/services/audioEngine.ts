@@ -1,8 +1,8 @@
-import { CombatSfxSynthesizer, type CombatSfxFamily } from './combatSfxEngine';
+import { CombatSfxSynthesizer, type CombatSfxFamily, type CombatSfxLane } from './combatSfxEngine';
 import { customAudioStore, isCustomAmbientId, type CustomAmbientId } from './customAudioStore';
 import { LofiBgmEngine, type BgmTrackId, type BuiltinBgmTrackId } from './lofiBgmEngine';
 
-export type { BgmTrackId, BuiltinBgmTrackId, CombatSfxFamily };
+export type { BgmTrackId, BuiltinBgmTrackId, CombatSfxFamily, CombatSfxLane };
 
 export type BuiltinAmbientSoundId =
   // Color & Acoustic Noises (12)
@@ -145,7 +145,10 @@ class AudioEngineService {
   }
 
   public unlockAudio(): void {
-    this.ensureContext();
+    const ctx = this.ensureContext();
+    if (ctx && this.combatSfxEnabled) {
+      this.combatSfx.preloadAll(ctx);
+    }
   }
 
   private perceptualAmbientGain(): number {
@@ -1173,23 +1176,30 @@ class AudioEngineService {
   // =========================================================================
   // SKILL-AWARE LIVE COMBAT SFX (Independent toggle from UI/Chime SFX)
   // =========================================================================
-  public playCombatCast(family: CombatSfxFamily, tier: 0 | 1 | 2 | 3 | 4, volScale = 1) {
+  public playCombatCast(
+    family: CombatSfxFamily,
+    tier: 0 | 1 | 2 | 3 | 4,
+    volScale = 1,
+    lane: CombatSfxLane = 'hero_cast',
+    castWindowSec?: number
+  ) {
     if (!this.combatSfxEnabled) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
-    this.combatSfx.playCast(ctx, family, tier, volScale);
+    this.combatSfx.playCast(ctx, family, tier, volScale, lane, castWindowSec);
   }
 
   public playCombatImpact(
     family: CombatSfxFamily,
     tier: 0 | 1 | 2 | 3 | 4,
     isCrit: boolean,
-    volScale = 1
+    volScale = 1,
+    lane: CombatSfxLane = 'hero_impact'
   ) {
     if (!this.combatSfxEnabled) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
-    this.combatSfx.playImpact(ctx, family, tier, isCrit, volScale);
+    this.combatSfx.playImpact(ctx, family, tier, isCrit, volScale, lane);
   }
 
   public playCombatGuard(isMirror = false) {

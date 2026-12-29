@@ -809,7 +809,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         audioEngine.playCombatCast(
           resolveProjectileSfxFamily(skill.projectileVfx, isSignature ? skill.vfxKey : undefined),
           isSignature ? 2 : 0,
-          0.72
+          0.72,
+          'companion',
+          0.42
         );
       }
 
@@ -889,7 +891,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       const allyVfxKey = resolveCustomSpellVfxKey(ally.classId, allySlot);
       if (visibleNow) {
         spawnVfxBurst(originX + 12, originY - 18, 'sparkle', 20, 14);
-        audioEngine.playCombatCast(resolveProjectileSfxFamily('magic_orb', allyVfxKey), ally.rank >= 2 ? 1 : 0, 0.65);
+        audioEngine.playCombatCast(resolveProjectileSfxFamily('magic_orb', allyVfxKey), ally.rank >= 2 ? 1 : 0, 0.65, 'companion', 0.42);
       }
       projectiles.push({
         x: originX + 14,
@@ -920,7 +922,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         audioEngine.playCombatCast(
           resolveProjectileSfxFamily(enemyVfxKind, isSignature ? eSkill.vfxKey : undefined),
           isSignature && isBossFight ? 2 : isSignature ? 1 : 0,
-          0.7
+          0.7,
+          'enemy',
+          0.46
         );
       }
 
@@ -1685,7 +1689,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
 
       const castSfxFamily = resolveCombatSfxFamily(choreo.kind, mc.id, spell);
       if (propsRef.current.isVisible !== false) {
-        audioEngine.playCombatCast(castSfxFamily, choreo.tier, 1.0);
+        audioEngine.playCombatCast(castSfxFamily, choreo.tier, 1.0, 'hero_cast', choreo.impactFrame / 30);
       }
 
       activeCasts.push({
@@ -1792,7 +1796,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           const choreo = resolveSpellChoreography(mc.id, duelSlot, rank);
           const duelSfxFamily = resolveCombatSfxFamily(choreo.kind, mc.id, duelSlot);
           if (visible) {
-            audioEngine.playCombatCast(duelSfxFamily, isCrit ? 4 : 2, 1.0);
+            audioEngine.playCombatCast(duelSfxFamily, isCrit ? 4 : 2, 1.0, 'hero_cast', choreo.impactFrame / 30);
           }
           castAnimFrames = Math.max(24, choreo.duration - 2);
           activeCasts.push({
@@ -2832,7 +2836,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 resolveProjectileSfxFamily(p.vfxKind, p.customImpactVfxKey),
                 p.isUltimate ? 2 : 0,
                 Boolean(p.isGuaranteedCrit),
-                0.72
+                0.72,
+                'companion'
               );
               if (p.customImpactVfxKey) {
                 spawnVfxBurst(monsterX - 2, ENEMY_FEET_Y - 22, 'explosion', 64, 24, p.customImpactVfxKey);
