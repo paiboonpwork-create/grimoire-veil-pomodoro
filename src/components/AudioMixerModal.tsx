@@ -39,6 +39,7 @@ interface AudioMixerModalProps {
   onToggleAmbientPreview: () => void;
   onChangeAmbientVolume: (vol: number) => void;
   onToggleSfx: () => void;
+  onToggleCombatSfx: () => void;
   onAddCustomAudio: (kind: CustomAudioKind, files: FileList) => Promise<void>;
 }
 
@@ -57,6 +58,7 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
   onToggleAmbientPreview,
   onChangeAmbientVolume,
   onToggleSfx,
+  onToggleCombatSfx,
   onAddCustomAudio,
 }) => {
   const [bgmCat, setBgmCat] = useState<BgmCategoryId | 'all' | 'custom'>('all');
@@ -623,7 +625,43 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
             </div>
           </section>
 
-          {/* 3. SFX Toggle */}
+          {/* 3. Combat Attack SFX Toggle */}
+          <div
+            className="surface-inset"
+            style={{ padding: '11px 13px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Icon
+                name={state.combatSfxEnabled ? 'swords' : 'volume-x'}
+                size={16}
+                style={{ color: state.combatSfxEnabled ? 'var(--text-sky-accent)' : 'var(--text-muted)' }}
+              />
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700 }}>
+                  {tx(lang, 'เสียงเอฟเฟคตอนโจมตีตามธาตุสกิล', 'Skill-Aware Combat Attack SFX')}
+                </div>
+                <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                  {tx(lang, 'เสียงร่ายและปะทะ 12 ธาตุ (ไฟ, น้ำแข็ง, สายฟ้า, ดาบ, กาลเวลา ฯลฯ) + เกราะ/ฮีล', '12 elemental cast & impact sounds (fire, ice, storm, slash, chrono) + guard/heal')}
+                </div>
+              </div>
+            </div>
+            <button
+              onClick={onToggleCombatSfx}
+              className="btn-subtle"
+              style={{
+                padding: '6px 12px',
+                fontSize: 11,
+                flexShrink: 0,
+                background: state.combatSfxEnabled ? 'var(--chip-sky-bg)' : 'var(--card-item-bg)',
+                borderColor: state.combatSfxEnabled ? 'var(--chip-sky-border)' : undefined,
+                color: state.combatSfxEnabled ? 'var(--chip-sky-text)' : 'var(--text-muted)',
+              }}
+            >
+              {state.combatSfxEnabled ? tx(lang, 'เปิด', 'ON') : tx(lang, 'ปิด', 'OFF')}
+            </button>
+          </div>
+
+          {/* 4. UI & Alert SFX Toggle */}
           <div
             className="surface-inset"
             style={{ padding: '11px 13px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
@@ -632,10 +670,10 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
               <Icon name={state.sfxEnabled ? 'volume-2' : 'volume-x'} size={16} style={{ color: 'var(--gold)' }} />
               <div>
                 <div style={{ fontSize: 12, fontWeight: 700 }}>
-                  {tx(lang, 'เสียงเอฟเฟกต์ต่อสู้และแจ้งเตือน (SFX)', 'Battle & Alert Sound Effects (SFX)')}
+                  {tx(lang, 'เสียงแจ้งเตือนและเลเวลอัป (UI SFX)', 'UI & Alert Sound Effects')}
                 </div>
                 <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                  {tx(lang, 'ร่ายเวทย์, โจมตีบอส, เลเวลอัป และระฆังครบเวลา', 'Spell casts, boss hits, level-ups & timer chimes')}
+                  {tx(lang, 'ระฆังครบเวลา, เลเวลอัป, กดใช้ยา และปุ่มเมนู', 'Timer chimes, level-ups, potions & menu clicks')}
                 </div>
               </div>
             </div>

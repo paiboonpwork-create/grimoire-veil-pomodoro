@@ -4,6 +4,8 @@ import { getChapterEventProps, getTodayDailyDungeon } from '../data/expansionDat
 import { getClassRank1Variant, getClassRankSkills } from '../data/rankSkillsData';
 import { getEncounterXpModifier, getHeroMaxHp, getLiveCastManaCost } from '../engine/gameLogic';
 import { localizeEncounter, tx } from '../i18n/translations';
+import { audioEngine } from '../services/audioEngine';
+import { resolveCombatSfxFamily, resolveProjectileSfxFamily } from '../services/combatSfxEngine';
 import {
   getBattleBackground,
   getCustomSpellVfxSheet,
@@ -15,6 +17,7 @@ import {
   type Pixel32EnemySpriteId,
   type Pixel32VfxKind,
 } from '../services/pixel32Assets';
+import { Icon } from './Icon';
 import type {
   AppLanguage,
   ClassRank,
@@ -119,6 +122,10 @@ interface PixelBattleCanvasProps {
   onRoadsideReward?: (reward: RoadsideRewardEvent) => void;
   onEventPropPassed?: (prop: TravelPropKind) => void;
   duelMode?: PixelDuelModeConfig | null;
+  bgmEnabled?: boolean;
+  combatSfxEnabled?: boolean;
+  onToggleBgm?: () => void;
+  onToggleCombatSfx?: () => void;
 }
 
 export interface PixelDuelModeConfig {
@@ -305,6 +312,10 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   onRoadsideReward,
   onEventPropPassed,
   duelMode = null,
+  bgmEnabled,
+  combatSfxEnabled,
+  onToggleBgm,
+  onToggleCombatSfx,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const initialMaxHp = getHeroMaxHp(
@@ -577,10 +588,25 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let questPropX = LOGICAL_W + 68;
     let lastQuestProp: TravelPropKind | null = null;
     let fountainX = LOGICAL_W + 60;
-    const passingProps: { kind: TravelPropKind; x: number; fadeLife?: number; maxFadeLife?: number }[] = [];
+    const passingProps: { kind: TravelPropKind; x: number; fadeLife?: number; maxFadeLife?: number; foodChecked?: boolean }[] = [];
     const recentSpawnedEventProps: TravelPropKind[] = [];
     const landmarkDecision = new Map<number, boolean>();
+    const sharedLandmarkFoodIds = new Set<number>();
+    let npcFoodCooldown = 120;
     let prevScrollX = 0;
+
+    const NPC_FOOD_SHARE_MAP: Partial<
+      Record<TravelPropKind, { icon: string; npcTh: string; npcEn: string; foodTh: string; foodEn: string }>
+    > = {
+      campfire_npc: { icon: '🍲', npcTh: 'นักเดินทางริมกองไฟ', npcEn: 'Roadside Camper', foodTh: 'สตูว์อุ่น ๆ', foodEn: 'Warm Camp Stew' },
+      bard_campfire: { icon: '🥖', npcTh: 'กวีพเนจรริมกองไฟ', npcEn: 'Wandering Bard', foodTh: 'ขนมปังย่างหอมกรุ่น', foodEn: 'Toasted Hearth Bread' },
+      merchant: { icon: '🍎', npcTh: 'พ่อค้าพเนจร', npcEn: 'Traveling Merchant', foodTh: 'แอปเปิลน้ำผึ้ง', foodEn: 'Honeyed Apple' },
+      goblin_peddler: { icon: '🍢', npcTh: 'ก็อบลินพ่อค้าเร่', npcEn: 'Goblin Peddler', foodTh: 'เห็ดย่างเสียบไม้', foodEn: 'Roast Mushroom Skewer' },
+      wandering_scribe: { icon: '🍵', npcTh: 'อาลักษณ์พเนจร', npcEn: 'Wandering Scribe', foodTh: 'ชาร้อนและบิสกิต', foodEn: 'Spiced Tea & Biscuit' },
+      blind_oracle: { icon: '🫐', npcTh: 'โหราจารย์พเนจร', npcEn: 'Wandering Oracle', foodTh: 'ทาร์ตผลไม้จันทรา', foodEn: 'Moonberry Tart' },
+      smith_wagon: { icon: '🍖', npcTh: 'ช่างตีเหล็กพเนจร', npcEn: 'Roadside Blacksmith', foodTh: 'เนื้อย่างเสบียง', foodEn: 'Hearty Jerky' },
+      fortune_tent: { icon: '🥣', npcTh: 'หมอดูพเนจร', npcEn: 'Fortune Seer', foodTh: 'ซุปสมุนไพรอุ่น', foodEn: 'Herbal Broth' },
+    };
 
     let castAnimFrames = 0;
     let heroHitFlash = 0;
@@ -780,6 +806,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       petAttackFrames = isSignature ? 22 : 18;
       if (visibleNow) {
         spawnVfxBurst(PET_X + 16, HERO_FEET_Y - 18, isSignature ? skill.projectileVfx : 'sparkle', isSignature ? 24 : 18, 14);
+        audioEngine.playCombatCast(
+          resolveProjectileSfxFamily(skill.projectileVfx, isSignature ? skill.vfxKey : undefined),
+          isSignature ? 2 : 0,
+          0.72
+        );
       }
 
       if (isSignature) {
@@ -803,6 +834,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           heroHp = Math.min(curMaxHp, heroHp + scaledHeal);
           if (visibleNow) {
             spawnVfxBurst(HERO_X, HERO_FEET_Y - 16, 'heal_aura', 28, 22);
+            audioEngine.playCombatHeal(false);
             pops.push({ x: HERO_X - 6, y: HERO_FEET_Y - 38, vy: -0.5, gravity: 0.015, text: `+${scaledHeal} HP`, color: '#6ee7b7', life: 36, maxLife: 36 });
           }
           pushHud();
@@ -853,10 +885,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       const originX = allyIdx === 0 ? HERO_X - 28 : HERO_X - 24;
       const originY = allyIdx === 0 ? HERO_FEET_Y - 12 : HERO_FEET_Y + 8;
       allyCastFrames[allyIdx] = 28;
+      const allySlot: SpellSlot = ally.rank >= 3 ? 'rank3' : ally.rank >= 2 ? 'rank2' : 'basic';
+      const allyVfxKey = resolveCustomSpellVfxKey(ally.classId, allySlot);
       if (visibleNow) {
         spawnVfxBurst(originX + 12, originY - 18, 'sparkle', 20, 14);
+        audioEngine.playCombatCast(resolveProjectileSfxFamily('magic_orb', allyVfxKey), ally.rank >= 2 ? 1 : 0, 0.65);
       }
-      const allySlot: SpellSlot = ally.rank >= 3 ? 'rank3' : ally.rank >= 2 ? 'rank2' : 'basic';
       projectiles.push({
         x: originX + 14,
         y: originY - 18,
@@ -869,7 +903,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         damage: dmg,
         life: 62,
         age: 0,
-        customImpactVfxKey: resolveCustomSpellVfxKey(ally.classId, allySlot),
+        customImpactVfxKey: allyVfxKey,
       });
     };
 
@@ -880,6 +914,15 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       enemyAttackFrames = isBossFight ? 24 : 22;
       const baseDmg = Math.max(8, Math.round(monsterAtk * (0.85 + Math.random() * 0.35)));
       const finalDmg = isSignature ? Math.round(baseDmg * eSkill.dmgMult) : baseDmg;
+
+      const enemyVfxKind = isSignature ? eSkill.projectileVfx : isLargeBossSprite(monsterSpriteId) ? 'fire' : 'magic_orb';
+      if (visibleNow) {
+        audioEngine.playCombatCast(
+          resolveProjectileSfxFamily(enemyVfxKind, isSignature ? eSkill.vfxKey : undefined),
+          isSignature && isBossFight ? 2 : isSignature ? 1 : 0,
+          0.7
+        );
+      }
 
       if (isSignature && visibleNow) {
         const curLang = propsRef.current.lang;
@@ -901,7 +944,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         y: ENEMY_FEET_Y - (isBossFight ? 20 : 16),
         vx: isSignature ? -5.0 : -4.4,
         vy: 0,
-        vfxKind: isSignature ? eSkill.projectileVfx : isLargeBossSprite(monsterSpriteId) ? 'fire' : 'magic_orb',
+        vfxKind: enemyVfxKind,
         color: isSignature ? eSkill.color : '#f43f5e',
         coreColor: '#ffffff',
         fromEnemy: true,
@@ -1640,6 +1683,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         }
       }
 
+      const castSfxFamily = resolveCombatSfxFamily(choreo.kind, mc.id, spell);
+      if (propsRef.current.isVisible !== false) {
+        audioEngine.playCombatCast(castSfxFamily, choreo.tier, 1.0);
+      }
+
       activeCasts.push({
         kind: choreo.kind,
         tier: choreo.tier,
@@ -1659,6 +1707,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         isCrit: crit,
         bannerText,
         customVfxKey: resolveCustomSpellVfxKey(mc.id, spell, propsRef.current.rankSkillChoice),
+        sfxFamily: castSfxFamily,
       });
     };
 
@@ -1741,6 +1790,10 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           const pal = getMagePalette64(mc.id);
           const duelSlot: SpellSlot = isCrit ? 'rank3' : 'basic';
           const choreo = resolveSpellChoreography(mc.id, duelSlot, rank);
+          const duelSfxFamily = resolveCombatSfxFamily(choreo.kind, mc.id, duelSlot);
+          if (visible) {
+            audioEngine.playCombatCast(duelSfxFamily, isCrit ? 4 : 2, 1.0);
+          }
           castAnimFrames = Math.max(24, choreo.duration - 2);
           activeCasts.push({
             kind: choreo.kind,
@@ -1761,6 +1814,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             isCrit,
             bannerText: isCrit ? '⚡ CRITICAL RECALL!' : undefined,
             customVfxKey: resolveCustomSpellVfxKey(mc.id, duelSlot),
+            sfxFamily: duelSfxFamily,
           });
         }
         if (duelCfg.enemyStrike && duelCfg.enemyStrike.key !== lastDuelEnemyKey) {
@@ -2571,6 +2625,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               shieldFlash = 16;
               triggerGameFeel('small');
               if (visible) {
+                audioEngine.playCombatGuard(false);
                 spawnVfxBurst(HERO_X + 14, p.y, 'sparkle', 24, 18);
                 pops.push({
                   x: HERO_X + 2,
@@ -2596,6 +2651,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                   const reflected = Math.max(3, Math.round(incomingDmg * reflectPct));
                   monsterHp = Math.max(0, monsterHp - reflected);
                   if (visible) {
+                    audioEngine.playCombatGuard(true);
                     pops.push({ x: monsterX - 8, y: 28, vy: -0.65, gravity: 0.02, text: `REFLECT -${reflected}`, color: '#67e8f9', life: 32, maxLife: 32 });
                   }
                 }
@@ -2621,6 +2677,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 incomingDmg = 0;
                 shieldFlash = 18;
                 if (visible) {
+                  audioEngine.playCombatGuard(true);
                   pops.push({
                     x: HERO_X - 6,
                     y: HERO_FEET_Y - 40,
@@ -2641,11 +2698,15 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 heroShieldHp -= absorbed;
                 incomingDmg -= absorbed;
                 shieldFlash = 14;
+                if (visible && incomingDmg === 0) {
+                  audioEngine.playCombatGuard(false);
+                }
                 if (heroShieldHp <= 0 && mc.id === 'shadowarch' && rank >= 3 && monsterHp > 0) {
                   // Living Fortress: shield break shadow explosion!
                   const boom = Math.max(10, Math.round(propsRef.current.heroAttackPower * 0.65));
                   monsterHp = Math.max(0, monsterHp - boom);
                   if (visible) {
+                    audioEngine.playCombatImpact('void', 3, true, 0.9);
                     spawnVfxBurst(monsterX - 4, ENEMY_FEET_Y - 18, 'explosion', 36, 20);
                     pops.push({ x: monsterX - 10, y: 24, vy: -0.7, gravity: 0.02, text: `FORTRESS -${boom}!`, color: '#cbd5e1', life: 34, maxLife: 34, isBig: true });
                   }
@@ -2655,12 +2716,16 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               heroHitFlash = p.heavyShake ? 16 : 12;
               triggerGameFeel(p.heavyShake ? 'large' : 'small');
               heroHp = Math.max(0, heroHp - incomingDmg);
+              if (visible && incomingDmg > 0) {
+                audioEngine.playCombatHeroHurt(Boolean(p.heavyShake));
+              }
 
               // Phoenix Veil Auto-Revive (Reraise at 40% HP on fatal blow!)
               if (heroHp <= 0 && phoenixVeilTurns > 0) {
                 phoenixVeilTurns = 0;
                 heroHp = Math.max(10, Math.round(maxHp * 0.4));
                 if (visible) {
+                  audioEngine.playCombatHeal(true);
                   pops.push({
                     x: HERO_X - 8,
                     y: HERO_FEET_Y - 44,
@@ -2763,6 +2828,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               });
             }
             if (visible) {
+              audioEngine.playCombatImpact(
+                resolveProjectileSfxFamily(p.vfxKind, p.customImpactVfxKey),
+                p.isUltimate ? 2 : 0,
+                Boolean(p.isGuaranteedCrit),
+                0.72
+              );
               if (p.customImpactVfxKey) {
                 spawnVfxBurst(monsterX - 2, ENEMY_FEET_Y - 22, 'explosion', 64, 24, p.customImpactVfxKey);
               } else {
@@ -2923,6 +2994,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 });
               }
               if (visible) {
+                audioEngine.playCombatImpact(
+                  c.sfxFamily || resolveCombatSfxFamily(c.kind, mc.id),
+                  c.tier,
+                  c.isCrit,
+                  1.0
+                );
                 spawnParticles(c.targetX - 2, ENEMY_FEET_Y - 14, c.color, c.coreColor, c.tier >= 3 ? 18 : c.isCrit ? 14 : 9);
                 pops.push({
                   x: c.targetX - 10 + Math.random() * 8,
@@ -2948,14 +3025,70 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       // Advance any passed roadside props smoothly off the left edge of the screen!
       const scrollDelta = Math.max(0, scrollX - prevScrollX);
       prevScrollX = scrollX;
+      if (npcFoodCooldown > 0) npcFoodCooldown -= 1;
+
+      const tryNpcShareFood = (kind: TravelPropKind, npcX: number) => {
+        const foodInfo = NPC_FOOD_SHARE_MAP[kind];
+        if (!foodInfo || npcFoodCooldown > 0 || heroHp <= 0) return;
+        const curMaxHp = calcHeroMaxHp();
+        const needsHeal = heroHp < curMaxHp;
+        const shareChance = needsHeal ? 0.58 : 0.22;
+        if (Math.random() > shareChance) return;
+
+        npcFoodCooldown = 440 + Math.floor(Math.random() * 220);
+        const rawHeal = Math.max(6, Math.min(26, Math.round(curMaxHp * (0.06 + Math.random() * 0.04))));
+        const prevHp = heroHp;
+        heroHp = Math.min(curMaxHp, heroHp + rawHeal);
+        const actualHeal = heroHp - prevHp;
+
+        if (actualHeal > 0) {
+          latestLogTh = `${foodInfo.icon} ${foodInfo.npcTh}แบ่งปัน${foodInfo.foodTh}ให้คุณ! (+${actualHeal} HP)`;
+          latestLogEn = `${foodInfo.icon} ${foodInfo.npcEn} shares ${foodInfo.foodEn}! (+${actualHeal} HP)`;
+        } else {
+          latestLogTh = `${foodInfo.icon} ${foodInfo.npcTh}แบ่งปัน${foodInfo.foodTh}เป็นกำลังใจให้คุณ!`;
+          latestLogEn = `${foodInfo.icon} ${foodInfo.npcEn} shares ${foodInfo.foodEn} for the road!`;
+        }
+        pushHud();
+
+        if (visible) {
+          audioEngine.playCombatHeal(false);
+          spawnVfxBurst(HERO_X, HERO_FEET_Y - 16, 'heal_aura', 26, 20);
+          pops.push({
+            x: Math.max(24, Math.min(LOGICAL_W - 44, npcX - 8)),
+            y: FLOOR_Y_32 - 36,
+            vy: -0.32,
+            gravity: 0.008,
+            text: `${foodInfo.icon} ${propsRef.current.lang === 'en' ? 'Share!' : 'แบ่งอาหาร!'}`,
+            color: '#fde68a',
+            life: 40,
+            maxLife: 40,
+          });
+          pops.push({
+            x: HERO_X - 6,
+            y: HERO_FEET_Y - 40,
+            vy: -0.48,
+            gravity: 0.014,
+            text: actualHeal > 0 ? `${foodInfo.icon} +${actualHeal} HP` : `${foodInfo.icon} HP FULL`,
+            color: '#6ee7b7',
+            life: 40,
+            maxLife: 40,
+          });
+        }
+      };
+
       if (phase === 'town_idle' || phase === 'inn_rest') {
         passingProps.length = 0;
         landmarkDecision.clear();
+        sharedLandmarkFoodIds.clear();
       } else {
         for (let i = passingProps.length - 1; i >= 0; i--) {
           const pp = passingProps[i];
           if (scrollDelta > 0) {
             pp.x -= scrollDelta;
+          }
+          if (!pp.foodChecked && pp.x <= HERO_X + 48 && pp.x >= HERO_X - 10) {
+            pp.foodChecked = true;
+            tryNpcShareFood(pp.kind, pp.x);
           }
           if (pp.fadeLife !== undefined) {
             pp.fadeLife -= 1;
@@ -3111,6 +3244,10 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             if (admitted) {
               visibleLandmarks.push({ kind, x: sx });
               exclusionZones.push({ cx: sx, halfW });
+              if (!sharedLandmarkFoodIds.has(idx) && sx <= HERO_X + 48 && sx >= HERO_X - 10) {
+                sharedLandmarkFoodIds.add(idx);
+                tryNpcShareFood(kind, sx);
+              }
             }
           }
         }
@@ -3627,20 +3764,94 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         </div>
       </div>
 
-      {/* Crisp 32-Bit Living Adventure Canvas */}
-      <canvas
-        ref={canvasRef}
-        id="pixelBattleCanvas"
-        width={CANVAS_W_32}
-        height={CANVAS_H_32}
-        style={{
-          width: '100%',
-          height: 'auto',
-          aspectRatio: `${CANVAS_W_32} / ${CANVAS_H_32}`,
-          display: 'block',
-          imageRendering: 'pixelated',
-        }}
-      />
+      {/* Crisp 32-Bit Living Adventure Canvas + Quick Battle Audio Controls */}
+      <div style={{ position: 'relative' }}>
+        <canvas
+          ref={canvasRef}
+          id="pixelBattleCanvas"
+          width={CANVAS_W_32}
+          height={CANVAS_H_32}
+          style={{
+            width: '100%',
+            height: 'auto',
+            aspectRatio: `${CANVAS_W_32} / ${CANVAS_H_32}`,
+            display: 'block',
+            imageRendering: 'pixelated',
+          }}
+        />
+        {(onToggleBgm || onToggleCombatSfx) && (
+          <div
+            style={{
+              position: 'absolute',
+              top: 6,
+              right: 6,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              zIndex: 4,
+            }}
+          >
+            {onToggleBgm && (
+              <button
+                type="button"
+                id="battleQuickBgmBtn"
+                onClick={onToggleBgm}
+                aria-label={tx(lang, 'เปิด/ปิดเสียง BGM', 'Toggle BGM')}
+                title={tx(lang, 'เปิด/ปิดเสียงเพลง BGM', 'Toggle BGM')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 3,
+                  padding: '3px 7px',
+                  borderRadius: 999,
+                  fontSize: 9.5,
+                  fontWeight: 800,
+                  letterSpacing: '0.02em',
+                  backdropFilter: 'blur(6px)',
+                  WebkitBackdropFilter: 'blur(6px)',
+                  background: bgmEnabled ? 'rgba(217, 119, 6, 0.86)' : 'rgba(15, 23, 42, 0.72)',
+                  border: `1px solid ${bgmEnabled ? 'rgba(253, 224, 71, 0.75)' : 'rgba(148, 163, 184, 0.35)'}`,
+                  color: bgmEnabled ? '#fffbeb' : '#94a3b8',
+                  boxShadow: bgmEnabled ? '0 2px 8px rgba(217, 119, 6, 0.35)' : '0 2px 6px rgba(0, 0, 0, 0.3)',
+                  cursor: 'pointer',
+                }}
+              >
+                <Icon name={bgmEnabled ? 'music' : 'volume-x'} size={11} />
+                <span>BGM</span>
+              </button>
+            )}
+            {onToggleCombatSfx && (
+              <button
+                type="button"
+                id="battleQuickCombatSfxBtn"
+                onClick={onToggleCombatSfx}
+                aria-label={tx(lang, 'เปิด/ปิดเสียงเอฟเฟคตอนโจมตี', 'Toggle Combat Attack SFX')}
+                title={tx(lang, 'เปิด/ปิดเสียงเอฟเฟคสกิลตอนโจมตี', 'Toggle Combat Attack SFX')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 3,
+                  padding: '3px 7px',
+                  borderRadius: 999,
+                  fontSize: 9.5,
+                  fontWeight: 800,
+                  letterSpacing: '0.02em',
+                  backdropFilter: 'blur(6px)',
+                  WebkitBackdropFilter: 'blur(6px)',
+                  background: combatSfxEnabled ? 'rgba(14, 116, 144, 0.86)' : 'rgba(15, 23, 42, 0.72)',
+                  border: `1px solid ${combatSfxEnabled ? 'rgba(103, 232, 249, 0.75)' : 'rgba(148, 163, 184, 0.35)'}`,
+                  color: combatSfxEnabled ? '#ecfeff' : '#94a3b8',
+                  boxShadow: combatSfxEnabled ? '0 2px 8px rgba(6, 182, 212, 0.32)' : '0 2px 6px rgba(0, 0, 0, 0.3)',
+                  cursor: 'pointer',
+                }}
+              >
+                <Icon name={combatSfxEnabled ? 'swords' : 'volume-x'} size={11} />
+                <span>{tx(lang, 'เอฟเฟค', 'SFX')}</span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Footer: Live Adventure Log + Stage Boss HP (locked height for zero layout shift!) */}
       <div

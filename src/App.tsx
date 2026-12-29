@@ -345,6 +345,7 @@ export function App() {
     audioEngine.setVolume(state.ambientVolume);
     audioEngine.setBgmVolume(state.bgmVolume);
     audioEngine.setSfxEnabled(state.sfxEnabled);
+    audioEngine.setCombatSfxEnabled(state.combatSfxEnabled);
   }, [state]);
 
   // Unlock Web Audio and auto-start gentle RPG BGM on first user gesture
@@ -2692,23 +2693,40 @@ export function App() {
           <button
             id="globalBgmToggleBtn"
             onClick={handleToggleBgm}
+            aria-label={tx(lang, 'เปิด/ปิดเสียงเพลง BGM', 'Toggle BGM')}
+            title={tx(lang, 'แตะเพื่อเปิด/ปิดเสียงเพลง BGM', 'Tap to toggle BGM ON/OFF')}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 7,
+              gap: 6,
               minWidth: 0,
               flex: 1,
               textAlign: 'left',
+              padding: '4px 9px',
+              borderRadius: 999,
               fontSize: 11,
               fontWeight: 700,
-              color: state.bgmEnabled ? 'var(--text-gold-accent)' : 'var(--text-muted)',
+              background: state.bgmEnabled ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
+              border: `1px solid ${state.bgmEnabled ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
+              color: state.bgmEnabled ? 'var(--chip-gold-text)' : 'var(--text-muted)',
             }}
           >
-            <Icon name={state.bgmEnabled ? 'music' : 'volume-x'} size={14} style={{ flexShrink: 0 }} />
+            <Icon name={state.bgmEnabled ? 'music' : 'volume-x'} size={13} style={{ flexShrink: 0 }} />
+            <span
+              style={{
+                fontSize: 9.5,
+                fontWeight: 800,
+                padding: '1px 5px',
+                borderRadius: 999,
+                flexShrink: 0,
+                background: state.bgmEnabled ? 'rgba(217, 119, 6, 0.2)' : 'rgba(148, 163, 184, 0.18)',
+                color: state.bgmEnabled ? 'var(--text-gold-accent)' : 'var(--text-muted)',
+              }}
+            >
+              {state.bgmEnabled ? tx(lang, 'BGM เปิด', 'BGM ON') : tx(lang, 'BGM ปิด', 'BGM OFF')}
+            </span>
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {state.bgmEnabled
-                ? `BGM: ${currentBgmDisplayLabel}`
-                : tx(lang, 'เพลง RPG: ปิดอยู่', 'BGM: Off')}
+              {state.bgmEnabled ? currentBgmDisplayLabel : tx(lang, 'แตะเพื่อเปิดเพลง', 'Tap to play')}
             </span>
           </button>
 
@@ -2826,6 +2844,7 @@ export function App() {
             onToggleBgm={handleToggleBgm}
             onOpenAudioMixer={() => setAudioMixerOpen(true)}
             onToggleSfx={() => setState((prev) => ({ ...prev, sfxEnabled: !prev.sfxEnabled }))}
+            onToggleCombatSfx={() => setState((prev) => ({ ...prev, combatSfxEnabled: !prev.combatSfxEnabled }))}
             onStart={() => startTimerForMode(timerMode)}
             onTogglePause={handleTogglePause}
             onAbandon={handleAbandon}
@@ -2989,6 +3008,7 @@ export function App() {
         onToggleAmbientPreview={handleToggleAmbientPreview}
         onChangeAmbientVolume={(vol) => setState((prev) => ({ ...prev, ambientVolume: vol }))}
         onToggleSfx={() => setState((prev) => ({ ...prev, sfxEnabled: !prev.sfxEnabled }))}
+        onToggleCombatSfx={() => setState((prev) => ({ ...prev, combatSfxEnabled: !prev.combatSfxEnabled }))}
         onAddCustomAudio={handleAddCustomAudio}
       />
 

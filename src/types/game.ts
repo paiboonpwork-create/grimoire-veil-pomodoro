@@ -617,6 +617,7 @@ export interface GameState {
   ambientSound: AmbientSoundId;
   ambientVolume: number;
   sfxEnabled: boolean;
+  combatSfxEnabled: boolean;
   keepAwakeEnabled: boolean;
   reduceMotion?: boolean;
   notificationsEnabled: boolean;

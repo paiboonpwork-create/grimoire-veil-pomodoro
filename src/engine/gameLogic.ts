@@ -707,6 +707,7 @@ export function createInitialState(): GameState {
     ambientSound: 'campfire',
     ambientVolume: 0.55,
     sfxEnabled: false,
+    combatSfxEnabled: true,
     keepAwakeEnabled: true,
     notificationsEnabled: true,
     themeMode: 'light',
@@ -899,6 +900,7 @@ function normalizeAndMigrate(rawObj: Record<string, unknown>): GameState {
   if (Number(rawObj.schemaVersion || 0) < 7) {
     merged.sfxEnabled = false;
   }
+  merged.combatSfxEnabled = typeof rawObj.combatSfxEnabled === 'boolean' ? rawObj.combatSfxEnabled : true;
 
   merged.reduceMotion = Boolean(rawObj.reduceMotion);
   merged.level = Math.max(1, Math.floor(Number(merged.level) || 1));

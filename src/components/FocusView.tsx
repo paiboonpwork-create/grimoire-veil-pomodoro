@@ -25,6 +25,7 @@ import {
   getLiveCastManaCost,
   getTierMeta,
   MAX_ARMED_SPELLS,
+  xpNeededForLevel,
 } from '../engine/gameLogic';
 import {
   localizeAmbient,
@@ -93,6 +94,7 @@ interface FocusViewProps {
   onToggleBgm: () => void;
   onOpenAudioMixer: () => void;
   onToggleSfx: () => void;
+  onToggleCombatSfx: () => void;
   onStart: () => void;
   onTogglePause: () => void;
   onAbandon: () => void;
@@ -144,6 +146,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
   onToggleBgm,
   onOpenAudioMixer,
   onToggleSfx,
+  onToggleCombatSfx,
   onStart,
   onTogglePause,
   onAbandon,
@@ -511,57 +514,167 @@ export const FocusView: React.FC<FocusViewProps> = ({
           lastHitEffect={lastHitEffect}
           onRoadsideReward={onRoadsideReward}
           onEventPropPassed={onEventPropPassed}
+          bgmEnabled={state.bgmEnabled}
+          combatSfxEnabled={state.combatSfxEnabled}
+          onToggleBgm={onToggleBgm}
+          onToggleCombatSfx={onToggleCombatSfx}
         />
 
-        {/* Character Level + Active Job Level / Rank ABP Progress Bar */}
+        {/* Split Dual Level Gauge: Left = Character Level (→ center) | Right = Job Level (← center) */}
         {(() => {
+          const charXpNeeded = Math.max(1, xpNeededForLevel(state.level));
+          const charPct = Math.min(100, Math.round((state.xp / charXpNeeded) * 100));
           const jobPct = classInfo.mastered
             ? 100
             : Math.min(100, Math.round((classInfo.jobXp / Math.max(1, classInfo.jobXpNeeded)) * 100));
           const subInfo = state.subClassId ? getClassDisplayInfo(state, state.subClassId) : null;
           const activeContract = getStudyContractDef(state.activeStudyContractId);
+          const centerLit = charPct >= 95 || jobPct >= 95;
           return (
             <div
               style={{
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 4,
-                padding: '6px 9px',
-                borderRadius: 10,
+                gap: 5,
+                padding: '7px 10px',
+                borderRadius: 11,
                 background: 'var(--bg-subtle)',
                 border: '1px solid var(--border-subtle)',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
-                <div className="tabular-nums" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, fontWeight: 800 }}>
-                  <span style={{ color: 'var(--text-primary)' }}>
-                    {tExpansion(lang, 'charLevelLabel')} {state.level}
-                  </span>
-                  <span style={{ color: 'var(--text-muted)' }}>·</span>
-                  <span style={{ color: classInfo.auraColor }}>
-                    {tExpansion(lang, 'jobLevelLabel')} {classInfo.jobLevel} ({classInfo.rankLabel}
-                    {classInfo.mastered ? ' ★' : ''})
-                  </span>
-                  {subInfo && (
-                    <span
-                      style={{
-                        fontSize: 9.5,
-                        padding: '1px 5px',
-                        borderRadius: 999,
-                        background: 'rgba(168, 85, 247, 0.16)',
-                        color: '#c084fc',
-                      }}
-                    >
-                      +{lang === 'en' ? subInfo.enName : subInfo.name}
+              {/* Split Labels: Left = Character Level, Right = Job Level */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'baseline',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                }}
+              >
+                {/* Left: Character Level */}
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, flex: 1 }}>
+                  <div className="tabular-nums" style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10.5, fontWeight: 800 }}>
+                    <span style={{ color: 'var(--text-gold-accent)' }}>
+                      {tExpansion(lang, 'charLevelLabel')} {state.level}
                     </span>
-                  )}
+                    <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-muted)' }}>
+                      {charPct}%
+                    </span>
+                  </div>
+                  <span className="tabular-nums" style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-muted)' }}>
+                    {state.xp}/{charXpNeeded} XP
+                  </span>
                 </div>
-                <span className="tabular-nums" style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--text-muted)' }}>
-                  {classInfo.mastered ? tExpansion(lang, 'masteredBadge') : `${classInfo.jobXp}/${classInfo.jobXpNeeded} ABP`}
-                </span>
+
+                {/* Right: Job Level */}
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', minWidth: 0, flex: 1, textAlign: 'right' }}>
+                  <div className="tabular-nums" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 4, fontSize: 10.5, fontWeight: 800, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-muted)' }}>
+                      {jobPct}%
+                    </span>
+                    <span style={{ color: classInfo.auraColor }}>
+                      {tExpansion(lang, 'jobLevelLabel')} {classInfo.jobLevel} ({classInfo.rankLabel}
+                      {classInfo.mastered ? ' ★' : ''})
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 4, flexWrap: 'wrap' }}>
+                    {subInfo && (
+                      <span
+                        style={{
+                          fontSize: 8.5,
+                          fontWeight: 700,
+                          padding: '0 4px',
+                          borderRadius: 999,
+                          background: 'rgba(168, 85, 247, 0.16)',
+                          color: '#c084fc',
+                        }}
+                      >
+                        +{lang === 'en' ? subInfo.enName : subInfo.name}
+                      </span>
+                    )}
+                    <span className="tabular-nums" style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-muted)' }}>
+                      {classInfo.mastered ? tExpansion(lang, 'masteredBadge') : `${classInfo.jobXp}/${classInfo.jobXpNeeded} ABP`}
+                    </span>
+                  </div>
+                </div>
               </div>
-              <div className="progress-track" style={{ height: 4 }}>
-                <div className="progress-fill" style={{ width: `${jobPct}%`, background: classInfo.auraColor }} />
+
+              {/* Dual Converging Gauge Track (Left → Center ← Right) */}
+              <div
+                style={{
+                  position: 'relative',
+                  display: 'flex',
+                  alignItems: 'center',
+                  height: 8,
+                  width: '100%',
+                }}
+              >
+                {/* Left Half: Character XP (fills Left → Right toward center) */}
+                <div
+                  style={{
+                    flex: 1,
+                    height: 6,
+                    background: 'var(--bg-inset)',
+                    borderRadius: '999px 0 0 999px',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    justifyContent: 'flex-start',
+                    border: '1px solid var(--border-subtle)',
+                    borderRight: 'none',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${charPct}%`,
+                      height: '100%',
+                      background: 'linear-gradient(90deg, #b45309 0%, #f59e0b 65%, #fde047 100%)',
+                      boxShadow: charPct > 0 ? '0 0 8px rgba(245, 158, 11, 0.55)' : undefined,
+                      transition: 'width 0.35s ease',
+                    }}
+                  />
+                </div>
+
+                {/* Center Convergence Gem (100% meeting point) */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    width: 8,
+                    height: 8,
+                    flexShrink: 0,
+                    margin: '0 -2px',
+                    zIndex: 2,
+                    transform: 'rotate(45deg)',
+                    borderRadius: 2,
+                    background: centerLit ? '#fef08a' : 'var(--bg-surface)',
+                    border: `1.5px solid ${centerLit ? '#f59e0b' : 'var(--chip-gold-border)'}`,
+                    boxShadow: centerLit ? '0 0 10px rgba(253, 224, 71, 0.85)' : '0 0 4px rgba(0, 0, 0, 0.3)',
+                  }}
+                />
+
+                {/* Right Half: Job ABP (fills Right → Left toward center) */}
+                <div
+                  style={{
+                    flex: 1,
+                    height: 6,
+                    background: 'var(--bg-inset)',
+                    borderRadius: '0 999px 999px 0',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    justifyContent: 'flex-end',
+                    border: '1px solid var(--border-subtle)',
+                    borderLeft: 'none',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${jobPct}%`,
+                      height: '100%',
+                      background: `linear-gradient(270deg, ${classInfo.auraColor}99 0%, ${classInfo.auraColor} 70%, #ffffffdd 100%)`,
+                      boxShadow: jobPct > 0 ? `0 0 8px ${classInfo.auraColor}88` : undefined,
+                      transition: 'width 0.35s ease',
+                    }}
+                  />
+                </div>
               </div>
               {(state.nextSessionBuff || activeContract) && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 1 }}>
@@ -2105,8 +2218,25 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 }}
                 title={tx(lang, 'เปิด/ปิดเพลงประกอบ RPG', 'Toggle RPG BGM')}
               >
-                <Icon name="music" size={12} />
+                <Icon name={state.bgmEnabled ? 'music' : 'volume-x'} size={12} />
                 <span>BGM</span>
+              </button>
+
+              <button
+                onClick={onToggleCombatSfx}
+                className="btn-subtle"
+                style={{
+                  padding: '6px 9px',
+                  fontSize: 11,
+                  background: state.combatSfxEnabled ? 'var(--chip-sky-bg)' : undefined,
+                  borderColor: state.combatSfxEnabled ? 'var(--chip-sky-border)' : undefined,
+                  color: state.combatSfxEnabled ? 'var(--chip-sky-text)' : 'var(--text-muted)',
+                  flexShrink: 0,
+                }}
+                title={tx(lang, 'เปิด/ปิดเสียงเอฟเฟคตอนโจมตี', 'Toggle combat attack SFX')}
+              >
+                <Icon name={state.combatSfxEnabled ? 'swords' : 'volume-x'} size={12} />
+                <span>{tx(lang, 'โจมตี', 'ATK')}</span>
               </button>
 
               <button
@@ -2118,7 +2248,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
                   color: state.sfxEnabled ? 'var(--text-gold-accent)' : 'var(--text-muted)',
                   flexShrink: 0,
                 }}
-                title={tx(lang, 'เปิด/ปิดเสียงเอฟเฟกต์', 'Toggle sound effects')}
+                title={tx(lang, 'เปิด/ปิดเสียงแจ้งเตือนและเลเวลอัป', 'Toggle UI/alert sound effects')}
               >
                 <Icon name={state.sfxEnabled ? 'volume-2' : 'volume-x'} size={13} />
               </button>

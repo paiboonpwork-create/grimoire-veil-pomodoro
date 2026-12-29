@@ -1,7 +1,8 @@
+import { CombatSfxSynthesizer, type CombatSfxFamily } from './combatSfxEngine';
 import { customAudioStore, isCustomAmbientId, type CustomAmbientId } from './customAudioStore';
 import { LofiBgmEngine, type BgmTrackId, type BuiltinBgmTrackId } from './lofiBgmEngine';
 
-export type { BgmTrackId, BuiltinBgmTrackId };
+export type { BgmTrackId, BuiltinBgmTrackId, CombatSfxFamily };
 
 export type BuiltinAmbientSoundId =
   // Color & Acoustic Noises (12)
@@ -115,6 +116,8 @@ class AudioEngineService {
 
   // SFX state
   private sfxEnabled = false;
+  private combatSfxEnabled = true;
+  private combatSfx = new CombatSfxSynthesizer();
 
   private ensureContext(): AudioContext | null {
     try {
@@ -174,6 +177,14 @@ class AudioEngineService {
 
   public setSfxEnabled(enabled: boolean) {
     this.sfxEnabled = enabled;
+  }
+
+  public setCombatSfxEnabled(enabled: boolean) {
+    this.combatSfxEnabled = enabled;
+  }
+
+  public isCombatSfxEnabled(): boolean {
+    return this.combatSfxEnabled;
   }
 
   public isAmbientPlaying(): boolean {
@@ -1157,6 +1168,49 @@ class AudioEngineService {
     [349.23, 440, 587.33].forEach((freq, i) => {
       this.playTone(freq * pitchVar, i * 0.07, 0.35, 'sine', 0.07);
     });
+  }
+
+  // =========================================================================
+  // SKILL-AWARE LIVE COMBAT SFX (Independent toggle from UI/Chime SFX)
+  // =========================================================================
+  public playCombatCast(family: CombatSfxFamily, tier: 0 | 1 | 2 | 3 | 4, volScale = 1) {
+    if (!this.combatSfxEnabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.combatSfx.playCast(ctx, family, tier, volScale);
+  }
+
+  public playCombatImpact(
+    family: CombatSfxFamily,
+    tier: 0 | 1 | 2 | 3 | 4,
+    isCrit: boolean,
+    volScale = 1
+  ) {
+    if (!this.combatSfxEnabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.combatSfx.playImpact(ctx, family, tier, isCrit, volScale);
+  }
+
+  public playCombatGuard(isMirror = false) {
+    if (!this.combatSfxEnabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.combatSfx.playGuard(ctx, isMirror);
+  }
+
+  public playCombatHeroHurt(heavy = false) {
+    if (!this.combatSfxEnabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.combatSfx.playHeroHurt(ctx, heavy);
+  }
+
+  public playCombatHeal(isRevive = false) {
+    if (!this.combatSfxEnabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.combatSfx.playHeal(ctx, isRevive);
   }
 }
 

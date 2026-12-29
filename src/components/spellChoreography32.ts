@@ -52,6 +52,7 @@ export interface ActiveSpellCast32 {
   isCrit: boolean;
   bannerText?: string;
   customVfxKey?: string;
+  sfxFamily?: import('../services/combatSfxEngine').CombatSfxFamily;
 }
 
 /**
