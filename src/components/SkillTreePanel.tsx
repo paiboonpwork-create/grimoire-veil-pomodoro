@@ -3,7 +3,16 @@ import { TALENTS } from '../data/gameData';
 import { getNeutralTreeSpentPoints, NEUTRAL_SKILL_TREE } from '../data/neutralSkillTreeData';
 import { getTotalSpentSkillPoints, isTalentUnlocked } from '../engine/gameLogic';
 import { localizeTalent, tx } from '../i18n/translations';
-import type { AppLanguage, GameState, NeutralKeystoneId, SpellSlot, TalentBranchId, TalentDef, TalentId } from '../types/game';
+import type {
+  AppLanguage,
+  ArcaneKeystoneId,
+  GameState,
+  NeutralKeystoneId,
+  SpellSlot,
+  TalentBranchId,
+  TalentDef,
+  TalentId,
+} from '../types/game';
 import { Icon } from './Icon';
 import { NeutralSkillTreeView } from './NeutralSkillTreeView';
 
@@ -12,6 +21,7 @@ interface SkillTreePanelProps {
   lang: AppLanguage;
   onUpgradeTalent: (id: TalentId) => void;
   onResetTalents: () => void;
+  onToggleArcaneKeystone: (keystoneId: ArcaneKeystoneId) => void;
   onUpgradeNeutralNode: (nodeId: string) => void;
   onToggleNeutralKeystone: (keystoneId: NeutralKeystoneId) => void;
   onResetNeutralTree: () => void;
@@ -25,6 +35,14 @@ const BRANCH_META: Record<
   TalentBranchId,
   { th: string; en: string; color: string; bg: string; border: string; icon: string }
 > = {
+  root: {
+    th: 'แก่นอาร์เคน',
+    en: 'Root',
+    color: '#fbbf24',
+    bg: 'rgba(245, 158, 11, 0.16)',
+    border: 'rgba(251, 191, 36, 0.52)',
+    icon: 'sparkles',
+  },
   wrath: {
     th: 'ทำลายล้าง',
     en: 'Wrath',
@@ -49,13 +67,21 @@ const BRANCH_META: Record<
     border: 'rgba(16, 185, 129, 0.48)',
     icon: 'compass',
   },
+  bridge: {
+    th: 'ลูกผสมข้ามกิ่ง',
+    en: 'Synergy Bridge',
+    color: '#f472b6',
+    bg: 'rgba(236, 72, 153, 0.15)',
+    border: 'rgba(244, 114, 182, 0.52)',
+    icon: 'sparkles',
+  },
   apex: {
-    th: 'คีย์สโตนมิติ',
-    en: 'Paradox',
+    th: 'Apex Keystone',
+    en: 'Apex Keystone',
     color: '#e879f9',
     bg: 'rgba(217, 70, 239, 0.18)',
     border: 'rgba(232, 121, 249, 0.58)',
-    icon: 'infinity',
+    icon: 'crown',
   },
   neutral: {
     th: 'เวทย์กลาง',
@@ -69,13 +95,20 @@ const BRANCH_META: Record<
 
 const COLUMNS: TalentBranchId[] = ['wrath', 'arcana', 'fortune'];
 
-// Normalized coordinates in SVG viewBox (0..300 x 0..428) matching our CSS grid layout
 const COL_X: Record<TalentBranchId, number> = {
+  root: 150,
   wrath: 50,
   arcana: 150,
   fortune: 250,
+  bridge: 150,
   apex: 150,
   neutral: 150,
+};
+
+const BRIDGE_COL_X: Partial<Record<TalentId, number>> = {
+  blood_fortune: 50,
+  chrono_wrath: 150,
+  sage_merchant: 250,
 };
 
 export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
@@ -83,6 +116,7 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
   lang,
   onUpgradeTalent,
   onResetTalents,
+  onToggleArcaneKeystone,
   onUpgradeNeutralNode,
   onToggleNeutralKeystone,
   onResetNeutralTree,
@@ -118,8 +152,6 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
   const selectedMaxed = selectedRank >= selected.maxRank;
   const selectedCanUp = state.skillPoints > 0 && selectedUnlocked && !selectedMaxed;
   const selectedBranch = BRANCH_META[selected.branch];
-
-  const apexNode = TALENTS.find((t) => t.branch === 'apex')!;
 
   const getBranchNodes = (branch: TalentBranchId) =>
     TALENTS.filter((t) => t.branch === branch).sort((a, b) => a.tier - b.tier);
@@ -245,7 +277,7 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
           className={`segmented-btn ${treeMode === 'arcane' ? 'active' : ''}`}
           style={{ fontSize: 11, padding: '7px 6px' }}
         >
-          🔥 {tx(lang, `อาร์เคน 16 โหนด (${spentSp - neutralSpent})`, `Arcane Tree 16 (${spentSp - neutralSpent})`)}
+          🔥 {tx(lang, `อาร์เคน 28 โหนด (${spentSp - neutralSpent})`, `Arcane Tree 28 (${spentSp - neutralSpent})`)}
         </button>
       </div>
 
@@ -280,7 +312,7 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
             <div style={{ minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 11, fontWeight: 800, color: '#fb923c' }}>
-                  🔥 {tx(lang, 'ผังอาร์เคน 16 โหนด', '16-NODE ARCANE SKILL TREE')}
+                  🔥 {tx(lang, 'ผังอาร์เคน 28 โหนด', '28-NODE ARCANE SKILL TREE')}
                 </span>
                 <span
                   className="tabular-nums"
@@ -300,8 +332,8 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
               <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>
                 {tx(
                   lang,
-                  '3 สายหลัก · 6 สกิลแปลก (★) · 1 คีย์สโตนมิติขั้นสูงสุด',
-                  '3 Branches · 6 Exotic Skills (★) · 1 Mythic Paradox Keystone'
+                  '1 แก่นอาร์เคน · 3 สายหลัก (7 ชั้น) · 3 โหนดลูกผสมข้ามกิ่ง · 3 Apex Keystones',
+                  '1 Root · 3 Branches (7 Tiers) · 3 Cross-Branch Bridges · 3 Apex Keystones'
                 )}
               </div>
             </div>
@@ -345,12 +377,16 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
               })}
             </div>
 
-            {/* Positioned Graph Area with Glowing SVG Connectors (5 Tiers) */}
+            {/* Positioned Graph Area with Glowing SVG Connectors (Row 0 Root + Rows 1..7 Branches + Row 8 Bridges) */}
             {(() => {
-              const ARCANE_ROW_H = 68;
+              const ARCANE_ROW_H = 66;
               const ARCANE_OFFSET = 32;
-              const ARCANE_H = ARCANE_OFFSET + 4 * ARCANE_ROW_H + 34;
-              const branchNodes = TALENTS.filter((n) => n.branch !== 'neutral' && n.branch !== 'apex');
+              const ARCANE_H = ARCANE_OFFSET + 8 * ARCANE_ROW_H + 34;
+              const graphNodes = TALENTS.filter((n) => n.branch !== 'neutral' && n.branch !== 'apex');
+              const getNodeX = (n: TalentDef) => (n.branch === 'bridge' ? BRIDGE_COL_X[n.id] ?? 150 : COL_X[n.branch]);
+              const getNodeY = (n: TalentDef) => ARCANE_OFFSET + n.tier * ARCANE_ROW_H;
+              const rootNode = talentById.arcane_focus;
+
               return (
                 <div style={{ position: 'relative', width: '100%', height: ARCANE_H }}>
                   <svg
@@ -364,44 +400,80 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
                       pointerEvents: 'none',
                     }}
                   >
-                    {COLUMNS.map((bId) => {
-                      const bm = BRANCH_META[bId];
-                      const nodes = getBranchNodes(bId);
-                      return nodes.slice(1).map((child) => {
-                        const parentId = child.requires?.[0];
-                        const parent = parentId ? talentById[parentId] : null;
-                        if (!parent) return null;
-                        const parentRank = state.talents[parent.id] || 0;
-                        const childRank = state.talents[child.id] || 0;
-                        const x = COL_X[bId];
-                        const y1 = ARCANE_OFFSET + (parent.tier - 1) * ARCANE_ROW_H;
-                        const y2 = ARCANE_OFFSET + (child.tier - 1) * ARCANE_ROW_H;
-                        const isLit = parentRank > 0 && childRank > 0;
-                        const isAvail = parentRank > 0 && childRank === 0;
+                    {/* Root -> Tier 1 visual connector paths */}
+                    {rootNode &&
+                      (['arcane_power', 'scholar_mind', 'shard_magnet'] as TalentId[]).map((childId) => {
+                        const child = talentById[childId];
+                        if (!child) return null;
+                        const x1 = getNodeX(rootNode);
+                        const y1 = getNodeY(rootNode);
+                        const x2 = getNodeX(child);
+                        const y2 = getNodeY(child);
+                        const lit = (state.talents[rootNode.id] || 0) > 0 && (state.talents[child.id] || 0) > 0;
+                        const midY = (y1 + y2) / 2;
+                        const d = x1 === x2 ? `M ${x1} ${y1} L ${x2} ${y2}` : `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
                         return (
                           <path
-                            key={`${parent.id}->${child.id}`}
-                            d={`M ${x} ${y1} L ${x} ${y2}`}
+                            key={`root->${childId}`}
+                            d={d}
                             fill="none"
-                            stroke={isLit ? bm.color : isAvail ? '#fbbf24' : 'rgba(148, 163, 184, 0.25)'}
-                            strokeWidth={isLit ? 2.6 : isAvail ? 1.8 : 1.3}
-                            strokeOpacity={isLit ? 0.92 : isAvail ? 0.65 : 0.45}
+                            stroke={lit ? '#fbbf24' : 'rgba(251, 191, 36, 0.35)'}
+                            strokeWidth={lit ? 2.4 : 1.5}
                           />
                         );
-                      });
-                    })}
+                      })}
+
+                    {/* Branch & Cross-Branch Bridge Connectors */}
+                    {graphNodes.map((node) =>
+                      (node.requires || []).map((reqId) => {
+                        const parent = talentById[reqId];
+                        if (!parent) return null;
+                        const x1 = getNodeX(parent);
+                        const y1 = getNodeY(parent);
+                        const x2 = getNodeX(node);
+                        const y2 = getNodeY(node);
+                        const pRank = state.talents[parent.id] || 0;
+                        const cRank = state.talents[node.id] || 0;
+                        const lit = pRank > 0 && cRank > 0;
+                        const avail = pRank > 0 && cRank === 0;
+                        const bm = BRANCH_META[node.branch];
+                        const strokeColor = lit
+                          ? node.branch === 'bridge'
+                            ? '#f472b6'
+                            : bm.color
+                          : avail
+                            ? '#fbbf24'
+                            : 'rgba(148, 163, 184, 0.25)';
+                        const isCross = x1 !== x2;
+                        const midY = (y1 + y2) / 2;
+                        const d = isCross
+                          ? `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`
+                          : `M ${x1} ${y1} L ${x2} ${y2}`;
+                        return (
+                          <path
+                            key={`${reqId}->${node.id}`}
+                            d={d}
+                            fill="none"
+                            stroke={strokeColor}
+                            strokeWidth={lit ? 2.6 : avail ? 1.8 : 1.3}
+                            strokeDasharray={node.branch === 'bridge' && !lit ? '4 3' : undefined}
+                            strokeOpacity={lit ? 0.92 : avail ? 0.65 : 0.45}
+                          />
+                        );
+                      })
+                    )}
                   </svg>
 
-                  {/* 15 Branch Card-Nodes */}
-                  {branchNodes.map((node) => {
+                  {/* 25 Graph Card-Nodes (1 Root + 21 Branch + 3 Bridges) */}
+                  {graphNodes.map((node) => {
                     const rank = state.talents[node.id] || 0;
                     const unlocked = isTalentUnlocked(node, state);
                     const maxed = rank >= node.maxRank;
                     const canUp = state.skillPoints > 0 && unlocked && !maxed;
                     const isSel = selected.id === node.id;
                     const bm = BRANCH_META[node.branch];
-                    const leftPct = (COL_X[node.branch] / 300) * 100;
-                    const topPx = ARCANE_OFFSET + (node.tier - 1) * ARCANE_ROW_H;
+                    const leftPct = (getNodeX(node) / 300) * 100;
+                    const topPx = getNodeY(node);
                     const loc = localizeTalent(node, lang);
 
                     return (
@@ -414,8 +486,8 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
                           left: `${leftPct}%`,
                           top: topPx,
                           transform: 'translate(-50%, -50%)',
-                          width: '30.5%',
-                          padding: '6px 4px 5px',
+                          width: node.branch === 'root' ? '44%' : '30.5%',
+                          padding: '5px 4px 4px',
                           borderRadius: 11,
                           display: 'flex',
                           flexDirection: 'column',
@@ -440,7 +512,6 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
                           zIndex: isSel ? 5 : 2,
                         }}
                       >
-                        {/* Top Icon + Rank */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
                           {unlocked ? (
                             node.emoji ? (
@@ -463,7 +534,6 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
                           </span>
                         </div>
 
-                        {/* Node Name */}
                         <span
                           style={{
                             fontSize: 8.5,
@@ -483,7 +553,6 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
                           {loc.name}
                         </span>
 
-                        {/* Exotic Star Badge */}
                         {node.isExotic && (
                           <span
                             style={{
@@ -503,7 +572,6 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
                           </span>
                         )}
 
-                        {/* Upgradeable Gold Dot */}
                         {canUp && (
                           <span
                             style={{
@@ -526,79 +594,101 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
             })()}
           </div>
 
-          {/* Dedicated Mythic Apex Keystone Banner (Matches Neutral Keystones Banner) */}
-          {(() => {
-            const apexRank = state.talents[apexNode.id] || 0;
-            const apexUnlocked = isTalentUnlocked(apexNode, state);
-            const apexMaxed = apexRank >= apexNode.maxRank;
-            const apexSel = selected.id === apexNode.id;
-            const apexLoc = localizeTalent(apexNode, lang);
-            return (
-              <button
-                id={`skillNode_${apexNode.id}`}
-                onClick={() => setSelectedId(apexNode.id)}
-                className={`surface-card ${apexRank > 0 || apexSel ? 'surface-card-gold' : ''}`}
+          {/* Dedicated 3-Card Apex Keystones Banner (Matches Neutral Keystones Banner) */}
+          <div
+            className="surface-card surface-card-gold"
+            style={{
+              padding: '10px 11px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <Icon name="crown" size={13} style={{ color: '#e879f9' }} />
+                <span style={{ fontSize: 11, fontWeight: 800, color: '#e879f9', letterSpacing: '0.04em' }}>
+                  {tx(lang, 'ARCANE APEX KEYSTONES (เปิดได้ครั้งละ 1 อัน)', 'ARCANE APEX KEYSTONES (1 ACTIVE)')}
+                </span>
+              </div>
+              <span
+                className="tabular-nums"
                 style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                  textAlign: 'left',
-                  borderColor: apexSel ? 'var(--gold-bright)' : BRANCH_META.apex.border,
-                  background: apexRank > 0
-                    ? 'linear-gradient(135deg, rgba(217, 70, 239, 0.16), rgba(245, 158, 11, 0.1))'
-                    : undefined,
-                  opacity: apexUnlocked ? 1 : 0.65,
+                  fontSize: 9.5,
+                  fontWeight: 800,
+                  color: spentSp - neutralSpent >= 12 ? '#34d399' : 'var(--text-muted)',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
-                  <div
-                    className="surface-inset"
+                {spentSp - neutralSpent >= 12 ? '✓ 12+ SP' : `${spentSp - neutralSpent}/12 SP`}
+              </span>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+              {TALENTS.filter((n) => n.branch === 'apex').map((ks) => {
+                const rank = state.talents[ks.id] || 0;
+                const unlocked = isTalentUnlocked(ks, state);
+                const isActive = state.activeArcaneKeystone === ks.id;
+                const isSel = selected.id === ks.id;
+                const ksLoc = localizeTalent(ks, lang);
+                return (
+                  <button
+                    key={ks.id}
+                    id={`skillNode_${ks.id}`}
+                    onClick={() => setSelectedId(ks.id)}
                     style={{
-                      width: 38,
-                      height: 38,
+                      padding: '8px 6px',
                       borderRadius: 11,
                       display: 'flex',
+                      flexDirection: 'column',
                       alignItems: 'center',
-                      justifyContent: 'center',
-                      background: BRANCH_META.apex.bg,
-                      borderColor: BRANCH_META.apex.border,
-                      color: BRANCH_META.apex.color,
-                      fontSize: 18,
-                      flexShrink: 0,
+                      gap: 3,
+                      background: isActive
+                        ? 'rgba(217, 70, 239, 0.22)'
+                        : rank > 0
+                          ? 'var(--bg-inset)'
+                          : 'var(--bg-card)',
+                      border: `2px solid ${
+                        isSel
+                          ? 'var(--gold-bright)'
+                          : isActive
+                            ? '#e879f9'
+                            : rank > 0
+                              ? 'rgba(232, 121, 249, 0.55)'
+                              : 'var(--border-subtle)'
+                      }`,
+                      opacity: unlocked ? 1 : 0.52,
                     }}
                   >
-                    {apexUnlocked ? apexNode.emoji || '♾️' : '🔒'}
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 9, fontWeight: 800, color: '#e879f9', letterSpacing: '0.04em' }}>
-                      👑 {tx(lang, 'APEX KEYSTONE มิติ (ขั้น 6)', 'MYTHIC PARADOX KEYSTONE (T6)')}
-                    </div>
-                    <div className="font-display" style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-main)' }}>
-                      {apexLoc.name}
-                    </div>
-                  </div>
-                </div>
-                <span
-                  className="tabular-nums"
-                  style={{
-                    fontSize: 10,
-                    fontWeight: 900,
-                    padding: '3px 8px',
-                    borderRadius: 99,
-                    background: apexMaxed ? 'var(--chip-emerald-bg)' : BRANCH_META.apex.bg,
-                    color: apexMaxed ? 'var(--chip-emerald-text)' : '#e879f9',
-                    border: `1px solid ${apexMaxed ? 'var(--chip-emerald-border)' : BRANCH_META.apex.border}`,
-                    flexShrink: 0,
-                  }}
-                >
-                  {apexMaxed ? '★ MAX' : `${apexRank}/${apexNode.maxRank}`}
-                </span>
-              </button>
-            );
-          })()}
+                    <span style={{ fontSize: 16, lineHeight: 1 }}>{unlocked ? ks.emoji || '👑' : '🔒'}</span>
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 800,
+                        color: isActive ? '#e879f9' : 'var(--text-main)',
+                        textAlign: 'center',
+                        lineHeight: 1.15,
+                      }}
+                    >
+                      {ksLoc.name}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 8.5,
+                        fontWeight: 800,
+                        color: isActive ? '#34d399' : rank > 0 ? '#d8b4fe' : 'var(--text-muted)',
+                      }}
+                    >
+                      {isActive
+                        ? tx(lang, '★ เปิดอยู่', '★ ACTIVE')
+                        : rank > 0
+                          ? tx(lang, 'ปลดล็อกแล้ว', 'Unlocked')
+                          : tx(lang, 'ล็อก (12 SP)', 'Locked')}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           {/* Selected Node Inspector & Upgrade Action Card */}
           <div
@@ -717,6 +807,37 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
             />
           ))}
         </div>
+
+        {/* Activate / Deactivate Arcane Apex Keystone */}
+        {selected.branch === 'apex' && selectedRank >= 1 && (
+          <button
+            id="toggleArcaneKeystoneBtn"
+            disabled={timerRunning}
+            onClick={() => onToggleArcaneKeystone(selected.id as ArcaneKeystoneId)}
+            style={{
+              width: '100%',
+              padding: '8px 12px',
+              borderRadius: 10,
+              fontSize: 11,
+              fontWeight: 800,
+              background:
+                state.activeArcaneKeystone === selected.id
+                  ? 'rgba(239, 68, 68, 0.18)'
+                  : 'rgba(217, 70, 239, 0.22)',
+              border: `1px solid ${
+                state.activeArcaneKeystone === selected.id
+                  ? 'rgba(239, 68, 68, 0.5)'
+                  : 'rgba(232, 121, 249, 0.58)'
+              }`,
+              color: state.activeArcaneKeystone === selected.id ? '#f87171' : '#e879f9',
+              opacity: timerRunning ? 0.5 : 1,
+            }}
+          >
+            {state.activeArcaneKeystone === selected.id
+              ? tx(lang, 'ปิดคีย์สโตนอาร์เคนนี้', 'Deactivate Arcane Keystone')
+              : tx(lang, '👑 เปิดใช้งานคีย์สโตนอาร์เคนนี้', '👑 Activate Arcane Keystone')}
+          </button>
+        )}
 
         {/* Unlock requirement hint if locked */}
         {!selectedUnlocked && (

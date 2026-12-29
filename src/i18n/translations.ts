@@ -722,6 +722,7 @@ export function localizePotion(pot: PotionDef, lang: AppLanguage): { name: strin
 }
 
 const EN_TALENT_DESC: Record<TalentId, string> = {
+  arcane_focus: 'Awakens core focus: +5% XP and +5% DMG per rank (+5%/10%/15%) across all Arcane branches.',
   arcane_power: 'Increases base Damage by +6% per rank (max +30%)',
   scholar_mind: 'Increases earned XP by +6% per rank (max +30%)',
   shard_magnet: 'Increases earned Veil Shards by +8% per rank (max +40%)',
@@ -737,7 +738,18 @@ const EN_TALENT_DESC: Record<TalentId, string> = {
   echo_cast: 'Exotic: 20%/35%/50% chance to double-cast finish strike for +45% bonus DMG & +25% XP!',
   night_owl_curse: 'Exotic: Reacts to real clock! Night (21–05h) +18%/32%/48% XP · Dawn (05–09h) +18%/32%/48% DMG & MP · Day +8–22% Shards.',
   mimic_whisper: 'Exotic: Speak Mimic! 25%/45%/65% chance to DOUBLE Journey Quest rewards + +12–36% Rune Stone drop!',
-  reality_glitch: 'Mythic Keystone: Permanent +12% XP/DMG/Shards & 30% Paradox Rift chance (Guaranteed Crit +30 MP +25 Shards + Rune chance)!',
+  overkill_spill: 'Excess skirmish damage spills directly onto the Chapter Boss! +12%/+24% Boss piercing DMG every focus session.',
+  focus_momentum: 'Consecutive focus sessions today stack power! +6%/+12% DMG per completed session today (cap +30%/+60%).',
+  deep_flow: 'Focus sessions 25+ min grant +15%/+30% bonus Job XP & +10/+20 MP restore on finish!',
+  party_mentor: 'Mentors active Party Allies: Allies gain +15%/+30% extra Job XP & +8%/+16% Party DMG.',
+  double_chest: '+15%/+30% chance to double session Shards & +1/+2 bonus Rune Stones on boss defeats!',
+  endless_flask: '15%/25% chance to drink your equipped Potion without consuming it, plus +15%/+30% potion potency!',
+  blood_fortune: 'Bridge (Wrath + Fortune): +8% Crit Chance, and Critical session finishes grant +18% bonus Shards!',
+  chrono_wrath: 'Bridge (Wrath + Arcana): Focus sessions 20+ min grant +20% Ultimate/Rank III DMG & +10% XP!',
+  sage_merchant: 'Bridge (Arcana + Fortune): +30% bonus XP & Shards from Study Contracts, Grimoire Recall & Daily Quests!',
+  reality_glitch: 'Apex Keystone (12+ Arcane SP): Permanent +12% XP/DMG/Shards & 30% Paradox Rift chance (Guaranteed Crit +30 MP +25 Shards + Rune chance)!',
+  glass_archmage: 'Apex Keystone (12+ Arcane SP): +50% DMG & +20% Crit Chance, but -25% Max HP (great synergy with Soul Mirror / Phoenix Veil!).',
+  grand_scholar: 'Apex Keystone (12+ Arcane SP): +50% Job XP & +35% Shards every focus session, but -15% DMG (ideal for leveling all 30 classes!).',
   neutral_bolt: 'Universal Neutral Attack Spell (18 MP · All Classes): Fires an arcane beam for +18%/26%/34% DMG & +8/14/20 flat DMG.',
   neutral_nova: 'Universal Neutral Attack Spell (32 MP · All Classes): Unleashes an aether shockwave for +26%/36%/46% DMG & +10%/16%/22% Crit.',
   neutral_starfall: 'Advanced Neutral Attack Spell (48 MP · All Classes): Calls down starfall meteors for +38%/50%/64% DMG, +16/26/36 flat DMG & +8%/12%/16% XP.',

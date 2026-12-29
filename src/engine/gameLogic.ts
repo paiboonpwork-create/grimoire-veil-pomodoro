@@ -555,19 +555,27 @@ export function getTotalSpentSkillPoints(state: GameState): number {
   return arcaneSpent + getNeutralTreeSpentPoints(state);
 }
 
+export function getArcaneTreeSpentPoints(state: GameState): number {
+  const legacySet = new Set<string>(LEGACY_NEUTRAL_TALENT_IDS);
+  return Object.entries(state.talents || {}).reduce((sum, [k, v]) => {
+    if (legacySet.has(k)) return sum;
+    return sum + Math.max(0, Number(v) || 0);
+  }, 0);
+}
+
 export function isTalentUnlocked(def: TalentDef, state: GameState): boolean {
   // Always keep already-invested nodes unlocked for older saves
   if ((state.talents?.[def.id] || 0) > 0) return true;
-  if (def.tier === 1 || (!def.requires?.length && !def.minTotalSp)) return true;
+  if (def.tier <= 1 || (!def.requires?.length && !def.minTotalSp)) return true;
 
-  // Apex keystone (tier 6): unlocked if ANY Tier 5 node is learned OR total spent SP >= minTotalSp
+  // Apex keystones (3 mutually exclusive): unlocked if ANY Tier 5+ node is learned OR Arcane SP >= minTotalSp
   if (def.branch === 'apex') {
     const anyReq = (def.requires || []).some((reqId) => (state.talents?.[reqId] || 0) >= 1);
-    const enoughTotal = def.minTotalSp ? getTotalSpentSkillPoints(state) >= def.minTotalSp : false;
+    const enoughTotal = def.minTotalSp ? getArcaneTreeSpentPoints(state) >= def.minTotalSp : false;
     return anyReq || enoughTotal;
   }
 
-  // Standard branch node: requires parent node >= 1
+  // Standard branch & Cross-Branch Bridge nodes: require all listed prerequisites >= 1
   if (def.requires && def.requires.length > 0) {
     return def.requires.every((reqId) => (state.talents?.[reqId] || 0) >= 1);
   }
@@ -595,6 +603,7 @@ export function createInitialState(): GameState {
     shards: 25,
     skillPoints: 1,
     talents: {
+      arcane_focus: 0,
       arcane_power: 0,
       scholar_mind: 0,
       shard_magnet: 0,
@@ -610,7 +619,18 @@ export function createInitialState(): GameState {
       echo_cast: 0,
       night_owl_curse: 0,
       mimic_whisper: 0,
+      overkill_spill: 0,
+      focus_momentum: 0,
+      deep_flow: 0,
+      party_mentor: 0,
+      double_chest: 0,
+      endless_flask: 0,
+      blood_fortune: 0,
+      chrono_wrath: 0,
+      sage_merchant: 0,
       reality_glitch: 0,
+      glass_archmage: 0,
+      grand_scholar: 0,
       neutral_bolt: 0,
       neutral_nova: 0,
       neutral_starfall: 0,
@@ -619,6 +639,7 @@ export function createInitialState(): GameState {
     },
     neutralTreeRanks: {},
     activeNeutralKeystone: null,
+    activeArcaneKeystone: null,
     totalMinutes: 0,
     totalSessions: 0,
     todayDate: getTodayStr(),
@@ -1021,6 +1042,20 @@ function normalizeAndMigrate(rawObj: Record<string, unknown>): GameState {
     (normalizedNeutralRanks[rawKs] || 0) >= 1
       ? (rawKs as GameState['activeNeutralKeystone'])
       : null;
+
+  const rawArcKs = rawObj.activeArcaneKeystone;
+  const validArcKs = new Set(['reality_glitch', 'glass_archmage', 'grand_scholar']);
+  if (
+    typeof rawArcKs === 'string' &&
+    validArcKs.has(rawArcKs) &&
+    (merged.talents?.[rawArcKs as keyof GameState['talents']] || 0) >= 1
+  ) {
+    merged.activeArcaneKeystone = rawArcKs as GameState['activeArcaneKeystone'];
+  } else if ((merged.talents?.reality_glitch || 0) >= 1) {
+    merged.activeArcaneKeystone = 'reality_glitch';
+  } else {
+    merged.activeArcaneKeystone = null;
+  }
 
   merged.armedSupportSlots = Array.isArray(rawObj.armedSupportSlots)
     ? Array.from(
@@ -2538,8 +2573,83 @@ export function calculateSessionRewards(
     }
   }
 
-  const paradoxRank = state.talents.reality_glitch || 0;
-  if (paradoxRank > 0) {
+  // Arcane 28-Node Tree Expansions (Root, Tier 6-7, 3 Cross-Branch Bridges, 3 Apex Keystones)
+  const coreFocusRank = state.talents.arcane_focus || 0;
+  if (coreFocusRank > 0) {
+    xpMult += coreFocusRank * 0.05;
+    dmgMult += coreFocusRank * 0.05;
+  }
+  const overkillRank = state.talents.overkill_spill || 0;
+  if (overkillRank > 0) {
+    dmgMult += overkillRank * 0.12;
+  }
+  const momentumRank = state.talents.focus_momentum || 0;
+  if (momentumRank > 0 && state.todaySessions > 0) {
+    const momGain = Math.min(momentumRank * 0.3, state.todaySessions * momentumRank * 0.06);
+    dmgMult += momGain;
+    notes.push(
+      tx(
+        curLang,
+        `⚡ โมเมนตัมสมาธิต่อเนื่อง (${state.todaySessions} รอบวันนี้): +${Math.round(momGain * 100)}% ดาเมจ`,
+        `⚡ Focus Momentum (${state.todaySessions} sessions today): +${Math.round(momGain * 100)}% DMG`
+      )
+    );
+  }
+  const deepFlowRank = state.talents.deep_flow || 0;
+  if (deepFlowRank > 0 && minutes >= 25) {
+    xpMult += deepFlowRank * 0.15;
+    bonusManaRestore += deepFlowRank * 10;
+    notes.push(
+      tx(
+        curLang,
+        `🌊 กระแสสมาธิลึก (25+ นาที): +${deepFlowRank * 15}% XP & +${deepFlowRank * 10} MP`,
+        `🌊 Deep Flow (25+ min): +${deepFlowRank * 15}% XP & +${deepFlowRank * 10} MP`
+      )
+    );
+  }
+  const mentorRank = state.talents.party_mentor || 0;
+  if (mentorRank > 0 && (state.partyAllyIds || []).length > 0) {
+    xpMult += mentorRank * 0.1;
+    dmgMult += mentorRank * 0.08;
+  }
+  const dblChestRank = state.talents.double_chest || 0;
+  if (dblChestRank > 0) {
+    bonusRuneChance = Math.min(1, bonusRuneChance + dblChestRank * 0.15);
+    if (rollRandomCrit && Math.random() < dblChestRank * 0.15) {
+      shardMult *= 2;
+      notes.push(
+        tx(curLang, '🎁 หีบสมบัติทวีคูณทำงาน! Shards x2!', '🎁 Gilded Double Chest! Shards x2!')
+      );
+    }
+  }
+  const endlessFlaskRank = state.talents.endless_flask || 0;
+  if (endlessFlaskRank > 0 && potionId) {
+    xpMult += endlessFlaskRank * 0.06;
+    dmgMult += endlessFlaskRank * 0.06;
+  }
+  // 3 Cross-Branch Synergy Bridges
+  if ((state.talents.blood_fortune || 0) >= 1) {
+    critChance += 0.08;
+    if (isCrit) shardMult += 0.18;
+  }
+  if ((state.talents.chrono_wrath || 0) >= 1 && minutes >= 20) {
+    dmgMult += 0.2;
+    xpMult += 0.1;
+  }
+  if ((state.talents.sage_merchant || 0) >= 1) {
+    xpMult += 0.12;
+    shardMult += 0.18;
+  }
+
+  // Active Arcane Apex Keystone (1 active at a time!)
+  const activeArcKs =
+    state.activeArcaneKeystone && (state.talents[state.activeArcaneKeystone] || 0) >= 1
+      ? state.activeArcaneKeystone
+      : (state.talents.reality_glitch || 0) >= 1 && !state.activeArcaneKeystone
+        ? 'reality_glitch'
+        : null;
+
+  if (activeArcKs === 'reality_glitch') {
     xpMult += 0.12;
     dmgMult += 0.12;
     shardMult += 0.12;
@@ -2556,6 +2666,27 @@ export function calculateSessionRewards(
         )
       );
     }
+  } else if (activeArcKs === 'glass_archmage') {
+    dmgMult += 0.5;
+    critChance += 0.2;
+    notes.push(
+      tx(
+        curLang,
+        '⚔️ คีย์สโตนมหาจอมเวทย์แก้วผลึก: +50% ดาเมจ & +20% คริติคอล!',
+        '⚔️ Glass Archmage Keystone: +50% DMG & +20% Crit!'
+      )
+    );
+  } else if (activeArcKs === 'grand_scholar') {
+    xpMult += 0.5;
+    shardMult += 0.35;
+    dmgMult = Math.max(0.5, dmgMult - 0.15);
+    notes.push(
+      tx(
+        curLang,
+        '📚 คีย์สโตนมหาปราชญ์ผู้รอบรู้: +50% XP & +35% Shards!',
+        '📚 Grand Scholar Keystone: +50% XP & +35% Shards!'
+      )
+    );
   }
 
   // Active Daily Dungeon Unique Battle Modifier (scales with Normal / Heroic / Mythic tier!)

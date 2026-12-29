@@ -118,7 +118,10 @@ export type PotionId =
   | 'gilded_sovereign_brew'
   | 'eclipse_crit_scroll';
 
+export type ArcaneKeystoneId = 'reality_glitch' | 'glass_archmage' | 'grand_scholar';
+
 export type TalentId =
+  | 'arcane_focus'
   | 'arcane_power'
   | 'scholar_mind'
   | 'shard_magnet'
@@ -134,14 +137,25 @@ export type TalentId =
   | 'echo_cast'
   | 'night_owl_curse'
   | 'mimic_whisper'
+  | 'overkill_spill'
+  | 'focus_momentum'
+  | 'deep_flow'
+  | 'party_mentor'
+  | 'double_chest'
+  | 'endless_flask'
+  | 'blood_fortune'
+  | 'chrono_wrath'
+  | 'sage_merchant'
   | 'reality_glitch'
+  | 'glass_archmage'
+  | 'grand_scholar'
   | 'neutral_bolt'
   | 'neutral_nova'
   | 'neutral_starfall'
   | 'neutral_prism'
   | 'neutral_eclipse';
 
-export type TalentBranchId = 'wrath' | 'arcana' | 'fortune' | 'apex' | 'neutral';
+export type TalentBranchId = 'root' | 'wrath' | 'arcana' | 'fortune' | 'bridge' | 'apex' | 'neutral';
 
 export type TimerMode = 'focus' | 'shortBreak' | 'longBreak';
 
@@ -395,7 +409,7 @@ export interface TalentDef {
   maxRank: number;
   icon: string;
   branch: TalentBranchId;
-  tier: 1 | 2 | 3 | 4 | 5 | 6;
+  tier: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
   requires?: TalentId[];
   minTotalSp?: number;
   isExotic?: boolean;
@@ -625,6 +639,7 @@ export interface GameState {
   apocalypseUnlocked?: boolean;
   neutralTreeRanks?: Record<string, number>;
   activeNeutralKeystone?: NeutralKeystoneId | null;
+  activeArcaneKeystone?: ArcaneKeystoneId | null;
   armedSpellSlot: SpellSlot;
   armedSpellSlots?: SpellSlot[];
   armedSupportSlots?: NeutralSpellId[];

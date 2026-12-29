@@ -1872,10 +1872,15 @@ export function App() {
 
     setState((prev) => {
       const nextTalents = { ...prev.talents, [id]: curRank + 1 };
+      const nextArcKs =
+        def.branch === 'apex' && !prev.activeArcaneKeystone
+          ? (id as import('./types/game').ArcaneKeystoneId)
+          : prev.activeArcaneKeystone || null;
       const next: GameState = {
         ...prev,
         skillPoints: prev.skillPoints - 1,
         talents: nextTalents,
+        activeArcaneKeystone: nextArcKs,
       };
       next.maxMana = getEffectiveMaxMana(next);
       if (id === 'mana_reservoir') next.mana = Math.min(next.maxMana, next.mana + 15);
@@ -1885,6 +1890,29 @@ export function App() {
     void triggerHaptic('medium');
     const talName = localizeTalent(def, lang).name;
     showToast(tx(lang, `อัปเกรด ${talName} เป็น Lv.${curRank + 1}!`, `Upgraded ${talName} to Lv.${curRank + 1}!`), 'sparkles');
+  };
+
+  const handleToggleArcaneKeystone = (keystoneId: import('./types/game').ArcaneKeystoneId) => {
+    if (timerRunning) {
+      showToast(tx(lang, 'สลับคีย์สโตนได้เฉพาะตอนไม่ได้ต่อสู้/จับเวลา', 'Keystones can only be toggled outside combat'), 'lock');
+      return;
+    }
+    if ((state.talents[keystoneId] || 0) < 1) return;
+    const nextKs = state.activeArcaneKeystone === keystoneId ? null : keystoneId;
+    setState((prev) => ({
+      ...prev,
+      activeArcaneKeystone: nextKs,
+    }));
+    audioEngine.playPotion();
+    void triggerHaptic('light');
+    const def = TALENTS.find((t) => t.id === keystoneId);
+    const nm = def ? localizeTalent(def, lang).name : keystoneId;
+    showToast(
+      nextKs
+        ? tx(lang, `เปิดใช้งานคีย์สโตนอาร์เคน: ${nm}`, `Activated Arcane Keystone: ${nm}`)
+        : tx(lang, `ปิดใช้งานคีย์สโตนอาร์เคน: ${nm}`, `Deactivated Arcane Keystone: ${nm}`),
+      'crown'
+    );
   };
 
   const handleResetTalents = () => {
@@ -1903,6 +1931,7 @@ export function App() {
         talents: resetTalents,
         neutralTreeRanks: {},
         activeNeutralKeystone: null,
+        activeArcaneKeystone: null,
         armedSupportSlots: [],
         armedSpellSlots: nextArmed,
         armedSpellSlot: nextArmed[0] || 'none',
@@ -2849,6 +2878,7 @@ export function App() {
             onDrinkInstantPotion={handleDrinkInstantPotion}
             onUpgradeTalent={handleUpgradeTalent}
             onResetTalents={handleResetTalents}
+            onToggleArcaneKeystone={handleToggleArcaneKeystone}
             onUpgradeNeutralNode={handleUpgradeNeutralNode}
             onToggleNeutralKeystone={handleToggleNeutralKeystone}
             onResetNeutralTree={handleResetNeutralTree}

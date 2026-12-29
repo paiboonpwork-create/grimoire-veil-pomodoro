@@ -26,6 +26,7 @@ interface ArmoryViewProps {
   onDrinkInstantPotion: (id: PotionId) => void;
   onUpgradeTalent: (id: TalentId) => void;
   onResetTalents: () => void;
+  onToggleArcaneKeystone: (keystoneId: import('../types/game').ArcaneKeystoneId) => void;
   onUpgradeNeutralNode: (nodeId: string) => void;
   onToggleNeutralKeystone: (keystoneId: 'overload' | 'blood_pact' | 'polymath') => void;
   onResetNeutralTree: () => void;
@@ -56,6 +57,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
   onDrinkInstantPotion,
   onUpgradeTalent,
   onResetTalents,
+  onToggleArcaneKeystone,
   onUpgradeNeutralNode,
   onToggleNeutralKeystone,
   onResetNeutralTree,
@@ -930,6 +932,7 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
           lang={lang}
           onUpgradeTalent={onUpgradeTalent}
           onResetTalents={onResetTalents}
+          onToggleArcaneKeystone={onToggleArcaneKeystone}
           onUpgradeNeutralNode={onUpgradeNeutralNode}
           onToggleNeutralKeystone={onToggleNeutralKeystone}
           onResetNeutralTree={onResetNeutralTree}
