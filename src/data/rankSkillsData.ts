@@ -1,4 +1,5 @@
-import type { AppLanguage, MageClassId } from '../types/game';
+import type { AppLanguage, ClassRankChoice, MageClassId } from '../types/game';
+import { CLASS_RANK_SKILLS_PATH_B, type RankPathMeta } from './rankSkillVariantsData';
 
 export interface RankSkillCombatEffect {
   dmgMult?: number;
@@ -1098,8 +1099,45 @@ export const CLASS_RANK_SKILLS: Record<MageClassId, ClassRankSkillSet> = {
   },
 };
 
-export function getClassRankSkills(classId: MageClassId): ClassRankSkillSet {
-  return CLASS_RANK_SKILLS[classId];
+export function getClassRankSkillOptions(classId: MageClassId): {
+  pathA: ClassRankSkillSet;
+  pathB?: import('./rankSkillVariantsData').ClassRankPathBSkills;
+  meta?: RankPathMeta;
+} {
+  const variant = CLASS_RANK_SKILLS_PATH_B[classId];
+  return {
+    pathA: CLASS_RANK_SKILLS[classId],
+    pathB: variant?.skills,
+    meta: variant?.meta,
+  };
+}
+
+export function getClassRank1Variant(
+  classId: MageClassId,
+  choice?: ClassRankChoice
+): { passive: RankPassiveSkillDef; active: RankActiveSkillDef } | null {
+  if (choice?.rank1 !== 'b') return null;
+  const pathB = CLASS_RANK_SKILLS_PATH_B[classId]?.skills;
+  if (!pathB) return null;
+  return {
+    passive: pathB.rank1Passive,
+    active: pathB.rank1Active,
+  };
+}
+
+export function getClassRankSkills(classId: MageClassId, choice?: ClassRankChoice): ClassRankSkillSet {
+  const pathA = CLASS_RANK_SKILLS[classId];
+  const pathB = CLASS_RANK_SKILLS_PATH_B[classId]?.skills;
+  if (!pathB || !choice) return pathA;
+  const useR2B = choice.rank2 === 'b';
+  const useR3B = choice.rank3 === 'b';
+  if (!useR2B && !useR3B) return pathA;
+  return {
+    rank2Passive: useR2B ? pathB.rank2Passive : pathA.rank2Passive,
+    rank2Active: useR2B ? pathB.rank2Active : pathA.rank2Active,
+    rank3Passive: useR3B ? pathB.rank3Passive : pathA.rank3Passive,
+    rank3Active: useR3B ? pathB.rank3Active : pathA.rank3Active,
+  };
 }
 
 export function getRankPassiveLabel(skill: RankPassiveSkillDef, lang: AppLanguage): { name: string; desc: string } {

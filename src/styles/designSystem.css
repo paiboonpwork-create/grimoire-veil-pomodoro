@@ -882,3 +882,176 @@ input[type='range'].gold-slider::-webkit-slider-thumb {
   }
 }
 
+/* ============================================================================
+   MMORPG Square-Icon Skill Tree System (Class / Neutral / Arcane Trees)
+   Dark obsidian board + framed square icon tiles + golden/slate arrows
+   ============================================================================ */
+.rpg-tree-board {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  padding: 14px 10px 16px;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(56, 189, 248, 0.06), transparent 45%),
+    radial-gradient(circle at 80% 85%, rgba(245, 158, 11, 0.06), transparent 45%),
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.014) 0px,
+      rgba(255, 255, 255, 0.014) 2px,
+      transparent 2px,
+      transparent 7px
+    ),
+    linear-gradient(180deg, #0b101b 0%, #070b13 55%, #0a0f1a 100%);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.rpg-tree-header {
+  text-align: center;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.rpg-tree-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+  color: #f8fafc;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+}
+
+.rpg-tree-sub {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.rpg-tree-node {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 35% 30%, #1e293b 0%, #0d1320 100%);
+  border: 2px solid #334155;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.08), 0 3px 8px rgba(0, 0, 0, 0.55);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+  cursor: pointer;
+}
+
+.rpg-tree-node:active {
+  transform: scale(0.95);
+}
+
+.rpg-tree-node-art {
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  line-height: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+.rpg-tree-node-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.18) 0%, transparent 45%, rgba(0, 0, 0, 0.35) 100%);
+  pointer-events: none;
+}
+
+.rpg-tree-node.is-locked {
+  border-color: #2b3445;
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.7), 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.rpg-tree-node.is-locked .rpg-tree-node-art {
+  filter: grayscale(1) brightness(0.55) contrast(1.08);
+}
+
+.rpg-tree-node.is-available {
+  border-color: #64748b;
+  box-shadow: inset 0 0 0 1px rgba(226, 232, 240, 0.15), 0 0 10px rgba(148, 163, 184, 0.2);
+}
+
+.rpg-tree-node.is-available .rpg-tree-node-art {
+  filter: saturate(0.75) brightness(0.88);
+}
+
+.rpg-tree-node.is-partial {
+  border-color: #cbd5e1;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), 0 0 12px rgba(56, 189, 248, 0.35);
+}
+
+.rpg-tree-node.is-maxed {
+  border-color: #f5c451;
+  box-shadow:
+    inset 0 0 0 1px rgba(254, 240, 138, 0.65),
+    0 0 14px rgba(245, 158, 11, 0.42),
+    0 4px 10px rgba(0, 0, 0, 0.6);
+}
+
+.rpg-tree-node.is-selected {
+  box-shadow:
+    0 0 0 2.5px #fef08a,
+    0 0 18px rgba(251, 191, 36, 0.65),
+    0 4px 12px rgba(0, 0, 0, 0.7);
+  z-index: 6;
+}
+
+.rpg-tree-rank-badge {
+  position: absolute;
+  bottom: -6px;
+  right: -7px;
+  min-width: 24px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  background: #070b13;
+  border: 1px solid #334155;
+  color: #64748b;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.75);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.rpg-tree-node.is-partial .rpg-tree-rank-badge {
+  border-color: #94a3b8;
+  color: #f8fafc;
+}
+
+.rpg-tree-node.is-maxed .rpg-tree-rank-badge {
+  border-color: #f5c451;
+  color: #fde047;
+}
+
+.rpg-tree-corner-tag {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 8px;
+  font-weight: 900;
+  line-height: 1.1;
+  background: #0b101b;
+  border: 1px solid #f5c451;
+  color: #fde047;
+  pointer-events: none;
+  z-index: 3;
+}
+
+

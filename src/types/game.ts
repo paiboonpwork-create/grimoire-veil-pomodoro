@@ -546,6 +546,14 @@ export interface BreakEventOutcome {
   nextBuffLabel?: string | null;
 }
 
+export type RankSkillPath = 'a' | 'b';
+
+export interface ClassRankChoice {
+  rank1?: RankSkillPath;
+  rank2?: RankSkillPath;
+  rank3?: RankSkillPath;
+}
+
 export interface GameState {
   schemaVersion: number;
   appName: string;
@@ -555,6 +563,7 @@ export interface GameState {
   primaryGoal: string;
   classId: MageClassId;
   classRanks: Partial<Record<MageClassId, ClassRank>>;
+  rankSkillChoices?: Partial<Record<MageClassId, ClassRankChoice>>;
   jobProgress: Record<MageClassId, JobProgress>;
   subClassId: MageClassId | null;
   partyAllyIds: MageClassId[];

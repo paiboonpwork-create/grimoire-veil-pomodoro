@@ -244,6 +244,99 @@ const CUSTOM_SPELL_VFX_KEYS = new Set<string>([
   'pyromancer_rank2',
   'pyromancer_ultimate',
   'pyromancer_rank3',
+  // Block 1 Path B Active VFX (10 core classes x 3 ranks = 30 sprites)
+  'pyromancer_basic_b',
+  'pyromancer_rank2_b',
+  'pyromancer_rank3_b',
+  'chronomancer_basic_b',
+  'chronomancer_rank2_b',
+  'chronomancer_rank3_b',
+  'runesmith_basic_b',
+  'runesmith_rank2_b',
+  'runesmith_rank3_b',
+  'voidweaver_basic_b',
+  'voidweaver_rank2_b',
+  'voidweaver_rank3_b',
+  'cryomancer_basic_b',
+  'cryomancer_rank2_b',
+  'cryomancer_rank3_b',
+  'stormcaller_basic_b',
+  'stormcaller_rank2_b',
+  'stormcaller_rank3_b',
+  'alchemist_basic_b',
+  'alchemist_rank2_b',
+  'alchemist_rank3_b',
+  'summoner_basic_b',
+  'summoner_rank2_b',
+  'summoner_rank3_b',
+  'bloodmage_basic_b',
+  'bloodmage_rank2_b',
+  'bloodmage_rank3_b',
+  'paladin_sage_basic_b',
+  'paladin_sage_rank2_b',
+  'paladin_sage_rank3_b',
+  // Block 2 Path B Active VFX (Classes 11-20 x 3 ranks = 30 sprites)
+  'illusionist_basic_b',
+  'illusionist_rank2_b',
+  'illusionist_rank3_b',
+  'necromancer_basic_b',
+  'necromancer_rank2_b',
+  'necromancer_rank3_b',
+  'astromancer_basic_b',
+  'astromancer_rank2_b',
+  'astromancer_rank3_b',
+  'druid_basic_b',
+  'druid_rank2_b',
+  'druid_rank3_b',
+  'geomancer_basic_b',
+  'geomancer_rank2_b',
+  'geomancer_rank3_b',
+  'hydromancer_basic_b',
+  'hydromancer_rank2_b',
+  'hydromancer_rank3_b',
+  'spellblade_basic_b',
+  'spellblade_rank2_b',
+  'spellblade_rank3_b',
+  'arcanebard_basic_b',
+  'arcanebard_rank2_b',
+  'arcanebard_rank3_b',
+  'artificer_basic_b',
+  'artificer_rank2_b',
+  'artificer_rank3_b',
+  'dragonmage_basic_b',
+  'dragonmage_rank2_b',
+  'dragonmage_rank3_b',
+  // Block 3 Path B Active VFX (Classes 21-30 x 3 ranks = 30 sprites; 90/90 complete!)
+  'inkmage_basic_b',
+  'inkmage_rank2_b',
+  'inkmage_rank3_b',
+  'gravimancer_basic_b',
+  'gravimancer_rank2_b',
+  'gravimancer_rank3_b',
+  'mirrormage_basic_b',
+  'mirrormage_rank2_b',
+  'mirrormage_rank3_b',
+  'fatemage_basic_b',
+  'fatemage_rank2_b',
+  'fatemage_rank3_b',
+  'plaguemage_basic_b',
+  'plaguemage_rank2_b',
+  'plaguemage_rank3_b',
+  'riftwalker_basic_b',
+  'riftwalker_rank2_b',
+  'riftwalker_rank3_b',
+  'hexwarlock_basic_b',
+  'hexwarlock_rank2_b',
+  'hexwarlock_rank3_b',
+  'shadowarch_basic_b',
+  'shadowarch_rank2_b',
+  'shadowarch_rank3_b',
+  'empathmage_basic_b',
+  'empathmage_rank2_b',
+  'empathmage_rank3_b',
+  'apocalypse_basic_b',
+  'apocalypse_rank2_b',
+  'apocalypse_rank3_b',
   'neutral_bolt',
   'neutral_nova',
   'neutral_starfall',
@@ -447,9 +540,21 @@ const EXPANSION_SPELL_VFX_MAP: Partial<Record<MageClassId, { basic: string; rank
   },
 };
 
-export function resolveCustomSpellVfxKey(classId: MageClassId, slot: string): string | undefined {
+export function resolveCustomSpellVfxKey(
+  classId: MageClassId,
+  slot: string,
+  rankChoice?: { rank1?: 'a' | 'b'; rank2?: 'a' | 'b'; rank3?: 'a' | 'b' }
+): string | undefined {
   if (!slot || slot === 'none') return undefined;
   if (CUSTOM_SPELL_VFX_KEYS.has(slot)) return slot; // Universal Neutral Magic VFX (neutral_bolt, etc.)
+  const isPathB =
+    (slot === 'basic' && rankChoice?.rank1 === 'b') ||
+    (slot === 'rank2' && rankChoice?.rank2 === 'b') ||
+    (slot === 'rank3' && rankChoice?.rank3 === 'b');
+  if (isPathB) {
+    const bKey = `${classId}_${slot}_b`;
+    if (CUSTOM_SPELL_VFX_KEYS.has(bKey)) return bKey;
+  }
   const expMap = EXPANSION_SPELL_VFX_MAP[classId];
   if (expMap && (slot === 'basic' || slot === 'rank2' || slot === 'ultimate' || slot === 'rank3')) {
     const mapped = expMap[slot];

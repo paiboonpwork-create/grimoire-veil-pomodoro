@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PET_COMBAT_SKILLS, resolveEnemySignatureSkill } from '../data/combatSkillsData';
 import { getChapterEventProps, getTodayDailyDungeon } from '../data/expansionData';
-import { getClassRankSkills } from '../data/rankSkillsData';
+import { getClassRank1Variant, getClassRankSkills } from '../data/rankSkillsData';
 import { getEncounterXpModifier, getHeroMaxHp, getLiveCastManaCost } from '../engine/gameLogic';
 import { localizeEncounter, tx } from '../i18n/translations';
 import {
@@ -78,6 +78,7 @@ interface PixelBattleCanvasProps {
   isVisible?: boolean;
   mageClass: MageClass;
   classRank: ClassRank;
+  rankSkillChoice?: import('../types/game').ClassRankChoice;
   heroLevel: number;
   heroJobLevel?: number;
   masteryHpBonus?: number;
@@ -263,6 +264,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   isVisible = true,
   mageClass,
   classRank,
+  rankSkillChoice,
   heroLevel,
   heroJobLevel,
   masteryHpBonus = 0,
@@ -349,6 +351,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     isVisible,
     mageClass,
     classRank,
+    rankSkillChoice,
     heroLevel,
     heroJobLevel,
     masteryHpBonus,
@@ -389,6 +392,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     isVisible,
     mageClass,
     classRank,
+    rankSkillChoice,
     heroLevel,
     heroJobLevel,
     masteryHpBonus,
@@ -1533,11 +1537,15 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       let castCoreColor = pal.magicCore;
       let castAccentColor = mc.accent;
       if (spell !== 'none') {
-        const rs = getClassRankSkills(mc.id);
+        const rs = getClassRankSkills(mc.id, propsRef.current.rankSkillChoice);
+        const r1b = getClassRank1Variant(mc.id, propsRef.current.rankSkillChoice);
         if (spell === 'rank3') bannerText = `★ ${rs.rank3Active.enName.toUpperCase()}!`;
         else if (spell === 'rank2') bannerText = `✦ ${rs.rank2Active.enName.toUpperCase()}`;
         else if (spell === 'ultimate') bannerText = `⚡ ${mc.ultimateSpell.name.split('(')[0].trim().toUpperCase()}!`;
-        else if (spell === 'basic' && rawPool.length > 1) bannerText = `✦ ${mc.activeSpell.name.split('(')[0].trim().toUpperCase()}`;
+        else if (spell === 'basic' && rawPool.length > 1) {
+          const bName = r1b ? r1b.active.enName : mc.activeSpell.name.split('(')[0].trim();
+          bannerText = `✦ ${bName.toUpperCase()}`;
+        }
         else if (spell === 'neutral_bolt') {
           bannerText = '⚡ ARCANE BARRAGE';
           castColor = '#38bdf8';
@@ -1650,7 +1658,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         damage: baseDmg,
         isCrit: crit,
         bannerText,
-        customVfxKey: resolveCustomSpellVfxKey(mc.id, spell),
+        customVfxKey: resolveCustomSpellVfxKey(mc.id, spell, propsRef.current.rankSkillChoice),
       });
     };
 

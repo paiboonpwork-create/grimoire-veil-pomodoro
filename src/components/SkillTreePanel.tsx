@@ -388,207 +388,176 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
               const rootNode = talentById.arcane_focus;
 
               return (
-                <div style={{ position: 'relative', width: '100%', height: ARCANE_H }}>
-                  <svg
-                    viewBox={`0 0 300 ${ARCANE_H}`}
-                    preserveAspectRatio="none"
-                    style={{
-                      position: 'absolute',
-                      inset: 0,
-                      width: '100%',
-                      height: '100%',
-                      pointerEvents: 'none',
-                    }}
-                  >
-                    {/* Root -> Tier 1 visual connector paths */}
-                    {rootNode &&
-                      (['arcane_power', 'scholar_mind', 'shard_magnet'] as TalentId[]).map((childId) => {
-                        const child = talentById[childId];
-                        if (!child) return null;
-                        const x1 = getNodeX(rootNode);
-                        const y1 = getNodeY(rootNode);
-                        const x2 = getNodeX(child);
-                        const y2 = getNodeY(child);
-                        const lit = (state.talents[rootNode.id] || 0) > 0 && (state.talents[child.id] || 0) > 0;
-                        const midY = (y1 + y2) / 2;
-                        const d = x1 === x2 ? `M ${x1} ${y1} L ${x2} ${y2}` : `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
-                        return (
-                          <path
-                            key={`root->${childId}`}
-                            d={d}
-                            fill="none"
-                            stroke={lit ? '#fbbf24' : 'rgba(251, 191, 36, 0.35)'}
-                            strokeWidth={lit ? 2.4 : 1.5}
-                          />
-                        );
-                      })}
+                <div className="rpg-tree-board" style={{ padding: '10px 6px 14px', marginTop: 4 }}>
+                  <div className="rpg-tree-header" style={{ marginBottom: 8, paddingBottom: 6 }}>
+                    <div className="rpg-tree-title" style={{ fontSize: 14 }}>
+                      {tx(lang, 'ผังอาร์เคน (Arcane Mastery)', 'Arcane Mastery Tree')}
+                    </div>
+                    <div className="rpg-tree-sub tabular-nums">
+                      {tx(lang, `แต้มคงเหลือ: ${state.skillPoints} · ใช้ไปแล้ว: ${spentSp - neutralSpent}`, `Points Available: ${state.skillPoints} · Points spent: ${spentSp - neutralSpent}`)}
+                    </div>
+                  </div>
 
-                    {/* Branch & Cross-Branch Bridge Connectors */}
-                    {graphNodes.map((node) =>
-                      (node.requires || []).map((reqId) => {
-                        const parent = talentById[reqId];
-                        if (!parent) return null;
-                        const x1 = getNodeX(parent);
-                        const y1 = getNodeY(parent);
-                        const x2 = getNodeX(node);
-                        const y2 = getNodeY(node);
-                        const pRank = state.talents[parent.id] || 0;
-                        const cRank = state.talents[node.id] || 0;
-                        const lit = pRank > 0 && cRank > 0;
-                        const avail = pRank > 0 && cRank === 0;
-                        const bm = BRANCH_META[node.branch];
-                        const strokeColor = lit
-                          ? node.branch === 'bridge'
-                            ? '#f472b6'
-                            : bm.color
-                          : avail
-                            ? '#fbbf24'
-                            : 'rgba(148, 163, 184, 0.25)';
-                        const isCross = x1 !== x2;
-                        const midY = (y1 + y2) / 2;
-                        const d = isCross
-                          ? `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`
-                          : `M ${x1} ${y1} L ${x2} ${y2}`;
-                        return (
-                          <path
-                            key={`${reqId}->${node.id}`}
-                            d={d}
-                            fill="none"
-                            stroke={strokeColor}
-                            strokeWidth={lit ? 2.6 : avail ? 1.8 : 1.3}
-                            strokeDasharray={node.branch === 'bridge' && !lit ? '4 3' : undefined}
-                            strokeOpacity={lit ? 0.92 : avail ? 0.65 : 0.45}
-                          />
-                        );
-                      })
-                    )}
-                  </svg>
+                  <div style={{ position: 'relative', width: '100%', height: ARCANE_H }}>
+                    <svg
+                      viewBox={`0 0 300 ${ARCANE_H}`}
+                      preserveAspectRatio="none"
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        width: '100%',
+                        height: '100%',
+                        pointerEvents: 'none',
+                      }}
+                    >
+                      <defs>
+                        <linearGradient id="arcaneGoldArrow" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#fde047" />
+                          <stop offset="100%" stopColor="#f59e0b" />
+                        </linearGradient>
+                        <marker id="arcaneArrowGold" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto">
+                          <path d="M 0 1 L 9 5 L 0 9 z" fill="#f59e0b" />
+                        </marker>
+                        <marker id="arcaneArrowDim" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto">
+                          <path d="M 0 1 L 9 5 L 0 9 z" fill="#3b4559" />
+                        </marker>
+                      </defs>
 
-                  {/* 25 Graph Card-Nodes (1 Root + 21 Branch + 3 Bridges) */}
-                  {graphNodes.map((node) => {
-                    const rank = state.talents[node.id] || 0;
-                    const unlocked = isTalentUnlocked(node, state);
-                    const maxed = rank >= node.maxRank;
-                    const canUp = state.skillPoints > 0 && unlocked && !maxed;
-                    const isSel = selected.id === node.id;
-                    const bm = BRANCH_META[node.branch];
-                    const leftPct = (getNodeX(node) / 300) * 100;
-                    const topPx = getNodeY(node);
-                    const loc = localizeTalent(node, lang);
+                      {/* Root -> Tier 1 visual connector arrows */}
+                      {rootNode &&
+                        (['arcane_power', 'scholar_mind', 'shard_magnet'] as TalentId[]).map((childId) => {
+                          const child = talentById[childId];
+                          if (!child) return null;
+                          const x1 = getNodeX(rootNode);
+                          const y1 = getNodeY(rootNode) + 24;
+                          const x2 = getNodeX(child);
+                          const y2 = getNodeY(child) - 27;
+                          const lit = (state.talents[rootNode.id] || 0) > 0 && (state.talents[child.id] || 0) > 0;
+                          const midY = (y1 + y2) / 2;
+                          const d = x1 === x2 ? `M ${x1} ${y1} L ${x2} ${y2}` : `M ${x1} ${y1} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${y2}`;
+                          return (
+                            <path
+                              key={`root->${childId}`}
+                              d={d}
+                              fill="none"
+                              stroke={lit ? 'url(#arcaneGoldArrow)' : '#334155'}
+                              strokeWidth={lit ? 4.2 : 3}
+                              strokeLinejoin="round"
+                              markerEnd={lit ? 'url(#arcaneArrowGold)' : 'url(#arcaneArrowDim)'}
+                              style={lit ? { filter: 'drop-shadow(0 0 3px rgba(245,158,11,0.55))' } : undefined}
+                            />
+                          );
+                        })}
 
-                    return (
-                      <button
-                        key={node.id}
-                        id={`skillNode_${node.id}`}
-                        onClick={() => setSelectedId(node.id)}
-                        style={{
-                          position: 'absolute',
-                          left: `${leftPct}%`,
-                          top: topPx,
-                          transform: 'translate(-50%, -50%)',
-                          width: node.branch === 'root' ? '44%' : '30.5%',
-                          padding: '5px 4px 4px',
-                          borderRadius: 11,
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
-                          gap: 2,
-                          background: rank > 0 ? bm.bg : unlocked ? 'var(--bg-inset)' : 'var(--bg-card)',
-                          border: `${node.isExotic || isSel ? 2 : 1.5}px solid ${
-                            isSel
-                              ? 'var(--gold-bright)'
-                              : rank > 0
-                                ? bm.color
-                                : canUp
-                                  ? bm.border
-                                  : 'var(--border-subtle)'
-                          }`,
-                          boxShadow: isSel
-                            ? `0 0 0 2px ${bm.color}44, 0 4px 12px rgba(0,0,0,0.22)`
-                            : node.isExotic && rank > 0
-                              ? `0 0 10px ${bm.color}55`
-                              : undefined,
-                          opacity: unlocked ? 1 : 0.5,
-                          zIndex: isSel ? 5 : 2,
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-                          {unlocked ? (
-                            node.emoji ? (
-                              <span style={{ fontSize: 12, lineHeight: 1 }}>{node.emoji}</span>
-                            ) : (
-                              <Icon name={node.icon} size={12} style={{ color: rank > 0 ? bm.color : 'var(--text-main)' }} />
-                            )
-                          ) : (
-                            <span style={{ fontSize: 11, lineHeight: 1 }}>🔒</span>
-                          )}
-                          <span
-                            className="tabular-nums"
-                            style={{
-                              fontSize: 8.5,
-                              fontWeight: 900,
-                              color: maxed ? '#34d399' : rank > 0 ? bm.color : 'var(--text-muted)',
-                            }}
-                          >
-                            {maxed ? 'MAX' : `${rank}/${node.maxRank}`}
-                          </span>
-                        </div>
+                      {/* Branch & Cross-Branch Bridge Arrows */}
+                      {graphNodes.map((node) =>
+                        (node.requires || []).map((reqId) => {
+                          const parent = talentById[reqId];
+                          if (!parent) return null;
+                          const x1 = getNodeX(parent);
+                          const y1 = getNodeY(parent) + 24;
+                          const x2 = getNodeX(node);
+                          const y2 = getNodeY(node) - 27;
+                          const pRank = state.talents[parent.id] || 0;
+                          const cRank = state.talents[node.id] || 0;
+                          const lit = pRank > 0 && cRank > 0;
+                          const isCross = x1 !== x2;
+                          const midY = (y1 + y2) / 2;
+                          const d = isCross
+                            ? `M ${x1} ${y1} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${y2}`
+                            : `M ${x1} ${y1} L ${x2} ${y2}`;
+                          return (
+                            <path
+                              key={`${reqId}->${node.id}`}
+                              d={d}
+                              fill="none"
+                              stroke={lit ? 'url(#arcaneGoldArrow)' : '#334155'}
+                              strokeWidth={lit ? 4.2 : 3}
+                              strokeLinejoin="round"
+                              markerEnd={lit ? 'url(#arcaneArrowGold)' : 'url(#arcaneArrowDim)'}
+                              style={lit ? { filter: 'drop-shadow(0 0 3px rgba(245,158,11,0.55))' } : undefined}
+                            />
+                          );
+                        })
+                      )}
+                    </svg>
 
-                        <span
+                    {/* 25 Graph Square Framed Icon Nodes (1 Root + 21 Branch + 3 Bridges) */}
+                    {graphNodes.map((node) => {
+                      const rank = state.talents[node.id] || 0;
+                      const unlocked = isTalentUnlocked(node, state);
+                      const maxed = rank >= node.maxRank;
+                      const canUp = state.skillPoints > 0 && unlocked && !maxed;
+                      const isSel = selected.id === node.id;
+                      const bm = BRANCH_META[node.branch];
+                      const leftPct = (getNodeX(node) / 300) * 100;
+                      const topPx = getNodeY(node);
+                      const loc = localizeTalent(node, lang);
+                      const stateCls = !unlocked
+                        ? 'is-locked'
+                        : maxed
+                          ? 'is-maxed'
+                          : rank > 0
+                            ? 'is-partial'
+                            : 'is-available';
+
+                      return (
+                        <button
+                          key={node.id}
+                          id={`skillNode_${node.id}`}
+                          onClick={() => setSelectedId(node.id)}
+                          title={loc.name}
+                          className={`rpg-tree-node ${stateCls} ${isSel ? 'is-selected' : ''}`}
                           style={{
-                            fontSize: 8.5,
-                            fontWeight: isSel || rank > 0 ? 800 : 600,
-                            color: isSel
-                              ? 'var(--text-gold-accent)'
-                              : unlocked
-                                ? 'var(--text-main)'
-                                : 'var(--text-muted)',
-                            maxWidth: '100%',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                            lineHeight: 1.15,
+                            position: 'absolute',
+                            left: `${leftPct}%`,
+                            top: topPx,
+                            transform: 'translate(-50%, -50%)',
+                            width: 46,
+                            height: 46,
+                            zIndex: isSel ? 6 : 2,
                           }}
                         >
-                          {loc.name}
-                        </span>
-
-                        {node.isExotic && (
-                          <span
+                          <div
+                            className="rpg-tree-node-art"
                             style={{
-                              position: 'absolute',
-                              top: -4,
-                              left: -3,
-                              fontSize: 8.5,
-                              lineHeight: 1,
-                              padding: '1px 3px',
-                              borderRadius: 6,
-                              background: '#181425',
-                              color: '#fbbf24',
-                              border: '1px solid #fbbf24',
+                              background: `radial-gradient(circle at 35% 30%, ${bm.color}55, #0b101c 92%)`,
+                              fontSize: 20,
                             }}
                           >
-                            ★
-                          </span>
-                        )}
+                            {node.emoji ? (
+                              <span>{node.emoji}</span>
+                            ) : (
+                              <Icon name={node.icon} size={20} style={{ color: '#f8fafc' }} />
+                            )}
+                          </div>
 
-                        {canUp && (
-                          <span
-                            style={{
-                              position: 'absolute',
-                              top: -3,
-                              right: -3,
-                              width: 8,
-                              height: 8,
-                              borderRadius: 999,
-                              background: 'var(--gold-bright)',
-                              border: '1.5px solid var(--bg-card)',
-                            }}
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
+                          <span className="rpg-tree-rank-badge tabular-nums">
+                            {rank}/{node.maxRank}
+                          </span>
+
+                          {node.isExotic && <span className="rpg-tree-corner-tag">★</span>}
+
+                          {canUp && (
+                            <span
+                              style={{
+                                position: 'absolute',
+                                top: -4,
+                                right: -4,
+                                width: 8,
+                                height: 8,
+                                borderRadius: 999,
+                                background: '#fde047',
+                                border: '1.5px solid #070b13',
+                                boxShadow: '0 0 6px #fbbf24',
+                                zIndex: 4,
+                              }}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               );
             })()}

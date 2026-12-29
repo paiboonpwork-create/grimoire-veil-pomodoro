@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { MAGE_CLASSES } from '../data/gameData';
-import { getClassRankSkills, getRankActiveLabel, getRankPassiveLabel } from '../data/rankSkillsData';
+import {
+  getClassRankSkillOptions,
+  getClassRankSkills,
+  getRankActiveLabel,
+  getRankPassiveLabel,
+} from '../data/rankSkillsData';
 import { getTierMeta } from '../engine/gameLogic';
 import { localizeClass, localizeEncounter, tExpansion, tx } from '../i18n/translations';
 import type {
@@ -9,9 +14,11 @@ import type {
   BreakEventOutcome,
   BreakTimeEventDef,
   ClassEvolutionStage,
+  ClassRankChoice,
   GameState,
   MageClass,
   MageClassId,
+  RankSkillPath,
   SessionResultSummary,
   TimerMode,
 } from '../types/game';
@@ -24,9 +31,11 @@ interface ClassModalProps {
   lang: AppLanguage;
   initialHeroName: string;
   initialClassId: MageClassId;
+  rankSkillChoices?: Partial<Record<MageClassId, ClassRankChoice>>;
   apocalypseUnlocked?: boolean;
   testMode?: boolean;
   onUnlockApocalypseTest?: () => void;
+  onSelectRankSkillPath?: (classId: MageClassId, rank: 2 | 3, path: RankSkillPath) => void;
   onClose: () => void;
   onConfirm: (classId: MageClassId, heroName?: string) => void;
 }
@@ -67,9 +76,11 @@ export const ClassModal: React.FC<ClassModalProps> = ({
   lang,
   initialHeroName,
   initialClassId,
+  rankSkillChoices,
   apocalypseUnlocked = false,
   testMode = false,
   onUnlockApocalypseTest,
+  onSelectRankSkillPath,
   onClose,
   onConfirm,
 }) => {
@@ -77,6 +88,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
   const [heroName, setHeroName] = useState(initialHeroName);
   const [filter, setFilter] = useState<ClassFilterId>('all');
   const [detailTab, setDetailTab] = useState<'base' | 'ranks'>('base');
+  const [previewPaths, setPreviewPaths] = useState<Partial<Record<MageClassId, ClassRankChoice>>>({});
 
   if (!open) return null;
 
@@ -87,11 +99,27 @@ export const ClassModal: React.FC<ClassModalProps> = ({
   const sel = localizeClass(selectedRaw, lang);
   const isSelLocked = sel.id === 'apocalypse' && !apocalypseUnlocked;
   const [evo2, evo3] = sel.evolutions;
-  const rs = getClassRankSkills(sel.id);
+  const selChoice: ClassRankChoice = {
+    ...(rankSkillChoices?.[sel.id] || {}),
+    ...(previewPaths[sel.id] || {}),
+  };
+  const rankOpts = getClassRankSkillOptions(sel.id);
+  const hasPathB = Boolean(rankOpts.pathB);
+  const rs = getClassRankSkills(sel.id, selChoice);
   const r2p = getRankPassiveLabel(rs.rank2Passive, lang);
   const r2a = getRankActiveLabel(rs.rank2Active, lang);
   const r3p = getRankPassiveLabel(rs.rank3Passive, lang);
   const r3a = getRankActiveLabel(rs.rank3Active, lang);
+  const handlePickModalPath = (rank: 2 | 3, path: RankSkillPath) => {
+    setPreviewPaths((prev) => ({
+      ...prev,
+      [sel.id]: {
+        ...(prev[sel.id] || {}),
+        ...(rank === 2 ? { rank2: path } : { rank3: path }),
+      },
+    }));
+    onSelectRankSkillPath?.(sel.id, rank, path);
+  };
 
   return (
     <div className="modal-backdrop">
@@ -391,15 +419,71 @@ export const ClassModal: React.FC<ClassModalProps> = ({
             ) : (
               <>
                 <div style={{ color: '#a78bfa' }}>
-                  <strong>Rank II (Lv.{evo2.unlockLevel}) · {evo2.name}:</strong> {evo2.bonusText}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                    <strong>Rank II (Lv.{evo2.unlockLevel}) · {evo2.name}</strong>
+                    {hasPathB && rankOpts.meta && (
+                      <div style={{ display: 'flex', gap: 3 }}>
+                        {(['a', 'b'] as const).map((p) => {
+                          const active = (selChoice.rank2 || 'a') === p;
+                          return (
+                            <button
+                              key={p}
+                              type="button"
+                              onClick={() => handlePickModalPath(2, p)}
+                              style={{
+                                padding: '1px 6px',
+                                borderRadius: 999,
+                                fontSize: 9,
+                                fontWeight: 800,
+                                background: active ? 'rgba(167,139,250,0.22)' : 'transparent',
+                                border: `1px solid ${active ? '#a78bfa' : 'var(--border-subtle)'}`,
+                                color: active ? '#c4b5fd' : 'var(--text-secondary)',
+                              }}
+                            >
+                              {p === 'a' ? tx(lang, 'สาย A', 'Path A') : tx(lang, 'สาย B', 'Path B')}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                   <div style={{ color: 'var(--text-secondary)', fontSize: 10, marginTop: 1 }}>
-                    • Passive: {r2p.name} · Active: {r2a.name} ({rs.rank2Active.manaCost} MP)
+                    {evo2.bonusText}
+                    <br />• Passive: {r2p.name} · Active: {r2a.name} ({rs.rank2Active.manaCost} MP)
                   </div>
                 </div>
-                <div style={{ color: 'var(--text-gold-accent)', marginTop: 2 }}>
-                  <strong>Rank III (Lv.{evo3.unlockLevel}) · {evo3.name}:</strong> {evo3.bonusText}
+                <div style={{ color: 'var(--text-gold-accent)', marginTop: 4 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                    <strong>Rank III (Lv.{evo3.unlockLevel}) · {evo3.name}</strong>
+                    {hasPathB && rankOpts.meta && (
+                      <div style={{ display: 'flex', gap: 3 }}>
+                        {(['a', 'b'] as const).map((p) => {
+                          const active = (selChoice.rank3 || 'a') === p;
+                          return (
+                            <button
+                              key={p}
+                              type="button"
+                              onClick={() => handlePickModalPath(3, p)}
+                              style={{
+                                padding: '1px 6px',
+                                borderRadius: 999,
+                                fontSize: 9,
+                                fontWeight: 800,
+                                background: active ? 'var(--chip-gold-bg)' : 'transparent',
+                                border: `1px solid ${active ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
+                                color: active ? 'var(--chip-gold-text)' : 'var(--text-secondary)',
+                              }}
+                            >
+                              {p === 'a' ? tx(lang, 'สาย A', 'Path A') : tx(lang, 'สาย B', 'Path B')}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                   <div style={{ color: 'var(--text-secondary)', fontSize: 10, marginTop: 1 }}>
-                    • Passive: {r3p.name} · Ascended: {r3a.name} ({rs.rank3Active.manaCost} MP)
+                    {evo3.bonusText}
+                    <br />• Passive: {r3p.name} · Ascended: {r3a.name} ({rs.rank3Active.manaCost} MP)
                   </div>
                 </div>
               </>
@@ -463,35 +547,78 @@ interface EvolutionModalProps {
     fromName: string;
     evolution: ClassEvolutionStage;
   } | null;
+  currentChoice?: ClassRankChoice;
+  onSelectRankSkillPath?: (classId: MageClassId, rank: 2 | 3, path: RankSkillPath) => void;
   onClose: () => void;
 }
 
-export const EvolutionModal: React.FC<EvolutionModalProps> = ({ lang, info, onClose }) => {
+export const EvolutionModal: React.FC<EvolutionModalProps> = ({
+  lang,
+  info,
+  currentChoice,
+  onSelectRankSkillPath,
+  onClose,
+}) => {
+  const [selectedPath, setSelectedPath] = useState<RankSkillPath | null>(null);
   if (!info) return null;
   const { cls, fromName, evolution } = info;
-  const rs = getClassRankSkills(cls.id);
-  const unlockedPassive = getRankPassiveLabel(evolution.rank === 3 ? rs.rank3Passive : rs.rank2Passive, lang);
-  const unlockedActive = getRankActiveLabel(evolution.rank === 3 ? rs.rank3Active : rs.rank2Active, lang);
-  const unlockedActiveCost = evolution.rank === 3 ? rs.rank3Active.manaCost : rs.rank2Active.manaCost;
+  const rankNum: 2 | 3 = evolution.rank === 3 ? 3 : 2;
+  const rankOpts = getClassRankSkillOptions(cls.id);
+  const hasPathB = Boolean(rankOpts.pathB);
+  const defaultPath: RankSkillPath = (rankNum === 3 ? currentChoice?.rank3 : currentChoice?.rank2) || 'a';
+  const activePath: RankSkillPath = hasPathB ? selectedPath ?? defaultPath : 'a';
+
+  const getPathSkills = (p: RankSkillPath) => {
+    const set = p === 'b' && rankOpts.pathB ? rankOpts.pathB : rankOpts.pathA;
+    const passive = rankNum === 3 ? set.rank3Passive : set.rank2Passive;
+    const active = rankNum === 3 ? set.rank3Active : set.rank2Active;
+    return {
+      passive: getRankPassiveLabel(passive, lang),
+      active: getRankActiveLabel(active, lang),
+      manaCost: active.manaCost,
+    };
+  };
+
+  const pathAInfo = getPathSkills('a');
+  const pathBInfo = hasPathB ? getPathSkills('b') : null;
+
+  const handleConfirm = () => {
+    if (hasPathB && onSelectRankSkillPath) {
+      onSelectRankSkillPath(cls.id, rankNum, activePath);
+    }
+    setSelectedPath(null);
+    onClose();
+  };
+
   return (
     <div className="modal-backdrop">
-      <div className="surface-card surface-card-gold" style={{ width: '100%', maxWidth: 390, padding: 22, textAlign: 'center' }}>
+      <div
+        className="surface-card surface-card-gold"
+        style={{
+          width: '100%',
+          maxWidth: hasPathB ? 460 : 390,
+          maxHeight: '92vh',
+          overflowY: 'auto',
+          padding: 20,
+          textAlign: 'center',
+        }}
+      >
         <div
           style={{
-            margin: '0 auto 12px',
+            margin: '0 auto 10px',
             display: 'flex',
             justifyContent: 'center',
             filter: `drop-shadow(0 0 12px ${evolution.auraColor}66)`,
           }}
         >
-          <HeroSprite32Avatar classId={cls.id} rank={evolution.rank} size={76} action="cast" auraColor={evolution.auraColor} />
+          <HeroSprite32Avatar classId={cls.id} rank={evolution.rank} size={72} action="cast" auraColor={evolution.auraColor} />
         </div>
 
         <p className="eyebrow" style={{ color: 'var(--text-gold-accent)' }}>
           CLASS ADVANCEMENT · {evolution.titleBadge}
         </p>
 
-        <h3 className="font-display" style={{ fontSize: 27, fontWeight: 700, margin: '6px 0 0' }}>
+        <h3 className="font-display" style={{ fontSize: 25, fontWeight: 700, margin: '4px 0 0' }}>
           {evolution.name}
         </h3>
         {lang !== 'en' && (
@@ -500,7 +627,7 @@ export const EvolutionModal: React.FC<EvolutionModalProps> = ({ lang, info, onCl
           </div>
         )}
 
-        <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '10px 0 0', lineHeight: 1.5 }}>
+        <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '8px 0 0', lineHeight: 1.45 }}>
           {tx(lang, 'เลื่อนขั้นจาก ', 'Promoted from ')}
           <strong>{fromName}</strong>
           {tx(
@@ -513,26 +640,20 @@ export const EvolutionModal: React.FC<EvolutionModalProps> = ({ lang, info, onCl
         <div
           className="surface-inset"
           style={{
-            marginTop: 14,
-            padding: '11px 12px',
+            marginTop: 12,
+            padding: '9px 11px',
             display: 'flex',
             flexDirection: 'column',
-            gap: 6,
+            gap: 4,
             textAlign: 'left',
             borderColor: 'var(--chip-gold-border)',
           }}
         >
           <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-gold-accent)' }}>
-            👑 {tx(lang, 'โบนัส & สกิลใหม่ที่ปลดล็อก:', 'Bonuses & New Skills Unlocked:')}
+            👑 {tx(lang, 'โบนัสเลื่อนขั้น:', 'Promotion Bonus:')}
           </div>
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-main)' }}>
+          <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-main)' }}>
             ✦ {evolution.bonusText}
-          </div>
-          <div style={{ fontSize: 11, color: 'var(--text-emerald-accent)', lineHeight: 1.4 }}>
-            <strong>✦ {tx(lang, 'สกิลติดตัวใหม่ (Passive):', 'New Passive:')}</strong> {unlockedPassive.name} — {unlockedPassive.desc}
-          </div>
-          <div style={{ fontSize: 11, color: '#a78bfa', lineHeight: 1.4 }}>
-            <strong>⚡ {tx(lang, 'สกิลกดใช้ใหม่ (Active):', 'New Active Spell:')}</strong> {unlockedActive.name} ({unlockedActiveCost} MP) — {unlockedActive.desc}
           </div>
           <div style={{ fontSize: 10, color: 'var(--text-secondary)', fontWeight: 600 }}>
             ✦{' '}
@@ -550,9 +671,120 @@ export const EvolutionModal: React.FC<EvolutionModalProps> = ({ lang, info, onCl
           </div>
         </div>
 
-        <button id="closeEvolutionModalBtn" className="btn-gold" style={{ marginTop: 16 }} onClick={onClose}>
+        {hasPathB && pathBInfo && rankOpts.meta ? (
+          <div style={{ marginTop: 12, textAlign: 'left' }}>
+            <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text-main)', marginBottom: 7, textAlign: 'center' }}>
+              ⚔️{' '}
+              {tx(
+                lang,
+                `เลือกสายสกิล Rank ${rankNum === 3 ? 'III' : 'II'} (สลับสายภายหลังได้)`,
+                `Choose Rank ${rankNum === 3 ? 'III' : 'II'} Specialization (Switchable Anytime)`
+              )}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
+              {(
+                [
+                  {
+                    id: 'a' as const,
+                    title: lang === 'en' ? rankOpts.meta.pathAEn : rankOpts.meta.pathATh,
+                    skills: pathAInfo,
+                    accent: '#a78bfa',
+                  },
+                  {
+                    id: 'b' as const,
+                    title: lang === 'en' ? rankOpts.meta.pathBEn : rankOpts.meta.pathBTh,
+                    skills: pathBInfo,
+                    accent: '#34d399',
+                  },
+                ]
+              ).map((card) => {
+                const chosen = activePath === card.id;
+                return (
+                  <button
+                    key={card.id}
+                    type="button"
+                    onClick={() => setSelectedPath(card.id)}
+                    style={{
+                      textAlign: 'left',
+                      padding: '10px 10px',
+                      borderRadius: 12,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 5,
+                      background: chosen ? `${card.accent}1f` : 'var(--bg-surface)',
+                      border: `2px solid ${chosen ? card.accent : 'var(--border-subtle)'}`,
+                      boxShadow: chosen ? `0 0 12px ${card.accent}33` : 'none',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+                      <span style={{ fontSize: 10.5, fontWeight: 800, color: card.accent }}>{card.title}</span>
+                      {chosen && (
+                        <span
+                          style={{
+                            fontSize: 9,
+                            fontWeight: 800,
+                            padding: '1px 6px',
+                            borderRadius: 999,
+                            background: card.accent,
+                            color: '#0b1020',
+                          }}
+                        >
+                          {tx(lang, 'เลือกแล้ว', 'Selected')}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 10.5, color: 'var(--text-emerald-accent)', lineHeight: 1.35 }}>
+                      <strong>✦ Passive:</strong> {card.skills.passive.name}
+                      <div style={{ color: 'var(--text-secondary)', fontSize: 10, marginTop: 1 }}>
+                        {card.skills.passive.desc}
+                      </div>
+                    </div>
+                    <div style={{ fontSize: 10.5, color: '#c4b5fd', lineHeight: 1.35, marginTop: 2 }}>
+                      <strong>⚡ Active ({card.skills.manaCost} MP):</strong> {card.skills.active.name}
+                      <div style={{ color: 'var(--text-secondary)', fontSize: 10, marginTop: 1 }}>
+                        {card.skills.active.desc}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div
+            className="surface-inset"
+            style={{
+              marginTop: 10,
+              padding: '10px 12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 5,
+              textAlign: 'left',
+            }}
+          >
+            <div style={{ fontSize: 11, color: 'var(--text-emerald-accent)', lineHeight: 1.4 }}>
+              <strong>✦ {tx(lang, 'สกิลติดตัวใหม่ (Passive):', 'New Passive:')}</strong> {pathAInfo.passive.name} —{' '}
+              {pathAInfo.passive.desc}
+            </div>
+            <div style={{ fontSize: 11, color: '#a78bfa', lineHeight: 1.4 }}>
+              <strong>⚡ {tx(lang, 'สกิลกดใช้ใหม่ (Active):', 'New Active Spell:')}</strong> {pathAInfo.active.name} (
+              {pathAInfo.manaCost} MP) — {pathAInfo.active.desc}
+            </div>
+          </div>
+        )}
+
+        <button id="closeEvolutionModalBtn" className="btn-gold" style={{ marginTop: 14 }} onClick={handleConfirm}>
           <Icon name="crown" size={16} />
-          <span>{tx(lang, 'รับพลังขั้นใหม่และลุยต่อ!', 'Embrace New Power!')}</span>
+          <span>
+            {hasPathB
+              ? tx(
+                  lang,
+                  `ยืนยันเลือก${activePath === 'b' ? 'สาย B' : 'สาย A'} และลุยต่อ!`,
+                  `Confirm Path ${activePath.toUpperCase()} & Continue!`
+                )
+              : tx(lang, 'รับพลังขั้นใหม่และลุยต่อ!', 'Embrace New Power!')}
+          </span>
         </button>
       </div>
     </div>

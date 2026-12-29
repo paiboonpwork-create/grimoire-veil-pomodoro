@@ -282,205 +282,168 @@ export const NeutralSkillTreeView: React.FC<NeutralSkillTreeViewProps> = ({
           })}
         </div>
 
-        {/* Positioned Graph Area with Glowing SVG Connectors */}
-        <div style={{ position: 'relative', width: '100%', height: SVG_H }}>
-          <svg
-            viewBox={`0 0 300 ${SVG_H}`}
-            preserveAspectRatio="none"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              width: '100%',
-              height: '100%',
-              pointerEvents: 'none',
-            }}
-          >
-            {graphNodes.map((node) =>
-              node.requires.map((reqId) => {
-                const parent = NEUTRAL_NODE_MAP[reqId];
-                if (!parent) return null;
-                const x1 = COL_X[parent.gridPos.col];
-                const y1 = ROW_OFFSET + parent.gridPos.row * ROW_H;
-                const x2 = COL_X[node.gridPos.col];
-                const y2 = ROW_OFFSET + node.gridPos.row * ROW_H;
-                const pRank = getNeutralNodeRank(state, parent.id);
-                const cRank = getNeutralNodeRank(state, node.id);
-                const lit = pRank > 0 && cRank > 0;
-                const avail = pRank > 0 && cRank === 0;
-                const strokeColor = lit
-                  ? node.branch === 'bridge'
-                    ? '#f472b6'
-                    : '#38bdf8'
-                  : avail
-                    ? '#fbbf24'
-                    : 'rgba(148, 163, 184, 0.25)';
+        {/* Positioned MMORPG Square-Icon Graph with Thick Golden/Slate Arrows */}
+        <div className="rpg-tree-board" style={{ padding: '10px 6px 14px', marginTop: 4 }}>
+          <div className="rpg-tree-header" style={{ marginBottom: 8, paddingBottom: 6 }}>
+            <div className="rpg-tree-title" style={{ fontSize: 14 }}>
+              {tx(lang, 'ผังเวทย์กลาง (Neutral Magic)', 'Neutral Magic Tree')}
+            </div>
+            <div className="rpg-tree-sub tabular-nums">
+              {tx(lang, `แต้มคงเหลือ: ${state.skillPoints} · ใช้ไปแล้ว: ${spentNeutral}`, `Points Available: ${state.skillPoints} · Points spent: ${spentNeutral}`)}
+            </div>
+          </div>
 
-                const isCross = x1 !== x2;
-                const midY = isCross ? (y1 + y2) / 2 : y1;
-                const d = isCross
-                  ? `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`
-                  : `M ${x1} ${y1} L ${x2} ${y2}`;
+          <div style={{ position: 'relative', width: '100%', height: SVG_H }}>
+            <svg
+              viewBox={`0 0 300 ${SVG_H}`}
+              preserveAspectRatio="none"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                pointerEvents: 'none',
+              }}
+            >
+              <defs>
+                <linearGradient id="neutralGoldArrow" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#fde047" />
+                  <stop offset="100%" stopColor="#f59e0b" />
+                </linearGradient>
+                <marker id="neutralArrowGold" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto">
+                  <path d="M 0 1 L 9 5 L 0 9 z" fill="#f59e0b" />
+                </marker>
+                <marker id="neutralArrowDim" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto">
+                  <path d="M 0 1 L 9 5 L 0 9 z" fill="#3b4559" />
+                </marker>
+              </defs>
+              {graphNodes.map((node) =>
+                node.requires.map((reqId) => {
+                  const parent = NEUTRAL_NODE_MAP[reqId];
+                  if (!parent) return null;
+                  const x1 = COL_X[parent.gridPos.col];
+                  const y1 = ROW_OFFSET + parent.gridPos.row * ROW_H;
+                  const x2 = COL_X[node.gridPos.col];
+                  const y2 = ROW_OFFSET + node.gridPos.row * ROW_H;
+                  const pRank = getNeutralNodeRank(state, parent.id);
+                  const cRank = getNeutralNodeRank(state, node.id);
+                  const lit = pRank > 0 && cRank > 0;
+                  const isCross = x1 !== x2;
+                  const startY = y1 + 24;
+                  const endY = y2 - 27;
+                  const midY = (startY + endY) / 2;
+                  const d = isCross
+                    ? `M ${x1} ${startY} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${endY}`
+                    : `M ${x1} ${startY} L ${x2} ${endY}`;
 
-                return (
-                  <path
-                    key={`${reqId}->${node.id}`}
-                    d={d}
-                    fill="none"
-                    stroke={strokeColor}
-                    strokeWidth={lit ? 2.6 : avail ? 1.8 : 1.3}
-                    strokeDasharray={node.branch === 'bridge' && !lit ? '4 3' : undefined}
-                    strokeOpacity={lit ? 0.92 : avail ? 0.65 : 0.45}
-                  />
-                );
-              })
-            )}
-          </svg>
+                  return (
+                    <path
+                      key={`${reqId}->${node.id}`}
+                      d={d}
+                      fill="none"
+                      stroke={lit ? 'url(#neutralGoldArrow)' : '#334155'}
+                      strokeWidth={lit ? 4.2 : 3}
+                      strokeLinejoin="round"
+                      markerEnd={lit ? 'url(#neutralArrowGold)' : 'url(#neutralArrowDim)'}
+                      style={lit ? { filter: 'drop-shadow(0 0 3px rgba(245,158,11,0.55))' } : undefined}
+                    />
+                  );
+                })
+              )}
+            </svg>
 
-          {/* Render All 29 Graph Nodes (Root + 3 Branches + 3 Bridges) */}
-          {graphNodes.map((node) => {
-            const rank = getNeutralNodeRank(state, node.id);
-            const unlocked = isNeutralNodeUnlocked(node, state);
-            const maxed = rank >= node.maxRank;
-            const canUp = state.skillPoints > 0 && unlocked && !maxed;
-            const isSel = selected.id === node.id;
-            const bm = BRANCH_COLORS[node.branch];
-            const isArmed = node.type === 'active' && armedSlots.includes(node.id as SpellSlot);
+            {/* Render All 29 Graph Nodes as Crisp Square Framed Icons */}
+            {graphNodes.map((node) => {
+              const rank = getNeutralNodeRank(state, node.id);
+              const unlocked = isNeutralNodeUnlocked(node, state);
+              const maxed = rank >= node.maxRank;
+              const canUp = state.skillPoints > 0 && unlocked && !maxed;
+              const isSel = selected.id === node.id;
+              const bm = BRANCH_COLORS[node.branch];
+              const isArmed = node.type === 'active' && armedSlots.includes(node.id as SpellSlot);
 
-            const leftPct = (COL_X[node.gridPos.col] / 300) * 100;
-            const topPx = ROW_OFFSET + node.gridPos.row * ROW_H;
+              const leftPct = (COL_X[node.gridPos.col] / 300) * 100;
+              const topPx = ROW_OFFSET + node.gridPos.row * ROW_H;
+              const stateCls = !unlocked
+                ? 'is-locked'
+                : maxed
+                  ? 'is-maxed'
+                  : rank > 0
+                    ? 'is-partial'
+                    : 'is-available';
 
-            return (
-              <button
-                key={node.id}
-                id={`neutralNode_${node.id}`}
-                onClick={() => setSelectedId(node.id)}
-                style={{
-                  position: 'absolute',
-                  left: `${leftPct}%`,
-                  top: topPx,
-                  transform: 'translate(-50%, -50%)',
-                  width: node.branch === 'root' ? '44%' : '30.5%',
-                  padding: '5px 4px 4px',
-                  borderRadius: 11,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: 2,
-                  background:
-                    rank > 0
-                      ? bm.bg
-                      : unlocked
-                        ? 'var(--bg-inset)'
-                        : 'var(--bg-card)',
-                  border: `${node.isSignature || isSel ? 2 : 1.5}px solid ${
-                    isSel
-                      ? 'var(--gold-bright)'
-                      : rank > 0
-                        ? bm.color
-                        : canUp
-                          ? bm.border
-                          : 'var(--border-subtle)'
-                  }`,
-                  boxShadow: isSel
-                    ? `0 0 0 2px ${bm.color}44, 0 4px 12px rgba(0,0,0,0.22)`
-                    : node.isSignature && rank > 0
-                      ? `0 0 10px ${bm.color}55`
-                      : undefined,
-                  opacity: unlocked ? 1 : 0.5,
-                  zIndex: isSel ? 5 : 2,
-                }}
-              >
-                {/* Top Icon + Rank */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-                  <span style={{ fontSize: 12, lineHeight: 1 }}>
-                    {unlocked ? node.emoji : '🔒'}
-                  </span>
-                  <span
-                    className="tabular-nums"
-                    style={{
-                      fontSize: 8.5,
-                      fontWeight: 900,
-                      color: rank > 0 ? bm.color : 'var(--text-muted)',
-                    }}
-                  >
-                    {node.maxRank > 1 ? `${rank}/${node.maxRank}` : rank > 0 ? '✓' : '0/1'}
-                  </span>
-                </div>
-
-                {/* Node Name */}
-                <span
+              return (
+                <button
+                  key={node.id}
+                  id={`neutralNode_${node.id}`}
+                  onClick={() => setSelectedId(node.id)}
+                  title={lang === 'en' ? node.enName : node.thName}
+                  className={`rpg-tree-node ${stateCls} ${isSel ? 'is-selected' : ''}`}
                   style={{
-                    fontSize: 8.5,
-                    fontWeight: isSel || rank > 0 ? 800 : 600,
-                    color: isSel
-                      ? 'var(--text-gold-accent)'
-                      : unlocked
-                        ? 'var(--text-main)'
-                        : 'var(--text-muted)',
-                    maxWidth: '100%',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    lineHeight: 1.15,
+                    position: 'absolute',
+                    left: `${leftPct}%`,
+                    top: topPx,
+                    transform: 'translate(-50%, -50%)',
+                    width: 46,
+                    height: 46,
+                    zIndex: isSel ? 6 : 2,
                   }}
                 >
-                  {lang === 'en' ? node.enName : node.thName}
-                </span>
+                  <div
+                    className="rpg-tree-node-art"
+                    style={{
+                      background: `radial-gradient(circle at 35% 30%, ${bm.color}55, #0b101c 92%)`,
+                      fontSize: 20,
+                    }}
+                  >
+                    <span>{node.emoji}</span>
+                  </div>
 
-                {/* Signature Star / Upgrade Dot / Equipped Dot */}
-                {node.isSignature && (
-                  <span
-                    style={{
-                      position: 'absolute',
-                      top: -4,
-                      left: -3,
-                      fontSize: 8.5,
-                      lineHeight: 1,
-                      padding: '1px 3px',
-                      borderRadius: 6,
-                      background: '#181425',
-                      color: '#fbbf24',
-                      border: '1px solid #fbbf24',
-                    }}
-                  >
-                    ★
+                  <span className="rpg-tree-rank-badge tabular-nums">
+                    {rank}/{node.maxRank}
                   </span>
-                )}
-                {isArmed && (
-                  <span
-                    title={tx(lang, 'ติดตั้งในช่องเวทย์อยู่', 'Equipped in Spell Loadout')}
-                    style={{
-                      position: 'absolute',
-                      top: -4,
-                      right: -3,
-                      fontSize: 7.5,
-                      fontWeight: 900,
-                      padding: '1px 4px',
-                      borderRadius: 99,
-                      background: '#059669',
-                      color: '#ffffff',
-                    }}
-                  >
-                    EQ
-                  </span>
-                )}
-                {!isArmed && canUp && (
-                  <span
-                    style={{
-                      position: 'absolute',
-                      top: -3,
-                      right: -3,
-                      width: 8,
-                      height: 8,
-                      borderRadius: 999,
-                      background: 'var(--gold-bright)',
-                      border: '1.5px solid var(--bg-card)',
-                    }}
-                  />
-                )}
-              </button>
-            );
-          })}
+
+                  {node.isSignature && <span className="rpg-tree-corner-tag">★</span>}
+                  {isArmed && (
+                    <span
+                      title={tx(lang, 'ติดตั้งในช่องเวทย์อยู่', 'Equipped in Spell Loadout')}
+                      style={{
+                        position: 'absolute',
+                        top: -5,
+                        right: -5,
+                        fontSize: 7.5,
+                        fontWeight: 900,
+                        padding: '1px 4px',
+                        borderRadius: 4,
+                        background: '#059669',
+                        color: '#ffffff',
+                        border: '1px solid #070b13',
+                        zIndex: 4,
+                      }}
+                    >
+                      EQ
+                    </span>
+                  )}
+                  {!isArmed && canUp && (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: -4,
+                        right: -4,
+                        width: 8,
+                        height: 8,
+                        borderRadius: 999,
+                        background: '#fde047',
+                        border: '1.5px solid #070b13',
+                        boxShadow: '0 0 6px #fbbf24',
+                        zIndex: 4,
+                      }}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

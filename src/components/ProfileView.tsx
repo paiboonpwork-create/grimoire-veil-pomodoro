@@ -1,12 +1,10 @@
 import React, { useRef, useState } from 'react';
-import { getClassRankSkills, getRankActiveLabel, getRankPassiveLabel } from '../data/rankSkillsData';
 import {
   formatHoursMinutes,
   getAllEncountersFlat,
   getClassDisplayInfo,
   getDayKeyOffset,
   getMageClass,
-  getSpellCost,
   xpNeededForLevel,
 } from '../engine/gameLogic';
 import { localizeClass, tx } from '../i18n/translations';
@@ -18,6 +16,7 @@ import {
 } from '../services/customAudioStore';
 import type { AppLanguage, GameState } from '../types/game';
 import { AchievementsTitlesPanel } from './ExpansionPanels';
+import { ClassSkillTreeView } from './ClassSkillTreeView';
 import { HeroSprite32Avatar } from './HeroSprite32Avatar';
 import { Icon } from './Icon';
 
@@ -107,8 +106,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const neededXp = xpNeededForLevel(state.level);
   const xpPct = Math.min(100, Math.round((state.xp / neededXp) * 100));
   const focusDayProg = Math.min(10, state.todayMinutes);
-  const masteryUnlocked = state.level >= 3;
-  const ultUnlocked = state.level >= cls.ultimateSpell.unlockLevel;
   const totalStoryStages = getAllEncountersFlat().length;
 
   // Weekly Chart Data (last 7 days)
@@ -468,86 +465,34 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, color: 'var(--text-gold-accent)' }}>
                 <Icon name="book-open" size={13} />
-                {tx(lang, 'รายละเอียดสกิลประจำสายอาชีพ (8 ท่า)', 'Class Skill Details (8 Abilities)')}
+                {tx(lang, '🌳 ผังสกิลสายอาชีพ (Rank I–III · เลือกสาย A/B)', '🌳 Class Skill Tree (Rank I–III · Path A/B)')}
               </span>
               <Icon name={showClassSkills ? 'chevron-up' : 'chevron-down'} size={14} />
             </button>
 
-            {showClassSkills &&
-              (() => {
-                const rs = getClassRankSkills(cls.id);
-                const r2p = getRankPassiveLabel(rs.rank2Passive, lang);
-                const r2a = getRankActiveLabel(rs.rank2Active, lang);
-                const r3p = getRankPassiveLabel(rs.rank3Passive, lang);
-                const r3a = getRankActiveLabel(rs.rank3Active, lang);
-                const r2Unlocked = classInfo.rank >= 2;
-                const r3Unlocked = classInfo.rank >= 3;
-                return (
-                  <div className="surface-inset" style={{ padding: 11, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 11.5 }}>
-                    <div>
-                      <strong style={{ color: 'var(--text-gold-accent)' }}>1. Passive — {cls.passiveName}:</strong>
-                      <p style={{ margin: '2px 0 0', color: 'var(--text-secondary)', fontSize: 11 }}>{cls.passiveDesc}</p>
-                    </div>
-                    <div className="divider-line" style={{ paddingTop: 7 }}>
-                      <strong style={{ color: 'var(--text-sky-accent)' }}>
-                        2. Active — {cls.activeSpell.name} ({getSpellCost(cls, 'basic', state.level, classInfo.rank)} MP):
-                      </strong>
-                      <p style={{ margin: '2px 0 0', color: 'var(--text-secondary)', fontSize: 11 }}>{cls.activeSpell.desc}</p>
-                    </div>
-                    <div className="divider-line" style={{ paddingTop: 7 }}>
-                      <strong style={{ color: masteryUnlocked ? 'var(--text-emerald-accent)' : 'var(--text-muted)' }}>
-                        3. Mastery — {cls.masteryName} {masteryUnlocked ? tx(lang, '(ปลดแล้ว)', '(Unlocked)') : tx(lang, '(Lv.3)', '(Lv.3)')}:
-                      </strong>
-                      <p style={{ margin: '2px 0 0', color: masteryUnlocked ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 11 }}>
-                        {cls.masteryDesc}
-                      </p>
-                    </div>
-                    <div className="divider-line" style={{ paddingTop: 7 }}>
-                      <strong style={{ color: ultUnlocked ? 'var(--text-ult-accent)' : 'var(--text-muted)' }}>
-                        4. Ultimate — {cls.ultimateSpell.name} ({getSpellCost(cls, 'ultimate', state.level, classInfo.rank)} MP){' '}
-                        {ultUnlocked ? tx(lang, '(พร้อม!)', '(Ready!)') : `(Lv.${cls.ultimateSpell.unlockLevel})`}:
-                      </strong>
-                      <p style={{ margin: '2px 0 0', color: ultUnlocked ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 11 }}>
-                        {cls.ultimateSpell.desc}
-                      </p>
-                    </div>
-                    <div className="divider-line" style={{ paddingTop: 7 }}>
-                      <strong style={{ color: r2Unlocked ? 'var(--text-emerald-accent)' : 'var(--text-muted)' }}>
-                        5. Rank II Passive — {r2p.name} {r2Unlocked ? tx(lang, '(ทำงาน)', '(Active)') : '(Rank II)'}:
-                      </strong>
-                      <p style={{ margin: '2px 0 0', color: r2Unlocked ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 11 }}>
-                        {r2p.desc}
-                      </p>
-                    </div>
-                    <div className="divider-line" style={{ paddingTop: 7 }}>
-                      <strong style={{ color: r2Unlocked ? '#a78bfa' : 'var(--text-muted)' }}>
-                        6. Rank II Active — {r2a.name} ({getSpellCost(cls, 'rank2', state.level, classInfo.rank)} MP){' '}
-                        {r2Unlocked ? tx(lang, '(พร้อม!)', '(Ready!)') : '(Rank II)'}:
-                      </strong>
-                      <p style={{ margin: '2px 0 0', color: r2Unlocked ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 11 }}>
-                        {r2a.desc}
-                      </p>
-                    </div>
-                    <div className="divider-line" style={{ paddingTop: 7 }}>
-                      <strong style={{ color: r3Unlocked ? 'var(--text-gold-accent)' : 'var(--text-muted)' }}>
-                        7. Rank III Passive — {r3p.name} {r3Unlocked ? tx(lang, '(ทำงาน)', '(Active)') : '(Rank III)'}:
-                      </strong>
-                      <p style={{ margin: '2px 0 0', color: r3Unlocked ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 11 }}>
-                        {r3p.desc}
-                      </p>
-                    </div>
-                    <div className="divider-line" style={{ paddingTop: 7 }}>
-                      <strong style={{ color: r3Unlocked ? '#f59e0b' : 'var(--text-muted)' }}>
-                        8. Rank III Ascended — {r3a.name} ({getSpellCost(cls, 'rank3', state.level, classInfo.rank)} MP){' '}
-                        {r3Unlocked ? tx(lang, '(พร้อม!)', '(Ready!)') : '(Rank III)'}:
-                      </strong>
-                      <p style={{ margin: '2px 0 0', color: r3Unlocked ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 11 }}>
-                        {r3a.desc}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })()}
+            {showClassSkills && (
+              <ClassSkillTreeView
+                cls={cls}
+                classRank={classInfo.rank}
+                level={state.level}
+                lang={lang}
+                choice={state.rankSkillChoices?.[cls.id]}
+                activeNeutralKeystone={state.activeNeutralKeystone}
+                onSelectPath={(rank, path) => {
+                  const prev = state.rankSkillChoices || {};
+                  const cur = prev[cls.id] || {};
+                  onUpdateProfile({
+                    rankSkillChoices: {
+                      ...prev,
+                      [cls.id]: {
+                        ...cur,
+                        ...(rank === 1 ? { rank1: path } : rank === 2 ? { rank2: path } : { rank3: path }),
+                      },
+                    },
+                  });
+                }}
+              />
+            )}
           </section>
         </>
       )}

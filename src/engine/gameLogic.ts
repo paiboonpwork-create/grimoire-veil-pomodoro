@@ -33,6 +33,7 @@ import {
   getRaidEncounter,
 } from '../data/raidEndlessData';
 import {
+  getClassRank1Variant,
   getClassRankSkills,
   getRankActiveLabel,
   getRankPassiveLabel,
@@ -592,6 +593,7 @@ export function createInitialState(): GameState {
     primaryGoal: 'อ่านหนังสือ',
     classId: 'pyromancer',
     classRanks: {},
+    rankSkillChoices: {},
     jobProgress: createInitialJobProgress('pyromancer', 1),
     subClassId: null,
     partyAllyIds: [],
@@ -797,6 +799,9 @@ function normalizeAndMigrate(rawObj: Record<string, unknown>): GameState {
         : null,
     classRanks: {
       ...((rawObj.classRanks as Partial<Record<MageClassId, ClassRank>>) || {}),
+    },
+    rankSkillChoices: {
+      ...((rawObj.rankSkillChoices as GameState['rankSkillChoices']) || {}),
     },
     talents: {
       ...base.talents,
@@ -1190,11 +1195,13 @@ export function getSpellCost(
   slot: SpellSlot,
   level: number,
   rank: ClassRank = 1,
-  activeNeutralKeystone?: GameState['activeNeutralKeystone']
+  activeNeutralKeystone?: GameState['activeNeutralKeystone'],
+  rankChoice?: NonNullable<GameState['rankSkillChoices']>[MageClassId]
 ): number {
   if (slot === 'none') return 0;
   const neutralCfg = NEUTRAL_SPELLS.find((n) => n.id === slot);
-  const rankSkills = getClassRankSkills(cls.id);
+  const rankSkills = getClassRankSkills(cls.id, rankChoice);
+  const rank1B = getClassRank1Variant(cls.id, rankChoice);
   let cost = neutralCfg
     ? neutralCfg.manaCost
     : slot === 'ultimate'
@@ -1203,7 +1210,9 @@ export function getSpellCost(
         ? rankSkills.rank2Active.manaCost
         : slot === 'rank3'
           ? rankSkills.rank3Active.manaCost
-          : cls.activeSpell.manaCost;
+          : rank1B
+            ? rank1B.active.manaCost
+            : cls.activeSpell.manaCost;
   if (cost === 0) return 0; // Mana Tap costs 0 MP
   if (cls.id === 'stormcaller' && level >= 3) cost = Math.max(12, cost - 10);
   if (cls.id === 'hydromancer') cost = Math.max(12, Math.round(cost * 0.8));
@@ -1228,10 +1237,11 @@ export function getLiveCastManaCost(
   slot: SpellSlot,
   level: number,
   rank: ClassRank = 1,
-  activeNeutralKeystone?: GameState['activeNeutralKeystone']
+  activeNeutralKeystone?: GameState['activeNeutralKeystone'],
+  rankChoice?: NonNullable<GameState['rankSkillChoices']>[MageClassId]
 ): number {
   if (slot === 'none') return 0;
-  const base = getSpellCost(cls, slot, level, rank, activeNeutralKeystone);
+  const base = getSpellCost(cls, slot, level, rank, activeNeutralKeystone, rankChoice);
   if (base === 0) return 0;
   return Math.max(5, Math.round(base * 0.28));
 }
@@ -1601,7 +1611,7 @@ export function calculateSessionRewards(
   let critMultiplier = 1.5;
   const notes: string[] = [];
   const curLang: AppLanguage = state.language === 'en' ? 'en' : 'th';
-  const rankSkills = getClassRankSkills(cls.id);
+  const rankSkills = getClassRankSkills(cls.id, state.rankSkillChoices?.[cls.id]);
 
   if (globalMastery.count > 0) {
     notes.push(
@@ -1676,6 +1686,12 @@ export function calculateSessionRewards(
 
   if (activeEvo) {
     notes.push(`👑 คลาสขั้น ${activeEvo.rank === 3 ? 'III' : 'II'} (${activeEvo.name}): ${activeEvo.bonusText}`);
+  }
+  const rank1B = getClassRank1Variant(cls.id, state.rankSkillChoices?.[cls.id]);
+  if (rank1B) {
+    applyRankEffect(rank1B.passive.effect);
+    const p1 = getRankPassiveLabel(rank1B.passive, curLang);
+    notes.push(`✦ Passive Rank I สาย B (${p1.name}): ${p1.desc}`);
   }
   if (classRank >= 2) {
     applyRankEffect(rankSkills.rank2Passive.effect);
@@ -2082,7 +2098,11 @@ export function calculateSessionRewards(
         notes.push(`${nCfg.emoji} ${tx(curLang, 'เวทย์กลาง', 'Neutral')} ${nName}: ${pList.join(' · ')}`);
       }
     } else if (spellSlot === 'basic') {
-    if (cls.id === 'pyromancer') {
+    if (rank1B) {
+      applyRankEffect(rank1B.active.effect);
+      const a1 = getRankActiveLabel(rank1B.active, curLang);
+      notes.push(`✦ เวทย์สาย B ${a1.name}: ${a1.desc}`);
+    } else if (cls.id === 'pyromancer') {
       dmgMult += 0.45;
       notes.push(`✦ เวทย์ ${cls.activeSpell.name}: +45% ดาเมจ`);
     } else if (cls.id === 'chronomancer') {

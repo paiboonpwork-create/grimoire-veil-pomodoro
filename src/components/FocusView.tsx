@@ -9,7 +9,7 @@ import {
   MAX_SUPPORT_SPELLS,
 } from '../data/neutralSkillTreeData';
 import { getRaidPhaseInfo } from '../data/raidEndlessData';
-import { getClassRankSkills, getRankActiveLabel, getRankPassiveLabel } from '../data/rankSkillsData';
+import { getClassRank1Variant, getClassRankSkills, getRankActiveLabel, getRankPassiveLabel } from '../data/rankSkillsData';
 import {
   calculateSessionRewards,
   formatClock,
@@ -173,22 +173,27 @@ export const FocusView: React.FC<FocusViewProps> = ({
   const enc = getCurrentEncounter(state);
   const encLoc = localizeEncounter(enc, lang);
   const tierMeta = getTierMeta(enc.tier, lang);
-  const basicCost = getLiveCastManaCost(cls, 'basic', state.level, classInfo.rank);
-  const rankSkills = getClassRankSkills(cls.id);
+  const classRankChoice = state.rankSkillChoices?.[cls.id];
+  const rank1B = getClassRank1Variant(cls.id, classRankChoice);
+  const basicActiveLoc = rank1B
+    ? getRankActiveLabel(rank1B.active, lang)
+    : { name: cls.activeSpell.name, desc: cls.activeSpell.desc };
+  const basicCost = getLiveCastManaCost(cls, 'basic', state.level, classInfo.rank, state.activeNeutralKeystone, classRankChoice);
+  const rankSkills = getClassRankSkills(cls.id, classRankChoice);
   const rank2ActiveLoc = getRankActiveLabel(rankSkills.rank2Active, lang);
   const rank3ActiveLoc = getRankActiveLabel(rankSkills.rank3Active, lang);
   const rank2PassiveLoc = getRankPassiveLabel(rankSkills.rank2Passive, lang);
   const rank3PassiveLoc = getRankPassiveLabel(rankSkills.rank3Passive, lang);
-  const rank2Cost = getLiveCastManaCost(cls, 'rank2', state.level, classInfo.rank);
-  const ultCost = getLiveCastManaCost(cls, 'ultimate', state.level, classInfo.rank);
-  const rank3Cost = getLiveCastManaCost(cls, 'rank3', state.level, classInfo.rank);
+  const rank2Cost = getLiveCastManaCost(cls, 'rank2', state.level, classInfo.rank, state.activeNeutralKeystone, classRankChoice);
+  const ultCost = getLiveCastManaCost(cls, 'ultimate', state.level, classInfo.rank, state.activeNeutralKeystone, classRankChoice);
+  const rank3Cost = getLiveCastManaCost(cls, 'rank3', state.level, classInfo.rank, state.activeNeutralKeystone, classRankChoice);
   const rank2Unlocked = classInfo.rank >= 2;
   const ultUnlocked = state.level >= cls.ultimateSpell.unlockLevel;
   const rank3Unlocked = classInfo.rank >= 3;
 
   const armedSlots = getArmedSpellSlots(state);
   const totalArmedCost = armedSlots.reduce(
-    (sum, s) => sum + getLiveCastManaCost(cls, s, state.level, classInfo.rank),
+    (sum, s) => sum + getLiveCastManaCost(cls, s, state.level, classInfo.rank, state.activeNeutralKeystone, classRankChoice),
     0
   );
   const slotsFull = armedSlots.length >= MAX_ARMED_SPELLS;
@@ -226,7 +231,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
             if (s === 'rank3') return `👑 ${rank3ActiveLoc.name}`;
             if (s === 'ultimate') return `✦ ${cls.ultimateSpell.name}`;
             if (s === 'rank2') return `✦ ${rank2ActiveLoc.name}`;
-            if (s === 'basic') return `✦ ${cls.activeSpell.name}`;
+            if (s === 'basic') return `✦ ${basicActiveLoc.name}`;
             const ns = NEUTRAL_SPELLS.find((n) => n.id === s);
             return ns ? `⚡ ${lang === 'en' ? ns.enName : ns.thName}` : null;
           })()
@@ -461,6 +466,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
           isVisible={isVisible}
           mageClass={cls}
           classRank={classInfo.rank}
+          rankSkillChoice={classRankChoice}
           heroLevel={state.level}
           heroJobLevel={classInfo.jobLevel}
           masteryHpBonus={getGlobalMasteryPassives(state).hpMpBonus}
@@ -1019,8 +1025,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 }}
               >
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-sky-accent)' }}>{cls.activeSpell.name}</div>
-                  <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>{cls.activeSpell.desc}</div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-sky-accent)' }}>{basicActiveLoc.name}</div>
+                  <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>{basicActiveLoc.desc}</div>
                 </div>
                 <button
                   id="toggleActiveSpellBtn"
@@ -1262,7 +1268,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
                           ? ns.enName
                           : ns.thName
                         : sl === 'basic'
-                          ? cls.activeSpell.name.split('(')[0].trim()
+                          ? basicActiveLoc.name.split('(')[0].trim()
                           : sl === 'ultimate'
                             ? cls.ultimateSpell.name.split('(')[0].trim()
                             : sl.toUpperCase();

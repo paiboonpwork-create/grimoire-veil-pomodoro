@@ -1478,7 +1478,8 @@ export function App() {
     const rawCls = getMageClass(state.classId);
     const cls = localizeClass(rawCls, lang);
     const curRank = getClassRank(state);
-    const rankSkills = getClassRankSkills(rawCls.id);
+    const rankChoice = state.rankSkillChoices?.[rawCls.id];
+    const rankSkills = getClassRankSkills(rawCls.id, rankChoice);
     if (slot === 'ultimate' && state.level < cls.ultimateSpell.unlockLevel) {
       showToast(tx(lang, `ปลดล็อกท่าไม้ตายที่เลเวล ${cls.ultimateSpell.unlockLevel}`, `Ultimate unlocks at Lv.${cls.ultimateSpell.unlockLevel}`), 'lock');
       return;
@@ -1500,7 +1501,7 @@ export function App() {
     }
 
     const candidateSlots = [...currentSlots, slot];
-    const perCastCost = getLiveCastManaCost(rawCls, slot, state.level, curRank, state.activeNeutralKeystone);
+    const perCastCost = getLiveCastManaCost(rawCls, slot, state.level, curRank, state.activeNeutralKeystone, rankChoice);
     const bloodPactBypass = isNeutralSpellSlot(slot) && state.activeNeutralKeystone === 'blood_pact';
     if (!bloodPactBypass && state.mana < perCastCost) {
       showToast(
@@ -2997,8 +2998,29 @@ export function App() {
         lang={lang}
         initialHeroName={state.heroName}
         initialClassId={state.classId}
+        rankSkillChoices={state.rankSkillChoices}
         apocalypseUnlocked={isClassUnlocked(state, 'apocalypse')}
         testMode={Boolean(state.demoFastMode)}
+        onSelectRankSkillPath={(classId, rank, path) => {
+          setState((prev) => ({
+            ...prev,
+            rankSkillChoices: {
+              ...(prev.rankSkillChoices || {}),
+              [classId]: {
+                ...(prev.rankSkillChoices?.[classId] || {}),
+                ...(rank === 2 ? { rank2: path } : { rank3: path }),
+              },
+            },
+          }));
+          showToast(
+            tx(
+              lang,
+              `✦ สลับสายสกิล Rank ${rank === 3 ? 'III' : 'II'} เป็นสาย ${path.toUpperCase()} แล้ว`,
+              `✦ Switched Rank ${rank === 3 ? 'III' : 'II'} to Path ${path.toUpperCase()}`
+            ),
+            'sparkles'
+          );
+        }}
         onUnlockApocalypseTest={() => {
           setState((prev) => ({ ...prev, apocalypseUnlocked: true }));
           showToast(
@@ -3013,7 +3035,32 @@ export function App() {
         }}
       />
 
-      <EvolutionModal lang={lang} info={evolutionPopup} onClose={() => setEvolutionPopup(null)} />
+      <EvolutionModal
+        lang={lang}
+        info={evolutionPopup}
+        currentChoice={evolutionPopup ? state.rankSkillChoices?.[evolutionPopup.cls.id] : undefined}
+        onSelectRankSkillPath={(classId, rank, path) => {
+          setState((prev) => ({
+            ...prev,
+            rankSkillChoices: {
+              ...(prev.rankSkillChoices || {}),
+              [classId]: {
+                ...(prev.rankSkillChoices?.[classId] || {}),
+                ...(rank === 2 ? { rank2: path } : { rank3: path }),
+              },
+            },
+          }));
+          showToast(
+            tx(
+              lang,
+              `👑 เลือกสกิล Rank ${rank === 3 ? 'III' : 'II'} สาย ${path.toUpperCase()} เรียบร้อย!`,
+              `👑 Selected Rank ${rank === 3 ? 'III' : 'II'} Path ${path.toUpperCase()}!`
+            ),
+            'crown'
+          );
+        }}
+        onClose={() => setEvolutionPopup(null)}
+      />
 
       <ResultModal
         lang={lang}
