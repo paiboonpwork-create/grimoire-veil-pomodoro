@@ -33,6 +33,16 @@ import {
   VILLAGE_BUILDINGS,
 } from './data/expansionData';
 import { AMBIENT_SOUNDS, ARMORY_ITEMS, BGM_TRACKS, DAILY_QUESTS_DEF, FOCUS_CATEGORIES, NEUTRAL_SPELLS, POTIONS, TALENTS } from './data/gameData';
+import {
+  getGambitOption,
+  getNeutralNodeRank,
+  getNeutralTreeSpentPoints,
+  getNextGambitRule,
+  isNeutralNodeUnlocked,
+  isNeutralSupportSpell,
+  MAX_SUPPORT_SPELLS,
+  NEUTRAL_NODE_MAP,
+} from './data/neutralSkillTreeData';
 import { getRaidBossDef } from './data/raidEndlessData';
 import { getClassRankSkills, getRankActiveLabel } from './data/rankSkillsData';
 import {
@@ -1481,7 +1491,7 @@ export function App() {
       showToast(tx(lang, 'ปลดล็อกเมื่อเลื่อนขั้นเป็น Rank III (Lv.25)', 'Unlocks upon Rank III Ascension (Lv.25)'), 'lock');
       return;
     }
-    if (isNeutralSpellSlot(slot) && (state.talents[slot] || 0) < 1) {
+    if (isNeutralSpellSlot(slot) && getNeutralNodeRank(state, slot) < 1) {
       showToast(
         tx(lang, 'ปลดล็อกเวทย์มนตร์กลางนี้ในผัง Skill Tree (แท็บคลังแสง) ก่อน', 'Unlock this Neutral Magic spell in the Skill Tree (Armory tab) first'),
         'lock'
@@ -1490,8 +1500,9 @@ export function App() {
     }
 
     const candidateSlots = [...currentSlots, slot];
-    const perCastCost = getLiveCastManaCost(rawCls, slot, state.level, curRank);
-    if (state.mana < perCastCost) {
+    const perCastCost = getLiveCastManaCost(rawCls, slot, state.level, curRank, state.activeNeutralKeystone);
+    const bloodPactBypass = isNeutralSpellSlot(slot) && state.activeNeutralKeystone === 'blood_pact';
+    if (!bloodPactBypass && state.mana < perCastCost) {
       showToast(
         tx(lang, `Mana ไม่พอ (สกิลนี้ใช้ ${perCastCost} MP/ครั้ง · มี ${state.mana} MP)`, `Not enough Mana (needs ${perCastCost} MP/cast · have ${state.mana} MP)`),
         'alert-circle'
@@ -1519,6 +1530,61 @@ export function App() {
       const nsName = ns ? (lang === 'en' ? ns.enName : ns.thName) : slot;
       showToast(tx(lang, `เพิ่มเวทย์กลาง: ${nsName} (${candidateSlots.length}/${MAX_ARMED_SPELLS})`, `Armed Neutral Magic: ${nsName} (${candidateSlots.length}/${MAX_ARMED_SPELLS})`), 'zap');
     }
+  };
+
+  const handleToggleSupportSlot = (slot: import('./types/game').NeutralSpellId) => {
+    if (timerRunning) return;
+    if (!isNeutralSupportSpell(slot)) return;
+    if (getNeutralNodeRank(state, slot) < 1) {
+      showToast(
+        tx(lang, 'ปลดล็อกสกิลสนับสนุนนี้ในผังเวทย์กลางก่อน', 'Unlock this Support skill in the Neutral Magic Tree first'),
+        'lock'
+      );
+      return;
+    }
+    const current = state.armedSupportSlots || [];
+    const exists = current.includes(slot);
+    if (exists) {
+      const next = current.filter((s) => s !== slot);
+      setState((prev) => ({ ...prev, armedSupportSlots: next }));
+      void triggerHaptic('light');
+      const ns = NEUTRAL_SPELLS.find((n) => n.id === slot);
+      const nsName = ns ? (lang === 'en' ? ns.enName : ns.thName) : slot;
+      showToast(tx(lang, `ถอดสกิลสนับสนุน: ${nsName}`, `Removed Support: ${nsName}`), 'shield');
+      return;
+    }
+    if (current.length >= MAX_SUPPORT_SPELLS) {
+      showToast(
+        tx(lang, `ใส่สกิลสนับสนุนอัตโนมัติได้สูงสุด ${MAX_SUPPORT_SPELLS} ช่อง (แตะอันเดิมเพื่อถอดก่อน)`, `Max ${MAX_SUPPORT_SPELLS} Auto-Support slots (tap one to remove first)`),
+        'alert-circle'
+      );
+      return;
+    }
+    const next = [...current, slot];
+    setState((prev) => ({ ...prev, armedSupportSlots: next }));
+    void triggerHaptic('light');
+    const ns = NEUTRAL_SPELLS.find((n) => n.id === slot);
+    const nsName = ns ? (lang === 'en' ? ns.enName : ns.thName) : slot;
+    showToast(
+      tx(lang, `ติดตั้งสกิลสนับสนุน: ${nsName} (${next.length}/${MAX_SUPPORT_SPELLS})`, `Armed Auto-Support: ${nsName} (${next.length}/${MAX_SUPPORT_SPELLS})`),
+      'shield'
+    );
+  };
+
+  const handleCycleSpellGambit = (slot: SpellSlot) => {
+    if (timerRunning || slot === 'none') return;
+    const curRule = state.spellGambits?.[slot] || 'smart';
+    const nextRule = getNextGambitRule(curRule);
+    setState((prev) => ({
+      ...prev,
+      spellGambits: { ...(prev.spellGambits || {}), [slot]: nextRule },
+    }));
+    void triggerHaptic('light');
+    const opt = getGambitOption(nextRule);
+    showToast(
+      tx(lang, `ตั้งเงื่อนไขร่าย: ${opt.emoji} ${opt.thLabel}`, `Gambit Trigger: ${opt.emoji} ${opt.enLabel}`),
+      'sparkles'
+    );
   };
 
   const handleToggleArmPotion = (id: PotionId) => {
@@ -1835,6 +1901,9 @@ export function App() {
         ...prev,
         skillPoints: prev.skillPoints + refund,
         talents: resetTalents,
+        neutralTreeRanks: {},
+        activeNeutralKeystone: null,
+        armedSupportSlots: [],
         armedSpellSlots: nextArmed,
         armedSpellSlot: nextArmed[0] || 'none',
       };
@@ -1846,6 +1915,105 @@ export function App() {
     void triggerHaptic('light');
     showToast(
       tx(lang, `รีเซ็ตสกิลทรีสำเร็จ! คืน +${spent} SP ฟรี`, `Skill Tree reset! Refunded +${spent} SP`),
+      'rotate-ccw'
+    );
+  };
+
+  const handleUpgradeNeutralNode = (nodeId: string) => {
+    const def = NEUTRAL_NODE_MAP[nodeId];
+    if (!def || state.skillPoints <= 0) return;
+    if (!isNeutralNodeUnlocked(def, state)) {
+      showToast(
+        tx(lang, 'ยังไม่ผ่านเงื่อนไขปลดล็อกโหนดนี้ในผังเวทย์กลาง', 'Prerequisites not met for this Neutral Magic node'),
+        'lock'
+      );
+      return;
+    }
+    const curRank = getNeutralNodeRank(state, nodeId);
+    if (curRank >= def.maxRank) return;
+
+    setState((prev) => {
+      const nextRanks = { ...(prev.neutralTreeRanks || {}), [nodeId]: curRank + 1 };
+      const nextKeystone =
+        def.type === 'keystone' && !prev.activeNeutralKeystone
+          ? (nodeId as GameState['activeNeutralKeystone'])
+          : prev.activeNeutralKeystone || null;
+      const next: GameState = {
+        ...prev,
+        skillPoints: prev.skillPoints - 1,
+        neutralTreeRanks: nextRanks,
+        activeNeutralKeystone: nextKeystone,
+      };
+      next.maxMana = getEffectiveMaxMana(next);
+      if (nodeId === 'aether_spark') next.mana = Math.min(next.maxMana, next.mana + 10);
+      return next;
+    });
+    audioEngine.playLevelUp();
+    void triggerHaptic('medium');
+    const nm = lang === 'en' ? def.enName : def.thName;
+    showToast(
+      tx(lang, `ปลดล็อก/อัปเกรด ${nm} (Lv.${curRank + 1}/${def.maxRank})!`, `Upgraded ${nm} (Lv.${curRank + 1}/${def.maxRank})!`),
+      'sparkles'
+    );
+  };
+
+  const handleToggleNeutralKeystone = (keystoneId: 'overload' | 'blood_pact' | 'polymath') => {
+    if (timerRunning) {
+      showToast(tx(lang, 'สลับคีย์สโตนได้เฉพาะตอนไม่ได้ต่อสู้/จับเวลา', 'Keystones can only be toggled outside combat'), 'lock');
+      return;
+    }
+    if (getNeutralNodeRank(state, keystoneId) < 1) return;
+    const nextKs = state.activeNeutralKeystone === keystoneId ? null : keystoneId;
+    setState((prev) => ({
+      ...prev,
+      activeNeutralKeystone: nextKs,
+    }));
+    audioEngine.playPotion();
+    void triggerHaptic('light');
+    const def = NEUTRAL_NODE_MAP[keystoneId];
+    const nm = def ? (lang === 'en' ? def.enName : def.thName) : keystoneId;
+    showToast(
+      nextKs
+        ? tx(lang, `เปิดใช้งานคีย์สโตน: ${nm}`, `Activated Keystone: ${nm}`)
+        : tx(lang, `ปิดใช้งานคีย์สโตน: ${nm}`, `Deactivated Keystone: ${nm}`),
+      'crown'
+    );
+  };
+
+  const handleResetNeutralTree = () => {
+    const spent = getNeutralTreeSpentPoints(state);
+    if (spent <= 0) return;
+    const respecCost = state.demoFastMode ? 0 : 25;
+    if (state.shards < respecCost) {
+      showToast(
+        tx(lang, `ต้องใช้ ${respecCost} Shards เพื่อรีเซ็ตผังเวทย์กลาง`, `Need ${respecCost} Shards to respec Neutral Tree`),
+        'alert-circle'
+      );
+      return;
+    }
+    setState((prev) => {
+      const refund = getNeutralTreeSpentPoints(prev);
+      const nextArmed = getArmedSpellSlots(prev).filter((s) => !isNeutralSpellSlot(s));
+      const next: GameState = {
+        ...prev,
+        shards: Math.max(0, prev.shards - respecCost),
+        skillPoints: prev.skillPoints + refund,
+        neutralTreeRanks: {},
+        activeNeutralKeystone: null,
+        armedSupportSlots: [],
+        armedSpellSlots: nextArmed,
+        armedSpellSlot: nextArmed[0] || 'none',
+      };
+      next.maxMana = getEffectiveMaxMana(next);
+      next.mana = Math.min(next.maxMana, next.mana);
+      return next;
+    });
+    audioEngine.playPotion();
+    void triggerHaptic('light');
+    showToast(
+      respecCost === 0
+        ? tx(lang, `รีเซ็ตผังเวทย์กลางฟรี (โหมดทดสอบ)! คืน +${spent} SP`, `Neutral Tree respec free (Test Mode)! +${spent} SP`)
+        : tx(lang, `รีเซ็ตผังเวทย์กลางสำเร็จ (-${respecCost}✦)! คืน +${spent} SP`, `Neutral Tree respec (-${respecCost}✦)! Refunded +${spent} SP`),
       'rotate-ccw'
     );
   };
@@ -2615,6 +2783,8 @@ export function App() {
             onOpenCustomMinutes={() => setCustomMinOpen(true)}
             onToggleDemoMode={handleToggleDemoMode}
             onSelectSpellSlot={handleSelectSpellSlot}
+            onToggleSupportSlot={handleToggleSupportSlot}
+            onCycleSpellGambit={handleCycleSpellGambit}
             onToggleArmPotion={handleToggleArmPotion}
             onDrinkInstantPotion={handleDrinkInstantPotion}
             onSelectCategory={(cat) => setState((prev) => ({ ...prev, focusCategory: cat }))}
@@ -2679,6 +2849,13 @@ export function App() {
             onDrinkInstantPotion={handleDrinkInstantPotion}
             onUpgradeTalent={handleUpgradeTalent}
             onResetTalents={handleResetTalents}
+            onUpgradeNeutralNode={handleUpgradeNeutralNode}
+            onToggleNeutralKeystone={handleToggleNeutralKeystone}
+            onResetNeutralTree={handleResetNeutralTree}
+            onSelectSpellSlot={handleSelectSpellSlot}
+            onToggleSupportSlot={handleToggleSupportSlot}
+            onCycleSpellGambit={handleCycleSpellGambit}
+            timerRunning={timerRunning}
             onSwitchMainJob={handleSwitchMainJob}
             onSetSubClass={handleSetSubClass}
             onTogglePartyAlly={handleTogglePartyAlly}

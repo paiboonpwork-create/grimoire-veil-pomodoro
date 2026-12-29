@@ -16,6 +16,17 @@ import {
   POTIONS,
 } from '../data/gameData';
 import {
+  getNeutralNodeRank,
+  getNeutralTreeBonuses,
+  getNeutralTreeSpentPoints,
+  isNeutralSpellId,
+  isNeutralSupportSpell,
+  LEGACY_NEUTRAL_TALENT_IDS,
+  MAX_SUPPORT_SPELLS,
+  NEUTRAL_KEYSTONE_IDS,
+  NEUTRAL_NODE_MAP,
+} from '../data/neutralSkillTreeData';
+import {
   ENDLESS_REALM_META,
   ENDLESS_TOWER_ROSTER,
   getEndlessRealmForFloor,
@@ -496,8 +507,9 @@ export function getEffectiveMaxMana(state: GameState): number {
       item.rarity === 'LEGENDARY' ? 28 : item.rarity === 'EPIC' ? 18 : item.rarity === 'RARE' ? 10 : 5;
   }
   const globalMastery = getGlobalMasteryPassives(state);
+  const neutralBonuses = getNeutralTreeBonuses(state);
   const rawMax = 100 + levelManaBonus + (state.talents.mana_reservoir || 0) * 15 + masteryManaBonus + evoMana + gearManaBonus;
-  return Math.round(rawMax * (1 + globalMastery.hpMpBonus));
+  return Math.round(rawMax * (1 + globalMastery.hpMpBonus + neutralBonuses.maxMpPct));
 }
 
 export function getHeroMaxHp(
@@ -507,7 +519,8 @@ export function getHeroMaxHp(
   equippedGearCount = 0,
   jobLevel?: number,
   masteryHpBonus = 0,
-  classId?: MageClassId
+  classId?: MageClassId,
+  activeNeutralKeystone?: GameState['activeNeutralKeystone']
 ): number {
   const safeLvl = Math.max(1, Math.floor(level || 1));
   const safeJobLvl = Math.max(1, Math.floor(jobLevel ?? safeLvl));
@@ -522,7 +535,8 @@ export function getHeroMaxHp(
     safeGear * 18;
   // Shadow Architect Rank I Passive "Dark Foundation": +15% Max HP
   const classHpBonus = classId === 'shadowarch' ? 0.15 : 0;
-  return Math.round(rawHp * (1 + Math.max(0, masteryHpBonus) + classHpBonus));
+  const keystoneMult = activeNeutralKeystone === 'overload' ? 0.85 : 1.0;
+  return Math.max(60, Math.round(rawHp * (1 + Math.max(0, masteryHpBonus) + classHpBonus) * keystoneMult));
 }
 
 export function getBreakManaRestore(maxMana: number, mode: 'shortBreak' | 'longBreak'): number {
@@ -533,7 +547,12 @@ export function getBreakManaRestore(maxMana: number, mode: 'shortBreak' | 'longB
 }
 
 export function getTotalSpentSkillPoints(state: GameState): number {
-  return Object.values(state.talents || {}).reduce((sum, v) => sum + Math.max(0, Number(v) || 0), 0);
+  const legacySet = new Set<string>(LEGACY_NEUTRAL_TALENT_IDS);
+  const arcaneSpent = Object.entries(state.talents || {}).reduce((sum, [k, v]) => {
+    if (legacySet.has(k)) return sum;
+    return sum + Math.max(0, Number(v) || 0);
+  }, 0);
+  return arcaneSpent + getNeutralTreeSpentPoints(state);
 }
 
 export function isTalentUnlocked(def: TalentDef, state: GameState): boolean {
@@ -598,6 +617,8 @@ export function createInitialState(): GameState {
       neutral_prism: 0,
       neutral_eclipse: 0,
     },
+    neutralTreeRanks: {},
+    activeNeutralKeystone: null,
     totalMinutes: 0,
     totalSessions: 0,
     todayDate: getTodayStr(),
@@ -956,6 +977,73 @@ function normalizeAndMigrate(rawObj: Record<string, unknown>): GameState {
     : [];
   merged.apocalypseUnlocked = Boolean(rawObj.apocalypseUnlocked);
 
+  // Backward-compatible Neutral Magic 32-Node Skill Tree migration:
+  // Preserve existing unlocks for neutral_bolt, neutral_nova, neutral_starfall, neutral_prism, neutral_eclipse
+  const rawNeutralRanks =
+    rawObj.neutralTreeRanks && typeof rawObj.neutralTreeRanks === 'object' && !Array.isArray(rawObj.neutralTreeRanks)
+      ? (rawObj.neutralTreeRanks as Record<string, unknown>)
+      : null;
+  const normalizedNeutralRanks: Record<string, number> = {};
+  if (rawNeutralRanks) {
+    for (const [nid, val] of Object.entries(rawNeutralRanks)) {
+      const def = NEUTRAL_NODE_MAP[nid];
+      if (!def) continue;
+      const r = Math.max(0, Math.min(def.maxRank, Math.floor(Number(val) || 0)));
+      if (r > 0) normalizedNeutralRanks[nid] = r;
+    }
+  } else {
+    let anyLegacy = false;
+    let legacyRefundSp = 0;
+    for (const legacyId of LEGACY_NEUTRAL_TALENT_IDS) {
+      const oldRank = Math.max(0, Math.floor(Number(merged.talents?.[legacyId]) || 0));
+      if (oldRank > 0) {
+        anyLegacy = true;
+        normalizedNeutralRanks[legacyId] = 1;
+        // Refund any extra ranks above 1 so players never lose spent SP!
+        if (oldRank > 1) legacyRefundSp += oldRank - 1;
+      }
+    }
+    if (anyLegacy) {
+      if (!normalizedNeutralRanks.aether_spark) {
+        normalizedNeutralRanks.aether_spark = 1;
+        if (legacyRefundSp > 0) legacyRefundSp -= 1;
+      }
+      if (legacyRefundSp > 0) {
+        merged.skillPoints = Math.max(0, (Number(merged.skillPoints) || 0) + legacyRefundSp);
+      }
+    }
+  }
+  merged.neutralTreeRanks = normalizedNeutralRanks;
+  const rawKs = rawObj.activeNeutralKeystone;
+  merged.activeNeutralKeystone =
+    typeof rawKs === 'string' &&
+    (NEUTRAL_KEYSTONE_IDS as string[]).includes(rawKs) &&
+    (normalizedNeutralRanks[rawKs] || 0) >= 1
+      ? (rawKs as GameState['activeNeutralKeystone'])
+      : null;
+
+  merged.armedSupportSlots = Array.isArray(rawObj.armedSupportSlots)
+    ? Array.from(
+        new Set(
+          rawObj.armedSupportSlots.filter(
+            (id): id is NeutralSpellId =>
+              typeof id === 'string' && isNeutralSupportSpell(id) && (normalizedNeutralRanks[id] || 0) >= 1
+          )
+        )
+      ).slice(0, MAX_SUPPORT_SPELLS)
+    : [];
+
+  const validGambits = new Set(['smart', 'opener', 'boss_only', 'hp_low', 'mp_low', 'execute']);
+  const normalizedGambits: NonNullable<GameState['spellGambits']> = {};
+  if (rawObj.spellGambits && typeof rawObj.spellGambits === 'object' && !Array.isArray(rawObj.spellGambits)) {
+    for (const [k, v] of Object.entries(rawObj.spellGambits as Record<string, unknown>)) {
+      if (typeof v === 'string' && validGambits.has(v)) {
+        normalizedGambits[k as SpellSlot] = v as import('../types/game').SpellGambitRule;
+      }
+    }
+  }
+  merged.spellGambits = normalizedGambits;
+
   merged.maxMana = getEffectiveMaxMana(merged);
   merged.mana = Math.max(0, Math.min(merged.mana, merged.maxMana));
   merged.shards = Math.max(0, Math.floor(Number(merged.shards) || 0));
@@ -1044,13 +1132,7 @@ export function getMageClass(id: MageClassId): MageClass {
 export const MAX_ARMED_SPELLS = 3;
 
 export function isNeutralSpellSlot(slot: SpellSlot): slot is NeutralSpellId {
-  return (
-    slot === 'neutral_bolt' ||
-    slot === 'neutral_nova' ||
-    slot === 'neutral_starfall' ||
-    slot === 'neutral_prism' ||
-    slot === 'neutral_eclipse'
-  );
+  return isNeutralSpellId(slot);
 }
 
 export function getArmedSpellSlots(state: Pick<GameState, 'armedSpellSlot' | 'armedSpellSlots'>): SpellSlot[] {
@@ -1060,7 +1142,21 @@ export function getArmedSpellSlots(state: Pick<GameState, 'armedSpellSlot' | 'ar
   return state.armedSpellSlot && state.armedSpellSlot !== 'none' ? [state.armedSpellSlot] : [];
 }
 
-export function getSpellCost(cls: MageClass, slot: SpellSlot, level: number, rank: ClassRank = 1): number {
+export function getArmedSupportSlots(state: Pick<GameState, 'armedSupportSlots'>): NeutralSpellId[] {
+  if (!Array.isArray(state.armedSupportSlots) || state.armedSupportSlots.length === 0) return [];
+  return Array.from(new Set(state.armedSupportSlots.filter((sl) => isNeutralSupportSpell(sl)))).slice(
+    0,
+    MAX_SUPPORT_SPELLS
+  );
+}
+
+export function getSpellCost(
+  cls: MageClass,
+  slot: SpellSlot,
+  level: number,
+  rank: ClassRank = 1,
+  activeNeutralKeystone?: GameState['activeNeutralKeystone']
+): number {
   if (slot === 'none') return 0;
   const neutralCfg = NEUTRAL_SPELLS.find((n) => n.id === slot);
   const rankSkills = getClassRankSkills(cls.id);
@@ -1073,12 +1169,16 @@ export function getSpellCost(cls: MageClass, slot: SpellSlot, level: number, ran
         : slot === 'rank3'
           ? rankSkills.rank3Active.manaCost
           : cls.activeSpell.manaCost;
+  if (cost === 0) return 0; // Mana Tap costs 0 MP
   if (cls.id === 'stormcaller' && level >= 3) cost = Math.max(12, cost - 10);
   if (cls.id === 'hydromancer') cost = Math.max(12, Math.round(cost * 0.8));
   if (cls.id === 'riftwalker' && rank >= 3) cost = Math.max(10, Math.round(cost * 0.85));
   const evo = getActiveEvolution(cls, rank);
   if (evo && evo.manaCostDiscount > 0) {
     cost = Math.max(12, Math.round(cost * (1 - evo.manaCostDiscount)));
+  }
+  if (neutralCfg && activeNeutralKeystone === 'overload') {
+    cost = Math.round(cost * 1.35);
   }
   return cost;
 }
@@ -1092,10 +1192,12 @@ export function getLiveCastManaCost(
   cls: MageClass,
   slot: SpellSlot,
   level: number,
-  rank: ClassRank = 1
+  rank: ClassRank = 1,
+  activeNeutralKeystone?: GameState['activeNeutralKeystone']
 ): number {
   if (slot === 'none') return 0;
-  const base = getSpellCost(cls, slot, level, rank);
+  const base = getSpellCost(cls, slot, level, rank, activeNeutralKeystone);
+  if (base === 0) return 0;
   return Math.max(5, Math.round(base * 0.28));
 }
 
@@ -1887,24 +1989,51 @@ export function calculateSessionRewards(
   }
 
   // Active Spell I (Basic) or Ultimate Spell II (Lv.5)
-  const activeSpellList: SpellSlot[] = Array.isArray(spellSlotInput)
+  const baseAttackList: SpellSlot[] = Array.isArray(spellSlotInput)
     ? Array.from(new Set(spellSlotInput.filter((sl) => sl && sl !== 'none'))).slice(0, MAX_ARMED_SPELLS)
     : spellSlotInput && spellSlotInput !== 'none'
       ? [spellSlotInput]
       : [];
+  const supportList = getArmedSupportSlots(state);
+  const activeSpellList: SpellSlot[] = Array.from(new Set([...baseAttackList, ...supportList]));
+
+  const neutralBonuses = getNeutralTreeBonuses(state);
+  if (neutralBonuses.magicPenPct > 0) {
+    dmgMult += neutralBonuses.magicPenPct;
+  }
 
   for (let spellIdx = 0; spellIdx < activeSpellList.length; spellIdx++) {
     const spellSlot = activeSpellList[spellIdx];
     const comboScale = spellIdx === 0 ? 1 : 0.72;
     if (isNeutralSpellSlot(spellSlot)) {
       const nCfg = NEUTRAL_SPELLS.find((n) => n.id === spellSlot);
-      const tRank = Math.max(1, Math.min(3, state.talents?.[spellSlot] || 1));
+      const tRank = Math.max(1, Math.min(3, getNeutralNodeRank(state, spellSlot) || 1));
       if (nCfg) {
-        const idx = tRank - 1;
-        const dGain = Number((nCfg.dmgMultByRank[idx] * comboScale).toFixed(2));
-        const fGain = Math.round(nCfg.flatDmgByRank[idx] * comboScale);
+        const idx = Math.min(2, tRank - 1);
+        const neutralAmp = 1 + neutralBonuses.chromaticDmgBonus + neutralBonuses.keystoneDmgBonus;
+        let dGain = Number((nCfg.dmgMultByRank[idx] * comboScale * neutralAmp).toFixed(2));
+        let fGain = Math.round(nCfg.flatDmgByRank[idx] * comboScale * neutralAmp);
         const cGain = Number((nCfg.critByRank[idx] * comboScale).toFixed(2));
         const xGain = Number((nCfg.xpMultByRank[idx] * comboScale).toFixed(2));
+
+        // Signature / special active bonuses in session resolution
+        if (spellSlot === 'chain_resonance') {
+          const allyCount = (state.partyAllyIds || []).length;
+          dGain = Number((dGain + allyCount * 0.25 * comboScale).toFixed(2));
+        }
+        if (spellSlot === 'mana_tap') {
+          bonusManaRestore += Math.round((state.maxMana || 100) * 0.25);
+        } else if (spellSlot === 'aether_sanctuary') {
+          bonusManaRestore += Math.round((state.maxMana || 100) * 0.2);
+        } else if (spellSlot === 'spell_shatter') {
+          bonusManaRestore += Math.round(nCfg.manaCost * 0.4);
+        }
+        if (neutralBonuses.spellEchoChance > 0 && Math.random() < neutralBonuses.spellEchoChance) {
+          dGain = Number((dGain * 1.45).toFixed(2));
+          fGain = Math.round(fGain * 1.45);
+          notes.push(`🔁 ${tx(curLang, 'เสียงสะท้อนเวทย์มนตร์ร่ายซ้ำ 0 MP!', 'Spell Echo free recast!')}`);
+        }
+
         dmgMult += dGain;
         flatDmg += fGain;
         critChance += cGain;
@@ -1915,7 +2044,7 @@ export function calculateSessionRewards(
         if (fGain > 0) pList.push(`+${fGain} HP`);
         if (cGain > 0) pList.push(`+${Math.round(cGain * 100)}% ${tx(curLang, 'คริ', 'Crit')}`);
         if (xGain > 0) pList.push(`+${Math.round(xGain * 100)}% XP`);
-        notes.push(`${nCfg.emoji} ${tx(curLang, 'เวทย์กลาง', 'Neutral')} ${nName} Lv.${tRank}: ${pList.join(' · ')}`);
+        notes.push(`${nCfg.emoji} ${tx(curLang, 'เวทย์กลาง', 'Neutral')} ${nName}: ${pList.join(' · ')}`);
       }
     } else if (spellSlot === 'basic') {
     if (cls.id === 'pyromancer') {

@@ -26,6 +26,13 @@ interface ArmoryViewProps {
   onDrinkInstantPotion: (id: PotionId) => void;
   onUpgradeTalent: (id: TalentId) => void;
   onResetTalents: () => void;
+  onUpgradeNeutralNode: (nodeId: string) => void;
+  onToggleNeutralKeystone: (keystoneId: 'overload' | 'blood_pact' | 'polymath') => void;
+  onResetNeutralTree: () => void;
+  onSelectSpellSlot: (slot: import('../types/game').SpellSlot) => void;
+  onToggleSupportSlot: (slot: import('../types/game').NeutralSpellId) => void;
+  onCycleSpellGambit: (slot: import('../types/game').SpellSlot) => void;
+  timerRunning: boolean;
   onSwitchMainJob: (classId: MageClassId) => void;
   onSetSubClass: (classId: MageClassId | null) => void;
   onTogglePartyAlly: (classId: MageClassId) => void;
@@ -49,6 +56,13 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
   onDrinkInstantPotion,
   onUpgradeTalent,
   onResetTalents,
+  onUpgradeNeutralNode,
+  onToggleNeutralKeystone,
+  onResetNeutralTree,
+  onSelectSpellSlot,
+  onToggleSupportSlot,
+  onCycleSpellGambit,
+  timerRunning,
   onSwitchMainJob,
   onSetSubClass,
   onTogglePartyAlly,
@@ -909,13 +923,20 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
         </section>
       )}
 
-      {/* SKILL TREE TAB (16-Node Visual Arcane Skill Tree + 6 Exotic Skills) */}
+      {/* SKILL TREE TAB (16-Node Arcane Skill Tree + 32-Node Neutral Magic Tree) */}
       {subTab === 'talents' && (
         <SkillTreePanel
           state={state}
           lang={lang}
           onUpgradeTalent={onUpgradeTalent}
           onResetTalents={onResetTalents}
+          onUpgradeNeutralNode={onUpgradeNeutralNode}
+          onToggleNeutralKeystone={onToggleNeutralKeystone}
+          onResetNeutralTree={onResetNeutralTree}
+          onSelectSpellSlot={onSelectSpellSlot}
+          onToggleSupportSlot={onToggleSupportSlot}
+          onCycleSpellGambit={onCycleSpellGambit}
+          timerRunning={timerRunning}
         />
       )}
     </div>

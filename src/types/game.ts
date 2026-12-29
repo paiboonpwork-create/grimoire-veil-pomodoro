@@ -41,11 +41,58 @@ export type EnemyArtKind = 'monster' | 'elite' | 'miniboss' | 'boss' | 'dragon';
 export type NeutralSpellId =
   | 'neutral_bolt'
   | 'neutral_nova'
+  | 'spell_shatter'
   | 'neutral_starfall'
+  | 'comet_barrage'
   | 'neutral_prism'
-  | 'neutral_eclipse';
+  | 'neutral_eclipse'
+  | 'supernova_singularity'
+  | 'aether_mend'
+  | 'mana_tap'
+  | 'arcane_barrier'
+  | 'soul_mirror'
+  | 'aether_sanctuary'
+  | 'panacea'
+  | 'phoenix_veil'
+  | 'libra'
+  | 'quickstep'
+  | 'scholars_chant'
+  | 'chrono_bookmark'
+  | 'chain_resonance'
+  | 'dualcast'
+  | 'grimoire_overdrive';
+
+export type NeutralTreeBranch = 'root' | 'destruction' | 'sustain' | 'tactician' | 'bridge' | 'keystone';
+
+export type NeutralNodeType = 'active' | 'passive' | 'keystone';
+
+export type NeutralKeystoneId = 'overload' | 'blood_pact' | 'polymath';
+
+export interface NeutralSkillNodeDef {
+  id: string;
+  branch: NeutralTreeBranch;
+  type: NeutralNodeType;
+  maxRank: number;
+  mpCost?: number;
+  cooldown?: number;
+  requires: string[];
+  minNeutralPoints?: number;
+  gridPos: { col: number; row: number };
+  icon: string;
+  emoji: string;
+  accent: string;
+  isSignature?: boolean;
+  thName: string;
+  enName: string;
+  thDesc: string;
+  enDesc: string;
+  thShortEffect: string;
+  enShortEffect: string;
+}
 
 export type SpellSlot = 'none' | 'basic' | 'rank2' | 'ultimate' | 'rank3' | NeutralSpellId;
+
+export type SpellGambitRule = 'smart' | 'opener' | 'boss_only' | 'hp_low' | 'mp_low' | 'execute';
 
 export type ItemSlot = 'weapon' | 'armor' | 'relic';
 
@@ -576,8 +623,12 @@ export interface GameState {
   recentEventProps?: TravelPropKind[];
   demoFastMode: boolean;
   apocalypseUnlocked?: boolean;
+  neutralTreeRanks?: Record<string, number>;
+  activeNeutralKeystone?: NeutralKeystoneId | null;
   armedSpellSlot: SpellSlot;
   armedSpellSlots?: SpellSlot[];
+  armedSupportSlots?: NeutralSpellId[];
+  spellGambits?: Partial<Record<SpellSlot, SpellGambitRule>>;
   tasks: FocusTask[];
   activeTaskId: string | null;
   dailyHistory: Record<string, DailyStatEntry>;

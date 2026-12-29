@@ -123,11 +123,14 @@ body {
   padding: 0;
   background-color: var(--bg-obsidian);
   color: var(--text-main);
-  font-family: 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Prompt', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
   min-height: 100vh;
   min-height: 100dvh;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 button,
@@ -141,16 +144,22 @@ button {
   cursor: pointer;
   border: none;
   background: none;
+  transition: transform 0.12s ease, opacity 0.15s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.975);
 }
 
 button:disabled {
   cursor: not-allowed;
-  opacity: 0.5;
+  opacity: 0.48;
 }
 
 .font-display {
-  font-family: 'Cormorant Garamond', 'Noto Serif Thai', Georgia, serif;
-  letter-spacing: 0.01em;
+  font-family: 'Chakra Petch', 'Prompt', sans-serif;
+  letter-spacing: 0.015em;
+  line-height: 1.24;
 }
 
 .tabular-nums {
@@ -216,20 +225,21 @@ html[data-theme='dark'] .surface-card-gold {
 
 /* Typography helpers */
 .eyebrow {
-  font-size: 10px;
+  font-family: 'Chakra Petch', 'Prompt', sans-serif;
+  font-size: 10.5px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.12em;
   color: var(--gold);
   margin: 0;
 }
 
 .page-title {
-  font-size: 28px;
+  font-size: 24px;
   font-weight: 700;
-  line-height: 1.12;
+  line-height: 1.2;
   color: var(--text-main);
-  margin: 3px 0 0;
+  margin: 2px 0 0;
 }
 
 .section-header {
@@ -241,35 +251,37 @@ html[data-theme='dark'] .surface-card-gold {
 }
 
 .section-title {
-  font-size: 20px;
+  font-size: 17.5px;
   font-weight: 700;
   color: var(--text-main);
   margin: 0;
 }
 
 .section-meta {
-  font-size: 10px;
+  font-family: 'Chakra Petch', 'Prompt', sans-serif;
+  font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
 
 /* Primary & Secondary Buttons */
 .btn-gold {
+  font-family: 'Chakra Petch', 'Prompt', sans-serif;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   width: 100%;
-  padding: 14px 18px;
-  border-radius: 16px;
+  padding: 13px 18px;
+  border-radius: 15px;
   background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
   color: #ffffff;
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  box-shadow: 0 8px 20px rgba(217, 119, 6, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  box-shadow: 0 8px 20px rgba(217, 119, 6, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.32);
   transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.2s ease;
 }
 
@@ -470,17 +482,19 @@ html[data-theme='dark'] .bottom-nav {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  padding: 5px 4px;
+  padding: 6px 4px;
   border-radius: 13px;
   color: #827a92;
-  font-size: 10px;
-  font-weight: 600;
-  transition: color 0.18s ease, background 0.18s ease;
+  font-family: 'Chakra Petch', 'Prompt', sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  transition: color 0.18s ease, background 0.18s ease, transform 0.12s ease;
 }
 
 .nav-item.active {
   color: var(--chip-gold-text);
   background: var(--chip-gold-bg);
+  box-shadow: inset 0 0 0 1px var(--chip-gold-border);
 }
 
 .nav-dot {
@@ -496,9 +510,9 @@ html[data-theme='dark'] .bottom-nav {
 /* Segmented Control */
 .segmented-bar {
   display: grid;
-  gap: 6px;
+  gap: 5px;
   padding: 4px;
-  border-radius: 15px;
+  border-radius: 14px;
   background: #ede6d7;
   border: 1px solid var(--border-subtle);
 }
@@ -508,12 +522,13 @@ html[data-theme='dark'] .segmented-bar {
 }
 
 .segmented-btn {
-  padding: 8px 10px;
-  border-radius: 11px;
+  padding: 8px 9px;
+  border-radius: 10px;
+  font-family: 'Chakra Petch', 'Prompt', sans-serif;
   font-size: 12px;
   font-weight: 700;
   color: var(--text-muted);
-  transition: all 0.18s ease;
+  transition: all 0.16s ease;
 }
 
 .segmented-btn.active {

@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
 import { getActivePetBonuses, getEquippedTitleDef, getStudyContractDef, getTodayDailyDungeon } from '../data/expansionData';
 import { AMBIENT_SOUNDS, FOCUS_CATEGORIES, NEUTRAL_SPELLS, POTIONS, type AmbientCategoryId } from '../data/gameData';
+import {
+  getGambitOption,
+  getMasteredClassCount,
+  getNeutralNodeRank,
+  isNeutralSupportSpell,
+  MAX_SUPPORT_SPELLS,
+} from '../data/neutralSkillTreeData';
 import { getRaidPhaseInfo } from '../data/raidEndlessData';
 import { getClassRankSkills, getRankActiveLabel, getRankPassiveLabel } from '../data/rankSkillsData';
 import {
@@ -73,6 +80,8 @@ interface FocusViewProps {
   onOpenCustomMinutes: () => void;
   onToggleDemoMode: () => void;
   onSelectSpellSlot: (slot: SpellSlot) => void;
+  onToggleSupportSlot: (slot: import('../types/game').NeutralSpellId) => void;
+  onCycleSpellGambit: (slot: SpellSlot) => void;
   onToggleArmPotion: (id: PotionId) => void;
   onDrinkInstantPotion: (id: PotionId) => void;
   onSelectCategory: (cat: FocusCategoryId) => void;
@@ -122,6 +131,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
   onOpenCustomMinutes,
   onToggleDemoMode,
   onSelectSpellSlot,
+  onToggleSupportSlot,
+  onCycleSpellGambit,
   onToggleArmPotion,
   onDrinkInstantPotion,
   onSelectCategory,
@@ -480,6 +491,11 @@ export const FocusView: React.FC<FocusViewProps> = ({
           isBreak={isBreak}
           armedSpellSlot={state.armedSpellSlot}
           armedSpellSlots={armedSlots}
+          armedSupportSlots={state.armedSupportSlots}
+          spellGambits={state.spellGambits}
+          neutralTreeRanks={state.neutralTreeRanks}
+          activeNeutralKeystone={state.activeNeutralKeystone}
+          masteredClassCount={getMasteredClassCount(state)}
           themeMode={state.themeMode}
           reduceMotion={Boolean(state.reduceMotion)}
           lang={lang}
@@ -1221,18 +1237,178 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 </button>
               </div>
 
-              {/* Universal Neutral Magic Spells (Unlocked via Skill Tree) */}
+              {/* Armed Spells Gambit Trigger Strip (1-tap per-spell Auto-Cast rule!) */}
+              {(armedSlots.length > 0 || (state.armedSupportSlots || []).length > 0) && (
+                <div
+                  className="surface-inset"
+                  style={{
+                    marginTop: 4,
+                    padding: '8px 9px',
+                    borderColor: 'var(--border-gold)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 5,
+                  }}
+                >
+                  <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--text-gold-accent)', letterSpacing: '0.03em' }}>
+                    🎯 {tx(lang, 'เงื่อนไขร่ายอัตโนมัติ (แตะเพื่อสลับกฎ AI รายสกิล)', 'Auto-Cast Gambits (Tap to cycle trigger rule)')}
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                    {Array.from(new Set<SpellSlot>([...armedSlots, ...(state.armedSupportSlots || [])])).map((sl) => {
+                      const opt = getGambitOption(state.spellGambits?.[sl]);
+                      const ns = NEUTRAL_SPELLS.find((n) => n.id === sl);
+                      const label = ns
+                        ? lang === 'en'
+                          ? ns.enName
+                          : ns.thName
+                        : sl === 'basic'
+                          ? cls.activeSpell.name.split('(')[0].trim()
+                          : sl === 'ultimate'
+                            ? cls.ultimateSpell.name.split('(')[0].trim()
+                            : sl.toUpperCase();
+                      return (
+                        <button
+                          key={sl}
+                          disabled={timerRunning}
+                          onClick={() => onCycleSpellGambit(sl)}
+                          title={lang === 'en' ? opt.enHint : opt.thHint}
+                          style={{
+                            padding: '4px 8px',
+                            borderRadius: 8,
+                            fontSize: 9.5,
+                            fontWeight: 800,
+                            background: 'var(--bg-card)',
+                            border: '1px solid var(--border-gold)',
+                            color: 'var(--text-main)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            opacity: timerRunning ? 0.55 : 1,
+                          }}
+                        >
+                          <span style={{ maxWidth: 96, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {label}
+                          </span>
+                          <span style={{ color: 'var(--text-gold-accent)' }}>
+                            {opt.emoji} {lang === 'en' ? opt.enLabel : opt.thLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Dedicated Auto-Support / Gambit Slots (2 Slots — separate from 3 Attack Slots!) */}
+              <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ fontSize: 10.5, fontWeight: 800, color: '#34d399', letterSpacing: '0.04em', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 5 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <Icon name="shield" size={12} />
+                    <span>{tx(lang, 'ช่องสนับสนุนอัตโนมัติ (ไม่กินช่องโจมตี)', 'Auto-Support Slots (Separate from Attack)')}</span>
+                  </span>
+                  <span className="tabular-nums" style={{ fontSize: 10, color: '#6ee7b7' }}>
+                    {(state.armedSupportSlots || []).length}/{MAX_SUPPORT_SPELLS}
+                  </span>
+                </div>
+                {(() => {
+                  const supportCandidates = NEUTRAL_SPELLS.filter(
+                    (ns) => isNeutralSupportSpell(ns.id) && getNeutralNodeRank(state, ns.id) >= 1
+                  );
+                  if (supportCandidates.length === 0) {
+                    return (
+                      <div className="surface-inset" style={{ padding: '7px 10px', fontSize: 10, color: 'var(--text-muted)' }}>
+                        {tx(
+                          lang,
+                          'ปลดล็อกสกิลสายพิทักษ์/กลยุทธ์ในผังเวทย์กลาง 32 โหนด (แท็บคลังแสง → สกิลทรี) เพื่อติดตั้งฮีล/โล่/บัฟอัตโนมัติฟรี 2 ช่อง!',
+                          'Unlock Sustain/Tactician spells in the 32-Node Neutral Tree (Armory → Skills) to equip 2 free Auto-Support slots!'
+                        )}
+                      </div>
+                    );
+                  }
+                  return supportCandidates.map((ns) => {
+                    const armedSup = (state.armedSupportSlots || []).includes(ns.id);
+                    const gambit = getGambitOption(state.spellGambits?.[ns.id]);
+                    return (
+                      <div
+                        key={ns.id}
+                        className="surface-inset"
+                        style={{
+                          padding: '8px 10px',
+                          background: armedSup ? 'rgba(16, 185, 129, 0.16)' : 'var(--bg-inset)',
+                          borderColor: armedSup ? 'rgba(52, 211, 153, 0.65)' : 'var(--border-subtle)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                        }}
+                      >
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: 12, fontWeight: 700, color: ns.accent }}>
+                              {ns.emoji} {lang === 'en' ? ns.enName : ns.thName}
+                            </span>
+                            <span style={{ fontSize: 9, fontWeight: 800, color: '#7dd3fc' }}>{ns.manaCost} MP</span>
+                          </div>
+                          <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>
+                            {lang === 'en' ? ns.enEffect : ns.thEffect}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+                          {armedSup && (
+                            <button
+                              disabled={timerRunning}
+                              onClick={() => onCycleSpellGambit(ns.id)}
+                              style={{
+                                padding: '5px 7px',
+                                borderRadius: 8,
+                                fontSize: 9.5,
+                                fontWeight: 800,
+                                background: 'var(--bg-card)',
+                                border: '1px solid var(--border-gold)',
+                                color: 'var(--text-gold-accent)',
+                              }}
+                            >
+                              {gambit.emoji}
+                            </button>
+                          )}
+                          <button
+                            id={`toggleSupport_${ns.id}`}
+                            disabled={timerRunning}
+                            onClick={() => onToggleSupportSlot(ns.id)}
+                            style={{
+                              padding: '6px 10px',
+                              borderRadius: 9,
+                              fontSize: 10.5,
+                              fontWeight: 700,
+                              background: armedSup ? '#059669' : 'rgba(16, 185, 129, 0.18)',
+                              color: armedSup ? '#ffffff' : '#6ee7b7',
+                            }}
+                          >
+                            {armedSup ? tx(lang, '✓ สนับสนุน', '✓ Active') : tx(lang, '+ ใส่ช่อง', '+ Equip')}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+
+              {/* Universal Neutral Magic Attack Spells (Unlocked via Skill Tree) */}
               <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <div style={{ fontSize: 10.5, fontWeight: 800, color: '#38bdf8', letterSpacing: '0.04em', display: 'flex', alignItems: 'center', gap: 5 }}>
                   <Icon name="zap" size={12} />
-                  <span>{tx(lang, 'เวทย์มนตร์กลาง (ปลดล็อกจาก Skill Tree · ทุกอาชีพใช้ได้)', 'Neutral Magic (From Skill Tree · All Classes)')}</span>
+                  <span>{tx(lang, 'เวทย์กลางสายโจมตี (ช่องโจมตี 3 ช่อง · ทุกอาชีพใช้ได้)', 'Neutral Attack Magic (3 Attack Slots · All Classes)')}</span>
                 </div>
-                {NEUTRAL_SPELLS.map((ns) => {
-                  const rank = state.talents[ns.id] || 0;
+                {NEUTRAL_SPELLS.filter(
+                  (ns, idx) => !isNeutralSupportSpell(ns.id) && (getNeutralNodeRank(state, ns.id) >= 1 || idx < 4)
+                ).map((ns) => {
+                  const rank = getNeutralNodeRank(state, ns.id);
                   const unlocked = rank >= 1;
                   const armed = isSlotArmed(ns.id);
-                  const liveNsCost = getLiveCastManaCost(cls, ns.id, state.level, classInfo.rank);
-                  const canCast = unlocked && (armed || canAddSlot(liveNsCost));
+                  const liveNsCost = getLiveCastManaCost(cls, ns.id, state.level, classInfo.rank, state.activeNeutralKeystone);
+                  const canCast =
+                    unlocked &&
+                    (armed || canAddSlot(state.activeNeutralKeystone === 'blood_pact' ? 0 : liveNsCost));
                   return (
                     <div
                       key={ns.id}
@@ -1250,8 +1426,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
                     >
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 12, fontWeight: 700, color: unlocked ? '#38bdf8' : 'var(--text-muted)' }}>
-                            ⚡ {lang === 'en' ? ns.enName : ns.thName}
+                          <span style={{ fontSize: 12, fontWeight: 700, color: unlocked ? ns.accent : 'var(--text-muted)' }}>
+                            {ns.emoji} {lang === 'en' ? ns.enName : ns.thName}
                           </span>
                           <span
                             style={{
@@ -1263,21 +1439,11 @@ export const FocusView: React.FC<FocusViewProps> = ({
                               color: unlocked ? '#7dd3fc' : 'var(--text-muted)',
                             }}
                           >
-                            {unlocked ? `Lv.${rank}` : tx(lang, 'Skill Tree', 'Skill Tree')}
+                            {unlocked ? `${ns.manaCost} MP` : tx(lang, 'Skill Tree', 'Skill Tree')}
                           </span>
                         </div>
                         <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>
-                          {(() => {
-                            const rIdx = Math.max(0, Math.min(2, (rank || 1) - 1));
-                            const dmgPct = Math.round(ns.dmgMultByRank[rIdx] * 100);
-                            const flat = ns.flatDmgByRank[rIdx];
-                            const critPct = Math.round(ns.critByRank[rIdx] * 100);
-                            const xpPct = Math.round(ns.xpMultByRank[rIdx] * 100);
-                            const parts = [`+${dmgPct}% DMG`, `+${flat} DMG`];
-                            if (critPct > 0) parts.push(`+${critPct}% Crit`);
-                            if (xpPct > 0) parts.push(`+${xpPct}% XP`);
-                            return parts.join(' · ');
-                          })()}
+                          {lang === 'en' ? ns.enEffect : ns.thEffect}
                         </div>
                       </div>
                       <button

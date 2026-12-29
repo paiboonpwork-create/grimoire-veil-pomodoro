@@ -1,15 +1,24 @@
 import React, { useMemo, useState } from 'react';
 import { TALENTS } from '../data/gameData';
+import { getNeutralTreeSpentPoints, NEUTRAL_SKILL_TREE } from '../data/neutralSkillTreeData';
 import { getTotalSpentSkillPoints, isTalentUnlocked } from '../engine/gameLogic';
 import { localizeTalent, tx } from '../i18n/translations';
-import type { AppLanguage, GameState, TalentBranchId, TalentDef, TalentId } from '../types/game';
+import type { AppLanguage, GameState, NeutralKeystoneId, SpellSlot, TalentBranchId, TalentDef, TalentId } from '../types/game';
 import { Icon } from './Icon';
+import { NeutralSkillTreeView } from './NeutralSkillTreeView';
 
 interface SkillTreePanelProps {
   state: GameState;
   lang: AppLanguage;
   onUpgradeTalent: (id: TalentId) => void;
   onResetTalents: () => void;
+  onUpgradeNeutralNode: (nodeId: string) => void;
+  onToggleNeutralKeystone: (keystoneId: NeutralKeystoneId) => void;
+  onResetNeutralTree: () => void;
+  onSelectSpellSlot: (slot: SpellSlot) => void;
+  onToggleSupportSlot: (slot: import('../types/game').NeutralSpellId) => void;
+  onCycleSpellGambit: (slot: SpellSlot) => void;
+  timerRunning: boolean;
 }
 
 const BRANCH_META: Record<
@@ -82,7 +91,15 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
   lang,
   onUpgradeTalent,
   onResetTalents,
+  onUpgradeNeutralNode,
+  onToggleNeutralKeystone,
+  onResetNeutralTree,
+  onSelectSpellSlot,
+  onToggleSupportSlot,
+  onCycleSpellGambit,
+  timerRunning,
 }) => {
+  const [treeMode, setTreeMode] = useState<'neutral' | 'arcane'>('neutral');
   const [selectedId, setSelectedId] = useState<TalentId>('arcane_power');
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -95,7 +112,13 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
   }, []);
 
   const spentSp = getTotalSpentSkillPoints(state);
-  const maxTotalSp = useMemo(() => TALENTS.reduce((s, t) => s + t.maxRank, 0), []);
+  const neutralSpent = getNeutralTreeSpentPoints(state);
+  const maxTotalSp = useMemo(
+    () =>
+      TALENTS.filter((t) => t.branch !== 'neutral').reduce((s, t) => s + t.maxRank, 0) +
+      NEUTRAL_SKILL_TREE.reduce((s, n) => s + n.maxRank, 0),
+    []
+  );
   const selected = talentById[selectedId] || TALENTS[0];
   const selectedLoc = localizeTalent(selected, lang);
   const selectedRank = state.talents[selected.id] || 0;
@@ -214,15 +237,49 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
         </div>
       </div>
 
-      {/* Visual Interactive Skill Tree Canvas */}
-      <div
-        className="surface-card"
-        style={{
-          padding: '12px 10px 14px',
-          position: 'relative',
-          overflow: 'hidden',
-        }}
-      >
+      {/* Tree Switcher: 32-Node Neutral Magic Tree vs 16-Node Arcane Skill Tree */}
+      <div className="segmented-bar" style={{ gridTemplateColumns: '1fr 1fr' }}>
+        <button
+          id="skillTreeModeNeutral"
+          onClick={() => setTreeMode('neutral')}
+          className={`segmented-btn ${treeMode === 'neutral' ? 'active' : ''}`}
+          style={{ fontSize: 11, padding: '7px 6px' }}
+        >
+          ✦ {tx(lang, `เวทย์กลาง 32 โหนด (${neutralSpent})`, `Neutral Magic 32 (${neutralSpent})`)}
+        </button>
+        <button
+          id="skillTreeModeArcane"
+          onClick={() => setTreeMode('arcane')}
+          className={`segmented-btn ${treeMode === 'arcane' ? 'active' : ''}`}
+          style={{ fontSize: 11, padding: '7px 6px' }}
+        >
+          🔥 {tx(lang, `อาร์เคน 16 โหนด (${spentSp - neutralSpent})`, `Arcane Tree 16 (${spentSp - neutralSpent})`)}
+        </button>
+      </div>
+
+      {treeMode === 'neutral' ? (
+        <NeutralSkillTreeView
+          state={state}
+          lang={lang}
+          onUpgradeNeutralNode={onUpgradeNeutralNode}
+          onToggleNeutralKeystone={onToggleNeutralKeystone}
+          onResetNeutralTree={onResetNeutralTree}
+          onSelectSpellSlot={onSelectSpellSlot}
+          onToggleSupportSlot={onToggleSupportSlot}
+          onCycleSpellGambit={onCycleSpellGambit}
+          timerRunning={timerRunning}
+        />
+      ) : (
+        <>
+          {/* Visual Interactive Skill Tree Canvas */}
+          <div
+            className="surface-card"
+            style={{
+              padding: '12px 10px 14px',
+              position: 'relative',
+              overflow: 'hidden',
+            }}
+          >
         {/* Branch Column Headers */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 8 }}>
           {COLUMNS.map((bId) => {
@@ -482,113 +539,6 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
         </div>
       </div>
 
-      {/* Universal Neutral Magic Attack Spells Strip (Usable by ALL 20 Classes) */}
-      <div
-        className="surface-card"
-        style={{
-          padding: '11px 12px',
-          borderColor: BRANCH_META.neutral.border,
-          background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.08), rgba(168, 85, 247, 0.06))',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 9 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Icon name="zap" size={13} style={{ color: BRANCH_META.neutral.color }} />
-            <span style={{ fontSize: 11, fontWeight: 800, color: BRANCH_META.neutral.color, letterSpacing: '0.04em' }}>
-              {tx(lang, '✦ เวทย์มนตร์กลาง (ทุกอาชีพใช้ได้)', '✦ NEUTRAL MAGIC (ALL CLASSES)')}
-            </span>
-          </div>
-          <span
-            className="tabular-nums"
-            style={{
-              fontSize: 9.5,
-              fontWeight: 800,
-              padding: '1px 6px',
-              borderRadius: 999,
-              background: BRANCH_META.neutral.bg,
-              border: `1px solid ${BRANCH_META.neutral.border}`,
-              color: BRANCH_META.neutral.color,
-            }}
-          >
-            {getBranchNodes('neutral').reduce((s, n) => s + (state.talents[n.id] || 0), 0)} SP
-          </span>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))', gap: 7 }}>
-          {getBranchNodes('neutral').map((node) => {
-            const rank = state.talents[node.id] || 0;
-            const unlocked = isTalentUnlocked(node, state);
-            const maxed = rank >= node.maxRank;
-            const canUp = state.skillPoints > 0 && unlocked && !maxed;
-            const isSel = selected.id === node.id;
-            const bm = BRANCH_META.neutral;
-            const loc = localizeTalent(node, lang);
-            return (
-              <button
-                key={node.id}
-                id={`skillNode_${node.id}`}
-                onClick={() => setSelectedId(node.id)}
-                style={{
-                  padding: '8px 6px',
-                  borderRadius: 12,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: 4,
-                  position: 'relative',
-                  background: rank > 0 ? bm.bg : unlocked ? 'var(--bg-inset)' : 'var(--bg-card)',
-                  border: `2px solid ${
-                    isSel
-                      ? 'var(--gold-bright)'
-                      : rank > 0
-                        ? bm.color
-                        : canUp
-                          ? bm.border
-                          : 'var(--border-subtle)'
-                  }`,
-                  color: rank > 0 ? bm.color : unlocked ? 'var(--text-main)' : 'var(--text-muted)',
-                  opacity: unlocked ? 1 : 0.52,
-                  boxShadow: isSel ? `0 0 0 2px ${bm.color}33` : undefined,
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <span style={{ fontSize: 9, fontWeight: 800, opacity: 0.75 }}>T{node.tier}</span>
-                  <Icon name={unlocked ? node.icon : 'lock'} size={14} />
-                  <span className="tabular-nums" style={{ fontSize: 9.5, fontWeight: 900 }}>
-                    {maxed ? 'MAX' : `${rank}/${node.maxRank}`}
-                  </span>
-                </div>
-                <span
-                  style={{
-                    fontSize: 9.5,
-                    fontWeight: isSel || rank > 0 ? 800 : 600,
-                    color: isSel ? 'var(--text-gold-accent)' : unlocked ? 'var(--text-main)' : 'var(--text-muted)',
-                    textAlign: 'center',
-                    lineHeight: 1.15,
-                  }}
-                >
-                  {loc.name}
-                </span>
-                {canUp && (
-                  <span
-                    style={{
-                      position: 'absolute',
-                      top: -3,
-                      right: -3,
-                      width: 9,
-                      height: 9,
-                      borderRadius: 999,
-                      background: 'var(--gold-bright)',
-                      border: '2px solid var(--bg-card)',
-                    }}
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Selected Node Inspector & Upgrade Action Card */}
       <div
         className={`surface-card ${selectedRank > 0 || selectedCanUp ? 'surface-card-gold' : ''}`}
@@ -727,7 +677,9 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
             <span>{getPrereqHint(selected)}</span>
           </div>
         )}
-      </div>
+          </div>
+        </>
+      )}
     </section>
   );
 };

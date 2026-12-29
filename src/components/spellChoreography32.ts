@@ -20,7 +20,16 @@ export type SpellChoreographyKind =
   | 'sonic_waves'
   | 'runic_hammer'
   | 'alch_flasks'
-  | 'spirit_flock';
+  | 'spirit_flock'
+  | 'shatter_beam'
+  | 'comet_barrage'
+  | 'supernova_flash'
+  | 'soul_mirror'
+  | 'aether_sanctuary'
+  | 'phoenix_veil'
+  | 'chrono_bookmark'
+  | 'chain_resonance'
+  | 'overdrive_runes';
 
 export type HeroCastMotion = 'normal' | 'levitate' | 'dash' | 'recoil';
 
@@ -61,14 +70,53 @@ export function resolveSpellChoreography(
   if (slot === 'neutral_nova') {
     return { kind: 'sonic_waves', motion: 'normal', duration: 36, impactFrame: 16, tier: 2 };
   }
+  if (slot === 'spell_shatter') {
+    return { kind: 'shatter_beam', motion: 'recoil', duration: 38, impactFrame: 15, tier: 3 };
+  }
   if (slot === 'neutral_starfall') {
     return { kind: 'meteor_rain', motion: 'levitate', duration: 42, impactFrame: 19, tier: 3 };
+  }
+  if (slot === 'comet_barrage') {
+    return { kind: 'comet_barrage', motion: 'levitate', duration: 46, impactFrame: 22, tier: 3 };
   }
   if (slot === 'neutral_prism') {
     return { kind: 'holy_pillar', motion: 'levitate', duration: 44, impactFrame: 20, tier: 3 };
   }
   if (slot === 'neutral_eclipse') {
     return { kind: 'void_singularity', motion: 'levitate', duration: 48, impactFrame: 22, tier: 4 };
+  }
+  if (slot === 'supernova_singularity') {
+    return { kind: 'supernova_flash', motion: 'levitate', duration: 54, impactFrame: 26, tier: 4 };
+  }
+  if (slot === 'aether_mend' || slot === 'panacea') {
+    return { kind: 'aether_sanctuary', motion: 'normal', duration: 36, impactFrame: 16, tier: 2 };
+  }
+  if (slot === 'mana_tap') {
+    return { kind: 'soul_mirror', motion: 'normal', duration: 34, impactFrame: 15, tier: 2 };
+  }
+  if (slot === 'arcane_barrier' || slot === 'soul_mirror') {
+    return { kind: 'soul_mirror', motion: 'normal', duration: 40, impactFrame: 16, tier: 3 };
+  }
+  if (slot === 'aether_sanctuary') {
+    return { kind: 'aether_sanctuary', motion: 'levitate', duration: 46, impactFrame: 18, tier: 3 };
+  }
+  if (slot === 'phoenix_veil') {
+    return { kind: 'phoenix_veil', motion: 'levitate', duration: 50, impactFrame: 20, tier: 4 };
+  }
+  if (slot === 'libra' || slot === 'quickstep' || slot === 'scholars_chant') {
+    return { kind: 'chrono_clock', motion: 'normal', duration: 34, impactFrame: 15, tier: 2 };
+  }
+  if (slot === 'chrono_bookmark') {
+    return { kind: 'chrono_bookmark', motion: 'levitate', duration: 44, impactFrame: 18, tier: 3 };
+  }
+  if (slot === 'chain_resonance') {
+    return { kind: 'chain_resonance', motion: 'dash', duration: 48, impactFrame: 22, tier: 3 };
+  }
+  if (slot === 'dualcast') {
+    return { kind: 'overdrive_runes', motion: 'recoil', duration: 40, impactFrame: 18, tier: 3 };
+  }
+  if (slot === 'grimoire_overdrive') {
+    return { kind: 'overdrive_runes', motion: 'levitate', duration: 52, impactFrame: 22, tier: 4 };
   }
 
   const tier: 0 | 1 | 2 | 3 | 4 =
@@ -690,6 +738,203 @@ export function drawSpellChoreography32(
         lpx(ctx, wx - 4, wy, 4, 2, cMain);
         lpx(ctx, wx, wy - 1, 4, 4, cCore);
         lpx(ctx, wx + 1, wy, 2, 2, '#ffffff');
+      }
+      break;
+    }
+
+    case 'shatter_beam': {
+      // Piercing orange-gold shatter beam + exploding crystal shield shards!
+      const beamP = Math.min(1, p / 0.42);
+      const bxEnd = ox + (tx - ox) * beamP;
+      if (p < 0.65) {
+        lpx(ctx, ox, oy - 3, Math.max(4, bxEnd - ox), 6, '#f97316');
+        lpx(ctx, ox, oy - 1, Math.max(4, bxEnd - ox), 2, '#fef08a');
+        lpx(ctx, bxEnd - 3, oy - 5, 6, 10, '#ffffff');
+      }
+      if (p >= 0.36) {
+        const sp = (p - 0.36) / 0.64;
+        for (let s = 0; s < 10; s++) {
+          const ang = (s / 10) * Math.PI * 2 + 0.3;
+          const dist = sp * 28;
+          const sx = tx + Math.cos(ang) * dist;
+          const sy = ty - 14 + Math.sin(ang) * dist * 0.8;
+          lpx(ctx, sx, sy, 3, 3, s % 2 === 0 ? '#38bdf8' : '#fef08a');
+          lpx(ctx, sx + 1, sy + 1, 1, 1, '#ffffff');
+        }
+      }
+      break;
+    }
+
+    case 'comet_barrage': {
+      // 5 staggered falling arcane comets streaking across the 384x204 stage!
+      const comets = 5;
+      for (let i = 0; i < comets; i++) {
+        const cp = Math.max(0, Math.min(1, (p - i * 0.1) / 0.48));
+        if (cp <= 0) continue;
+        const startX = tx - 46 + i * 11;
+        const startY = -8;
+        const cx = startX + (tx - startX + (i - 2) * 5) * cp;
+        const cy = startY + (ty - 4 - startY) * cp;
+        if (cp < 0.92) {
+          // Tail
+          lpx(ctx, cx - 8, cy - 8, 5, 2, '#fb923c');
+          lpx(ctx, cx - 5, cy - 5, 4, 3, '#fde047');
+          // Comet core
+          lpx(ctx, cx - 2, cy - 2, 5, 5, '#ffffff');
+          lpx(ctx, cx - 3, cy - 1, 7, 3, '#38bdf8');
+        } else {
+          // Impact flare
+          const r = Math.round((cp - 0.85) * 70);
+          lpx(ctx, cx - r, ty - 2, r * 2, 2, '#fef08a');
+          lpx(ctx, cx - 2, ty - 8, 4, 6, '#fb923c');
+        }
+      }
+      break;
+    }
+
+    case 'supernova_flash': {
+      // Imploding star core -> full-stage white-gold flash burst!
+      if (p < 0.42) {
+        const r = Math.max(2, Math.round((1 - p / 0.42) * 20));
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * Math.PI * 2 + tick * 0.25;
+          lpx(ctx, tx + Math.cos(ang) * r, ty - 14 + Math.sin(ang) * r, 3, 3, '#fbbf24');
+        }
+        lpx(ctx, tx - 3, ty - 17, 6, 6, '#ffffff');
+      } else {
+        const ep = (p - 0.42) / 0.58;
+        // Full-stage white-gold flash overlay
+        if (ep < 0.35) {
+          ctx.save();
+          ctx.globalAlpha = (1 - ep / 0.35) * 0.72;
+          ctx.fillStyle = '#fffbeb';
+          ctx.fillRect(0, 0, 384, 204);
+          ctx.restore();
+        }
+        const waveR = Math.round(ep * 48);
+        for (let i = 0; i < 16; i++) {
+          const ang = (i / 16) * Math.PI * 2;
+          const rx = tx + Math.cos(ang) * waveR;
+          const ry = ty - 14 + Math.sin(ang) * waveR * 0.65;
+          lpx(ctx, rx - 1, ry - 1, 3, 3, i % 2 === 0 ? '#fef08a' : '#f59e0b');
+        }
+        lpx(ctx, tx - 4, 0, 8, ty, ep < 0.5 ? '#ffffff' : '#fbbf24');
+      }
+      break;
+    }
+
+    case 'soul_mirror': {
+      // Shimmering hexagonal prismatic mirror barrier in front of the hero!
+      const mx = ox + 10;
+      const my = oy - 6;
+      const pulse = Math.sin(tick * 0.35) * 2;
+      lpx(ctx, mx - 2, my - 12, 4, 24, '#10b981');
+      lpx(ctx, mx - 1, my - 10, 2, 20, '#a7f3d0');
+      lpx(ctx, mx - 4, my - 7, 8, 2, '#6ee7b7');
+      lpx(ctx, mx - 4, my + 5, 8, 2, '#6ee7b7');
+      // Orbiting mana reflection motes
+      for (let i = 0; i < 5; i++) {
+        const a = tick * 0.22 + i * 1.25;
+        lpx(ctx, mx + Math.cos(a) * (7 + pulse), my + Math.sin(a) * 11, 2, 2, i % 2 === 0 ? '#38bdf8' : '#ffffff');
+      }
+      break;
+    }
+
+    case 'aether_sanctuary': {
+      // Glowing emerald-cyan ground magic circle pulsing under Hero & Party!
+      const cx = ox - 4;
+      const cy = FLOOR_Y_32 + 1;
+      const rad = Math.min(28, Math.round(p * 54));
+      lpx(ctx, cx - rad, cy, rad * 2, 2, '#10b981');
+      lpx(ctx, cx - Math.round(rad * 0.72), cy - 1, Math.round(rad * 1.44), 1, '#6ee7b7');
+      lpx(ctx, cx - Math.round(rad * 0.45), cy + 1, Math.round(rad * 0.9), 1, '#38bdf8');
+      for (let i = 0; i < 8; i++) {
+        const sx = cx - rad + ((i * 9 + tick * 2) % Math.max(6, rad * 2));
+        const sy = cy - 2 - ((tick * 1.5 + i * 7) % 24);
+        lpx(ctx, sx, sy, 2, 2, i % 2 === 0 ? '#6ee7b7' : '#bae6fd');
+      }
+      break;
+    }
+
+    case 'phoenix_veil': {
+      // Golden-crimson phoenix wings unfurling behind the hero + rising embers!
+      const wingSpread = Math.min(22, Math.round(p * 42));
+      const hy = oy - 6;
+      // Left & Right pixel wings
+      for (let f = 0; f < 4; f++) {
+        const wy = hy - 8 + f * 4;
+        const wLen = Math.max(4, wingSpread - f * 3);
+        lpx(ctx, ox - 8 - wLen, wy, wLen, 2, f % 2 === 0 ? '#f59e0b' : '#ef4444');
+        lpx(ctx, ox + 4, wy, wLen, 2, f % 2 === 0 ? '#f59e0b' : '#ef4444');
+        lpx(ctx, ox - 8 - Math.round(wLen * 0.6), wy, Math.round(wLen * 0.5), 1, '#fef08a');
+        lpx(ctx, ox + 4, wy, Math.round(wLen * 0.5), 1, '#fef08a');
+      }
+      // Rising halo feathers
+      for (let i = 0; i < 6; i++) {
+        const fx = ox - 12 + i * 5;
+        const fy = hy + 8 - ((tick * 1.4 + i * 6) % 26);
+        lpx(ctx, fx, fy, 2, 2, '#fef08a');
+      }
+      break;
+    }
+
+    case 'chrono_bookmark': {
+      // Floating golden hourglass & violet-cyan rewind shimmer rings!
+      const cx = ox;
+      const cy = oy - 18;
+      // Pixel hourglass
+      lpx(ctx, cx - 5, cy - 6, 10, 2, '#fbbf24');
+      lpx(ctx, cx - 5, cy + 5, 10, 2, '#fbbf24');
+      lpx(ctx, cx - 3, cy - 4, 6, 3, '#38bdf8');
+      lpx(ctx, cx - 1, cy - 1, 2, 2, '#ffffff');
+      lpx(ctx, cx - 3, cy + 1, 6, 4, '#a78bfa');
+      // Rewind shimmer rings
+      for (let r = 0; r < 6; r++) {
+        const a = -tick * 0.3 + r * 1.05;
+        lpx(ctx, ox + Math.cos(a) * 14, oy - 4 + Math.sin(a) * 8, 2, 2, r % 2 === 0 ? '#c4b5fd' : '#fde047');
+      }
+      break;
+    }
+
+    case 'chain_resonance': {
+      // Synchronized 3-beam party all-out convergence rays!
+      const origins = [
+        { x: ox - 18, y: oy - 2, col: '#38bdf8' },
+        { x: ox, y: oy - 6, col: '#e879f9' },
+        { x: ox - 12, y: oy + 4, col: '#fbbf24' },
+      ];
+      const beamP = Math.min(1, p / 0.55);
+      for (const o of origins) {
+        const ex = o.x + (tx - o.x) * beamP;
+        const ey = o.y + (ty - 12 - o.y) * beamP;
+        for (let s = 0; s < 8; s++) {
+          const t = s / 7;
+          const sx = o.x + (ex - o.x) * t;
+          const sy = o.y + (ey - o.y) * t;
+          lpx(ctx, sx, sy, 4, 3, o.col);
+        }
+      }
+      if (p >= 0.45) {
+        const r = Math.round(((p - 0.45) / 0.55) * 24);
+        lpx(ctx, tx - r, ty - 14, r * 2, 3, '#ffffff');
+        lpx(ctx, tx - 2, ty - 14 - r, 4, r * 2, '#e879f9');
+      }
+      break;
+    }
+
+    case 'overdrive_runes': {
+      // Rotating violet-gold rune ring + rapid automatic follow-up rune bolts!
+      for (let i = 0; i < 8; i++) {
+        const a = tick * 0.28 + (i / 8) * Math.PI * 2;
+        lpx(ctx, ox + Math.cos(a) * 13, oy - 6 + Math.sin(a) * 10, 2, 2, i % 2 === 0 ? '#e879f9' : '#fbbf24');
+      }
+      for (let b = 0; b < 4; b++) {
+        const bp = Math.max(0, Math.min(1, (p - b * 0.14) / 0.45));
+        if (bp <= 0 || bp >= 1) continue;
+        const bx = ox + (tx - ox) * bp;
+        const by = oy - 6 + Math.sin(bp * Math.PI + b) * 9;
+        lpx(ctx, bx - 4, by, 6, 3, '#e879f9');
+        lpx(ctx, bx, by, 3, 2, '#fef08a');
       }
       break;
     }

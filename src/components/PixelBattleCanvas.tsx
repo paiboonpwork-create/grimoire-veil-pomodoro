@@ -103,6 +103,11 @@ interface PixelBattleCanvasProps {
   isBreak?: boolean;
   armedSpellSlot: SpellSlot;
   armedSpellSlots?: SpellSlot[];
+  armedSupportSlots?: import('../types/game').NeutralSpellId[];
+  spellGambits?: Partial<Record<SpellSlot, import('../types/game').SpellGambitRule>>;
+  neutralTreeRanks?: Record<string, number>;
+  activeNeutralKeystone?: import('../types/game').NeutralKeystoneId | null;
+  masteredClassCount?: number;
   themeMode: ThemeMode;
   reduceMotion?: boolean;
   lang?: AppLanguage;
@@ -283,6 +288,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   isBreak = false,
   armedSpellSlot,
   armedSpellSlots,
+  armedSupportSlots = [],
+  spellGambits = {},
+  neutralTreeRanks = {},
+  activeNeutralKeystone = null,
+  masteredClassCount = 0,
   themeMode,
   reduceMotion = false,
   lang = 'th',
@@ -301,7 +311,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     villageLevels?.inn || 1,
     equippedGearCount,
     heroJobLevel,
-    masteryHpBonus
+    masteryHpBonus,
+    mageClass.id,
+    activeNeutralKeystone
   );
   const initialPhase: AdventurePhase = duelMode ? 'stage_boss' : isBreak ? 'inn_rest' : timerRunning ? 'travel' : 'town_idle';
   const initZone = getSubZoneInfo32(
@@ -360,6 +372,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     isBreak,
     armedSpellSlot,
     armedSpellSlots,
+    armedSupportSlots,
+    spellGambits,
+    neutralTreeRanks,
+    activeNeutralKeystone,
+    masteredClassCount,
     themeMode,
     reduceMotion,
     lang,
@@ -395,6 +412,11 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     isBreak,
     armedSpellSlot,
     armedSpellSlots,
+    armedSupportSlots,
+    spellGambits,
+    neutralTreeRanks,
+    activeNeutralKeystone,
+    masteredClassCount,
     themeMode,
     reduceMotion,
     lang,
@@ -588,6 +610,18 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let fateGuaranteedCrits = 0;
     let phaseBlinkDodge = false;
     let phaseBlinkAtkBoost = false;
+    // 32-Node Neutral Magic Live Combat States
+    let soulMirrorActive = false;
+    let sanctuaryTurns = 0;
+    let phoenixVeilTurns = 0;
+    let overdriveTurns = 0;
+    let chronoBookmarkTurns = 0;
+    let chronoBookmarkHp = 0;
+    let chronoBookmarkMp = 0;
+    let chronoAtkBoostTurns = 0;
+    let enemyHasShieldBuff = false;
+    let manaTapCdTurns = 0;
+    let quickstepNextReady = false;
 
     let latestLogTh = '🏡 พร้อมออกเดินทางจากหมู่บ้านเมื่อเริ่มโฟกัส';
     let latestLogEn = '🏡 Ready to depart the village when Focus begins';
@@ -977,38 +1011,181 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       const manaPct = curMana / maxMp;
       const enemyHpPct = monsterHp / Math.max(1, monsterMaxHp);
 
-      const rawPool: SpellSlot[] =
+      const attackPool: SpellSlot[] =
         armedSlots && armedSlots.length > 0
           ? armedSlots.filter((s) => s !== 'none')
           : fallbackSpell !== 'none'
             ? [fallbackSpell]
             : [];
+      const supportPool: SpellSlot[] = (propsRef.current.armedSupportSlots || []).filter(Boolean);
+      const rawPool: SpellSlot[] = Array.from(new Set([...attackPool, ...supportPool]));
+      const gambitMap = propsRef.current.spellGambits || {};
 
-      // Smart Hero AI: decide whether to cast an armed spell or conserve MP with a free arcane bolt
+      // Smart Hero AI + Custom Gambit Rules
       let spell: SpellSlot = 'none';
       let liveCastCost = 0;
 
+      const nRanks = propsRef.current.neutralTreeRanks || {};
+      const activeKs = propsRef.current.activeNeutralKeystone || null;
+      const maxMana = Math.max(100, propsRef.current.heroMaxMana || 100);
+      const curMaxHpForAi = getHeroMaxHp(
+        propsRef.current.heroLevel,
+        rank,
+        propsRef.current.villageLevels?.inn || 1,
+        propsRef.current.equippedGearCount || 0,
+        propsRef.current.heroJobLevel,
+        propsRef.current.masteryHpBonus,
+        mc.id,
+        activeKs
+      );
+      const hpPctForAi = curMaxHpForAi > 0 ? heroHp / curMaxHpForAi : 1;
+
+      // Passive Aether Flow MP regen per cast turn (+3%/6%/9% Max MP)
+      const aetherFlowRank = nRanks.aether_flow || 0;
+      if (aetherFlowRank > 0) {
+        const flowGain = Math.max(1, Math.round(maxMana * aetherFlowRank * 0.03));
+        liveManaTracker = Math.min(maxMana, liveManaTracker + flowGain);
+      }
+
+      // Tick Aether Sanctuary ground circle (+10% HP & +10% MP per turn)
+      if (sanctuaryTurns > 0) {
+        sanctuaryTurns -= 1;
+        heroHp = Math.min(curMaxHpForAi, heroHp + Math.round(curMaxHpForAi * 0.1));
+        liveManaTracker = Math.min(maxMana, liveManaTracker + Math.round(maxMana * 0.1));
+      }
+
+      // Tick Chrono Bookmark rewind (after 3 turns restore higher HP/MP + grant +25% ATK)
+      if (chronoBookmarkTurns > 0) {
+        chronoBookmarkTurns -= 1;
+        if (chronoBookmarkTurns === 0) {
+          heroHp = Math.min(curMaxHpForAi, Math.max(heroHp, chronoBookmarkHp));
+          liveManaTracker = Math.min(maxMana, Math.max(liveManaTracker, chronoBookmarkMp));
+          chronoAtkBoostTurns = 3;
+          if (visibleNow) {
+            pops.push({
+              x: HERO_X - 8,
+              y: HERO_FEET_Y - 46,
+              vy: -0.5,
+              gravity: 0.015,
+              text: '⏳ REWIND +25% ATK!',
+              color: '#c4b5fd',
+              life: 38,
+              maxLife: 38,
+              isBig: true,
+            });
+          }
+        }
+      }
+
+      if (manaTapCdTurns > 0) manaTapCdTurns -= 1;
+      if (phoenixVeilTurns > 0) phoenixVeilTurns -= 1;
+      if (chronoAtkBoostTurns > 0) chronoAtkBoostTurns -= 1;
+
+      // Bosses periodically raise an arcane barrier so Spell Shatter shines
+      if (isBossFight && heroCastCount > 0 && heroCastCount % 5 === 0) {
+        enemyHasShieldBuff = true;
+      }
+
+      const canAffordSlot = (sl: SpellSlot, cost: number) => {
+        if (overdriveTurns > 0 && sl !== 'basic' && sl !== 'rank2' && sl !== 'ultimate' && sl !== 'rank3') {
+          return true; // Grimoire Overdrive: Neutral spells cost 0 MP!
+        }
+        if (curMana >= cost) return true;
+        if (activeKs === 'blood_pact' && sl !== 'basic' && sl !== 'rank2' && sl !== 'ultimate' && sl !== 'rank3') {
+          return heroHp > Math.max(20, Math.round(cost * 1.6));
+        }
+        return false;
+      };
+
       if (rawPool.length > 0) {
         const scored = rawPool
-          .map((sl) => ({ slot: sl, cost: getLiveCastManaCost(mc, sl, lvl, rank) }))
-          .filter((item) => curMana >= item.cost);
+          .map((sl) => ({
+            slot: sl,
+            rule: gambitMap[sl] || 'smart',
+            cost:
+              overdriveTurns > 0 && sl !== 'basic' && sl !== 'rank2' && sl !== 'ultimate' && sl !== 'rank3'
+                ? 0
+                : getLiveCastManaCost(mc, sl, lvl, rank, activeKs),
+          }))
+          .filter((item) => canAffordSlot(item.slot, item.cost));
 
-        if (scored.length > 0) {
+        const pickSpecific = (targetId: SpellSlot) =>
+          scored.find((x) => x.slot === targetId && x.rule === 'smart');
+
+        // 1. User-configured Explicit Gambit Rules (highest tactical priority!)
+        let smartPick: { slot: SpellSlot; cost: number; rule: string } | undefined;
+        if (hpPctForAi < 0.55) {
+          smartPick = scored.find((x) => x.rule === 'hp_low');
+        }
+        if (!smartPick && manaPct < 0.35) {
+          smartPick = scored.find((x) => x.rule === 'mp_low' && (x.slot !== 'mana_tap' || manaTapCdTurns <= 0));
+        }
+        if (!smartPick && enemyHpPct <= 0.3) {
+          smartPick = scored.find((x) => x.rule === 'execute');
+        }
+        if (!smartPick && enemyHpPct >= 0.92) {
+          smartPick = scored.find((x) => x.rule === 'opener');
+        }
+
+        // 2. Built-in Smart AI Priority (for spells set to 'smart')
+        if (!smartPick && manaPct < 0.3 && manaTapCdTurns <= 0) {
+          smartPick = pickSpecific('mana_tap');
+        }
+        if (!smartPick && hpPctForAi < 0.55) {
+          smartPick = pickSpecific('aether_mend') || pickSpecific('panacea');
+        }
+        if (!smartPick && isBossFight && phoenixVeilTurns <= 0 && hpPctForAi < 0.72) {
+          smartPick = pickSpecific('phoenix_veil');
+        }
+        if (!smartPick && enemyHpPct <= 0.3) {
+          smartPick = pickSpecific('supernova_singularity');
+        }
+        if (!smartPick && enemyVulnBonus < 0.12) {
+          smartPick = pickSpecific('libra');
+        }
+        if (!smartPick && enemyHasShieldBuff) {
+          smartPick = pickSpecific('spell_shatter');
+        }
+        if (!smartPick && isBossFight && !soulMirrorActive && hpPctForAi < 0.8) {
+          smartPick = pickSpecific('soul_mirror');
+        }
+        if (!smartPick && heroShieldHp <= 0 && hpPctForAi < 0.8) {
+          smartPick = pickSpecific('arcane_barrier');
+        }
+        if (!smartPick && isBossFight && sanctuaryTurns <= 0 && (hpPctForAi < 0.85 || manaPct < 0.6)) {
+          smartPick = pickSpecific('aether_sanctuary');
+        }
+        if (!smartPick && isBossFight && overdriveTurns <= 0 && enemyHpPct >= 0.45) {
+          smartPick = pickSpecific('grimoire_overdrive');
+        }
+
+        // 3. Rotation Pool (exclude conditional-only Gambits whose conditions aren't met!)
+        const rotationPool = scored.filter((x) => {
+          if (x.rule === 'hp_low' || x.rule === 'mp_low' || x.rule === 'execute' || x.rule === 'opener') return false;
+          if (x.rule === 'boss_only' && !isBossFight) return false;
+          // Don't waste pure heal/mana-tap in normal rotation when full
+          if (x.rule === 'smart' && (x.slot === 'mana_tap' || x.slot === 'aether_mend' || x.slot === 'panacea')) {
+            return false;
+          }
+          return true;
+        });
+
+        if (smartPick) {
+          spell = smartPick.slot;
+          liveCastCost = smartPick.cost;
+        } else if (rotationPool.length > 0) {
           if (isBossFight) {
-            // Against Stage / Raid / Tower Boss: unleash armed spells smartly!
-            if (manaPct >= 0.3) {
-              const pick = scored[castRotationIdx % scored.length];
+            if (manaPct >= 0.3 || overdriveTurns > 0 || activeKs === 'blood_pact') {
+              const pick = rotationPool[castRotationIdx % rotationPool.length];
               spell = pick.slot;
               liveCastCost = pick.cost;
               castRotationIdx += 1;
             } else {
-              // Low MP (<30%): prefer cheapest armed spell to sustain DPS
-              const cheapest = [...scored].sort((a, b) => a.cost - b.cost)[0];
+              const cheapest = [...rotationPool].sort((a, b) => a.cost - b.cost)[0];
               spell = cheapest.slot;
               liveCastCost = cheapest.cost;
             }
           } else {
-            // Against wandering skirmish monsters: conserve MP for the Boss!
             skirmishCastTurn += 1;
             const isToughAmbush =
               monsterSpriteId.startsWith('elite_') ||
@@ -1016,14 +1193,13 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               monsterSpriteId.includes('_mb') ||
               monsterSpriteId.includes('_e1');
 
-            // Never waste MP finishing off an almost-dead regular mob (<35% HP)
             if (enemyHpPct >= 0.35 && (skirmishCastTurn % 2 === 0 || isToughAmbush)) {
               const allowed = isToughAmbush
                 ? manaPct >= 0.5
-                  ? scored
-                  : scored.filter((x) => x.cost <= 15)
+                  ? rotationPool
+                  : rotationPool.filter((x) => x.cost <= 15)
                 : manaPct >= 0.45
-                  ? scored.filter((x) => x.cost <= 15)
+                  ? rotationPool.filter((x) => x.cost <= 15)
                   : [];
 
               if (allowed.length > 0) {
@@ -1037,33 +1213,52 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         }
       }
 
-      // Immediately deduct live per-cast MP when casting an armed spell!
+      // Immediately deduct live per-cast MP (or HP via Blood Pact keystone!)
+      const isNeutralCast =
+        spell !== 'none' && spell !== 'basic' && spell !== 'rank2' && spell !== 'ultimate' && spell !== 'rank3';
       if (spell !== 'none' && liveCastCost > 0) {
-        liveManaTracker = Math.max(0, liveManaTracker - liveCastCost);
-        if (visibleNow) {
-          pops.push({
-            x: HERO_X - 10,
-            y: HERO_FEET_Y - 42,
-            vy: -0.42,
-            gravity: 0.01,
-            text: `-${liveCastCost} MP`,
-            color: '#38bdf8',
-            life: 34,
-            maxLife: 34,
-          });
-        }
-        if (rewardCb) {
-          rewardCb({
-            kind: 'spell_cast_mana',
-            xp: 0,
-            shards: 0,
-            runeStones: 0,
-            bossChipDmg: 0,
-            manaCost: liveCastCost,
-            monsterNameTh,
-            monsterNameEn,
-            won: true,
-          });
+        if (liveManaTracker >= liveCastCost) {
+          liveManaTracker = Math.max(0, liveManaTracker - liveCastCost);
+          if (visibleNow) {
+            pops.push({
+              x: HERO_X - 10,
+              y: HERO_FEET_Y - 42,
+              vy: -0.42,
+              gravity: 0.01,
+              text: `-${liveCastCost} MP`,
+              color: '#38bdf8',
+              life: 34,
+              maxLife: 34,
+            });
+          }
+          if (rewardCb) {
+            rewardCb({
+              kind: 'spell_cast_mana',
+              xp: 0,
+              shards: 0,
+              runeStones: 0,
+              bossChipDmg: 0,
+              manaCost: liveCastCost,
+              monsterNameTh,
+              monsterNameEn,
+              won: true,
+            });
+          }
+        } else if (isNeutralCast && activeKs === 'blood_pact') {
+          const hpCost = Math.max(6, Math.round(liveCastCost * 1.1));
+          heroHp = Math.max(1, heroHp - hpCost);
+          if (visibleNow) {
+            pops.push({
+              x: HERO_X - 10,
+              y: HERO_FEET_Y - 42,
+              vy: -0.42,
+              gravity: 0.01,
+              text: `🩸 -${hpCost} HP`,
+              color: '#f43f5e',
+              life: 34,
+              maxLife: 34,
+            });
+          }
         }
       }
 
@@ -1072,38 +1267,131 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       castAnimFrames = Math.max(22, choreo.duration - 4);
 
       const tierMult =
-        spell === 'rank3' || spell === 'neutral_eclipse'
-          ? 1.65
-          : spell === 'ultimate' || spell === 'neutral_starfall' || spell === 'neutral_prism'
-            ? 1.44
-            : spell === 'rank2' || spell === 'neutral_nova'
-              ? 1.24
+        spell === 'rank3' || spell === 'neutral_eclipse' || spell === 'supernova_singularity'
+          ? 1.75
+          : spell === 'ultimate' ||
+              spell === 'neutral_starfall' ||
+              spell === 'neutral_prism' ||
+              spell === 'comet_barrage' ||
+              spell === 'chain_resonance' ||
+              spell === 'grimoire_overdrive'
+            ? 1.48
+            : spell === 'rank2' || spell === 'neutral_nova' || spell === 'spell_shatter' || spell === 'dualcast'
+              ? 1.28
               : spell === 'basic' || spell === 'neutral_bolt'
-                ? 1.12
+                ? 1.14
                 : 1.0;
       const critChance =
-        spell === 'rank3' || spell === 'neutral_eclipse'
+        spell === 'rank3' || spell === 'neutral_eclipse' || spell === 'supernova_singularity'
           ? 0.62
-          : spell === 'ultimate' || spell === 'neutral_starfall' || spell === 'neutral_prism'
-            ? 0.45
-            : spell === 'rank2' || spell === 'neutral_nova'
-              ? 0.34
+          : spell === 'ultimate' || spell === 'neutral_starfall' || spell === 'neutral_prism' || spell === 'comet_barrage'
+            ? 0.48
+            : spell === 'rank2' || spell === 'neutral_nova' || spell === 'chain_resonance'
+              ? 0.36
               : 0.2 + rank * 0.05;
       heroCastCount += 1;
-      const curMaxHp = getHeroMaxHp(
-        propsRef.current.heroLevel,
-        rank,
-        propsRef.current.villageLevels?.inn || 1,
-        propsRef.current.equippedGearCount || 0,
-        propsRef.current.heroJobLevel,
-        propsRef.current.masteryHpBonus,
-        mc.id
-      );
+      const curMaxHp = curMaxHpForAi;
       const curTotSec = propsRef.current.totalSeconds;
       const curRemSec = propsRef.current.remainingSeconds;
       let effCritChance = critChance;
-      let extraMult = 1.0 + enemyVulnBonus;
+      let extraMult = 1.0 + enemyVulnBonus + (chronoAtkBoostTurns > 0 ? 0.25 : 0);
       let extraFlat = 0;
+
+      // Apply Neutral Magic Passive & Keystone Multipliers
+      if (isNeutralCast) {
+        extraMult += (nRanks.spell_piercing || 0) * 0.06;
+        if ((nRanks.chromatic_convergence || 0) >= 1) {
+          const uniq = new Set<string>([mc.id, ...(propsRef.current.partyAllies || []).map((a) => a.classId)]);
+          extraMult += Math.min(0.3, uniq.size * 0.1);
+        }
+        if (activeKs === 'overload') extraMult += 0.45;
+        else if (activeKs === 'polymath') {
+          extraMult += Math.min(0.4, (propsRef.current.masteredClassCount || 0) * 0.04);
+        }
+      }
+
+      // Trigger Tactical Ward bridge (-1t CD to allies on Heal/Shield)
+      const triggerTacticalWard = () => {
+        if ((nRanks.tactical_ward || 0) >= 1) {
+          allyCooldowns[0] = Math.max(8, allyCooldowns[0] - 24);
+          allyCooldowns[1] = Math.max(8, allyCooldowns[1] - 24);
+        }
+      };
+
+      // 32-Node Neutral Magic Active Spell Mechanics
+      if (spell === 'spell_shatter') {
+        if (enemyHasShieldBuff) {
+          enemyHasShieldBuff = false;
+          extraMult += 1.0; // +100% shatter bonus DMG
+          const mpRef = Math.max(4, Math.round(liveCastCost * 0.4));
+          liveManaTracker = Math.min(maxMana, liveManaTracker + mpRef);
+          if (visibleNow) {
+            pops.push({ x: monsterX - 10, y: 24, vy: -0.6, gravity: 0.02, text: 'SHATTER! +100%', color: '#fb923c', life: 36, maxLife: 36, isBig: true });
+          }
+        }
+      } else if (spell === 'comet_barrage') {
+        const allyCount = (propsRef.current.partyAllies || []).length;
+        const minHits = allyCount >= 2 ? 4 : 3;
+        const hits = minHits + Math.floor(Math.random() * (7 - minHits));
+        let cometMult = 0;
+        for (let h = 0; h < hits; h++) {
+          cometMult += Math.random() < effCritChance ? 0.42 : 0.28;
+        }
+        extraMult *= Math.max(1.1, cometMult);
+      } else if (spell === 'supernova_singularity') {
+        extraMult *= 1.85; // 340% armor-piercing feel
+        if (enemyHpPct < 0.3) extraMult += 0.5; // +50% execute bonus
+      } else if (spell === 'aether_mend') {
+        heroHp = Math.min(curMaxHp, heroHp + Math.round(curMaxHp * 0.2));
+        triggerTacticalWard();
+      } else if (spell === 'mana_tap') {
+        liveManaTracker = Math.min(maxMana, liveManaTracker + Math.round(maxMana * 0.25));
+        manaTapCdTurns = 3;
+      } else if (spell === 'arcane_barrier') {
+        heroShieldHp = Math.max(heroShieldHp, Math.round(curMaxHp * 0.18));
+        triggerTacticalWard();
+      } else if (spell === 'soul_mirror') {
+        soulMirrorActive = true;
+        triggerTacticalWard();
+      } else if (spell === 'aether_sanctuary') {
+        sanctuaryTurns = 3;
+        heroHp = Math.min(curMaxHp, heroHp + Math.round(curMaxHp * 0.1));
+        triggerTacticalWard();
+      } else if (spell === 'panacea') {
+        heroHp = Math.min(curMaxHp, heroHp + Math.round(curMaxHp * 0.2));
+        triggerTacticalWard();
+      } else if (spell === 'phoenix_veil') {
+        phoenixVeilTurns = 4;
+        triggerTacticalWard();
+      } else if (spell === 'libra') {
+        enemyVulnBonus = Math.min(0.35, Math.max(enemyVulnBonus, 0.15));
+      } else if (spell === 'quickstep') {
+        quickstepNextReady = true;
+        allyCooldowns[0] = Math.max(8, allyCooldowns[0] - 18);
+        allyCooldowns[1] = Math.max(8, allyCooldowns[1] - 18);
+      } else if (spell === 'chrono_bookmark') {
+        chronoBookmarkTurns = 3;
+        chronoBookmarkHp = heroHp;
+        chronoBookmarkMp = liveManaTracker;
+      } else if (spell === 'chain_resonance') {
+        const allyCount = (propsRef.current.partyAllies || []).length;
+        extraMult += allyCount * 0.25;
+        allyCooldowns[0] = 6;
+        allyCooldowns[1] = 10;
+      } else if (spell === 'dualcast') {
+        extraMult *= 1.55;
+      } else if (spell === 'grimoire_overdrive') {
+        overdriveTurns = 3;
+      }
+
+      if (overdriveTurns > 0 && isNeutralCast) {
+        extraMult += 0.4; // +40% automatic rune follow-up strike!
+        if (spell !== 'grimoire_overdrive') overdriveTurns = Math.max(0, overdriveTurns - 1);
+      }
+      if (quickstepNextReady && spell !== 'quickstep') {
+        quickstepNextReady = false;
+        attackCooldown = Math.max(18, Math.round(attackCooldown * 0.72));
+      }
 
       // Classes 21-30 live combat mechanics
       if (mc.id === 'inkmage') {
@@ -1216,6 +1504,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         }
       }
 
+      // Spell Echo passive (+6%/12%/18% chance to auto-recast Neutral spell for 0 MP)
+      const echoChance = (nRanks.spell_echo || 0) * 0.06;
+      if (isNeutralCast && echoChance > 0 && Math.random() < echoChance) {
+        extraMult *= 1.45;
+      }
+
       const crit = Math.random() < Math.min(1, effCritChance);
       if (mc.id === 'fatemage') {
         fateNonCritStacks = crit ? 0 : Math.min(6, fateNonCritStacks + 1);
@@ -1225,6 +1519,14 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         10,
         Math.round(atk * (0.42 + Math.random() * 0.22) * tierMult * extraMult * (crit ? critMult : 1)) + extraFlat
       );
+
+      // Siphon Nova cross-branch bridge: Neutral spells leech 10% HP & restore 5% MP on Crit!
+      if (isNeutralCast && (nRanks.siphon_nova || 0) >= 1) {
+        heroHp = Math.min(curMaxHp, heroHp + Math.max(3, Math.round(baseDmg * 0.1)));
+        if (crit) {
+          liveManaTracker = Math.min(maxMana, liveManaTracker + Math.max(3, Math.round(maxMana * 0.05)));
+        }
+      }
 
       let bannerText: string | undefined;
       let castColor = pal.magic;
@@ -1246,11 +1548,21 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           castColor = '#c084fc';
           castCoreColor = '#f5f3ff';
           castAccentColor = '#a855f7';
+        } else if (spell === 'spell_shatter') {
+          bannerText = '💥 SPELL SHATTER!';
+          castColor = '#f97316';
+          castCoreColor = '#fef08a';
+          castAccentColor = '#38bdf8';
         } else if (spell === 'neutral_starfall') {
           bannerText = '★ STARFALL SINGULARITY!';
           castColor = '#fbbf24';
           castCoreColor = '#fef9c3';
           castAccentColor = '#f59e0b';
+        } else if (spell === 'comet_barrage') {
+          bannerText = '☄️ COMET BARRAGE!';
+          castColor = '#fb923c';
+          castCoreColor = '#fef08a';
+          castAccentColor = '#38bdf8';
         } else if (spell === 'neutral_prism') {
           bannerText = '✦ PRISMATIC PILLAR!';
           castColor = '#2dd4bf';
@@ -1261,6 +1573,62 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           castColor = '#e879f9';
           castCoreColor = '#fdf4ff';
           castAccentColor = '#fbbf24';
+        } else if (spell === 'supernova_singularity') {
+          bannerText = '🌟 SUPERNOVA SINGULARITY!';
+          castColor = '#fbbf24';
+          castCoreColor = '#ffffff';
+          castAccentColor = '#f59e0b';
+        } else if (spell === 'aether_mend' || spell === 'panacea') {
+          bannerText = spell === 'panacea' ? '🧪 PANACEA!' : '💚 AETHER MEND';
+          castColor = '#34d399';
+          castCoreColor = '#d1fae5';
+          castAccentColor = '#10b981';
+        } else if (spell === 'mana_tap') {
+          bannerText = '💧 MANA TAP +25% MP';
+          castColor = '#38bdf8';
+          castCoreColor = '#e0f2fe';
+          castAccentColor = '#0ea5e9';
+        } else if (spell === 'arcane_barrier' || spell === 'soul_mirror') {
+          bannerText = spell === 'soul_mirror' ? '🪞 SOUL MIRROR!' : '🛡️ ARCANE BARRIER';
+          castColor = '#10b981';
+          castCoreColor = '#a7f3d0';
+          castAccentColor = '#38bdf8';
+        } else if (spell === 'aether_sanctuary') {
+          bannerText = '🔮 AETHER SANCTUARY!';
+          castColor = '#10b981';
+          castCoreColor = '#6ee7b7';
+          castAccentColor = '#38bdf8';
+        } else if (spell === 'phoenix_veil') {
+          bannerText = '🔥 PHOENIX VEIL!';
+          castColor = '#f59e0b';
+          castCoreColor = '#fef08a';
+          castAccentColor = '#ef4444';
+        } else if (spell === 'libra' || spell === 'quickstep' || spell === 'scholars_chant') {
+          bannerText =
+            spell === 'libra' ? '👁️ LIBRA (+15% VULN)' : spell === 'quickstep' ? '💨 QUICKSTEP' : '📜 SCHOLARS CHANT';
+          castColor = '#a78bfa';
+          castCoreColor = '#ede9fe';
+          castAccentColor = '#8b5cf6';
+        } else if (spell === 'chrono_bookmark') {
+          bannerText = '⏳ CHRONO BOOKMARK!';
+          castColor = '#8b5cf6';
+          castCoreColor = '#fef08a';
+          castAccentColor = '#38bdf8';
+        } else if (spell === 'chain_resonance') {
+          bannerText = '🔗 CHAIN RESONANCE!';
+          castColor = '#e879f9';
+          castCoreColor = '#ffffff';
+          castAccentColor = '#38bdf8';
+        } else if (spell === 'dualcast') {
+          bannerText = '⚡ DUALCAST!';
+          castColor = '#a78bfa';
+          castCoreColor = '#ffffff';
+          castAccentColor = '#38bdf8';
+        } else if (spell === 'grimoire_overdrive') {
+          bannerText = '📖 GRIMOIRE OVERDRIVE!';
+          castColor = '#e879f9';
+          castCoreColor = '#fef08a';
+          castAccentColor = '#a855f7';
         }
       }
 
@@ -2231,8 +2599,36 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 else if (hpRatio <= 0.7) incomingDmg = Math.max(1, Math.round(incomingDmg * 0.85));
               }
 
-              // Absorb with HP Shield (Shadow Architect / Empath Mage)
-              if (heroShieldHp > 0) {
+              // Aether Sanctuary: -20% incoming DMG while ground circle is active
+              if (sanctuaryTurns > 0) {
+                incomingDmg = Math.max(1, Math.round(incomingDmg * 0.8));
+              }
+
+              // Soul Mirror: nullify boss's next attack to 0 DMG & convert 50% into party MP & Shield!
+              if (soulMirrorActive && incomingDmg > 0) {
+                soulMirrorActive = false;
+                const converted = Math.max(6, Math.round(incomingDmg * 0.5));
+                heroShieldHp += converted;
+                liveManaTracker = Math.min(propsRef.current.heroMaxMana || 100, liveManaTracker + converted);
+                incomingDmg = 0;
+                shieldFlash = 18;
+                if (visible) {
+                  pops.push({
+                    x: HERO_X - 6,
+                    y: HERO_FEET_Y - 40,
+                    vy: -0.65,
+                    gravity: 0.02,
+                    text: `🪞 MIRROR +${converted} MP/SHD`,
+                    color: '#6ee7b7',
+                    life: 38,
+                    maxLife: 38,
+                    isBig: true,
+                  });
+                }
+              }
+
+              // Absorb with HP Shield (Shadow Architect / Empath Mage / Arcane Barrier / Soul Mirror)
+              if (heroShieldHp > 0 && incomingDmg > 0) {
                 const absorbed = Math.min(heroShieldHp, incomingDmg);
                 heroShieldHp -= absorbed;
                 incomingDmg -= absorbed;
@@ -2251,6 +2647,25 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               heroHitFlash = p.heavyShake ? 16 : 12;
               triggerGameFeel(p.heavyShake ? 'large' : 'small');
               heroHp = Math.max(0, heroHp - incomingDmg);
+
+              // Phoenix Veil Auto-Revive (Reraise at 40% HP on fatal blow!)
+              if (heroHp <= 0 && phoenixVeilTurns > 0) {
+                phoenixVeilTurns = 0;
+                heroHp = Math.max(10, Math.round(maxHp * 0.4));
+                if (visible) {
+                  pops.push({
+                    x: HERO_X - 8,
+                    y: HERO_FEET_Y - 44,
+                    vy: -0.6,
+                    gravity: 0.015,
+                    text: '🔥 PHOENIX REVIVE +40%!',
+                    color: '#fde047',
+                    life: 44,
+                    maxLife: 44,
+                    isBig: true,
+                  });
+                }
+              }
               if (p.slowHeroTicks && !(mc.id === 'apocalypse' && rank >= 3)) {
                 attackCooldown += p.slowHeroTicks;
               }
