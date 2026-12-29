@@ -766,3 +766,104 @@ input[type='range'].gold-slider::-webkit-slider-thumb {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
   cursor: pointer;
 }
+
+/* =========================================================================
+   Responsive Grids & Foldable / Tablet Full-Screen Layout
+   ========================================================================= */
+.class-roster-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.armory-item-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.armory-potion-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.armory-loadout-grid {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+
+@media (max-width: 359px) {
+  .armory-item-grid {
+    grid-template-columns: 1fr;
+  }
+  .armory-loadout-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Unfolded Foldables (Galaxy Z Fold 5 ~670-740px) & Compact Tablets */
+@media (min-width: 600px) {
+  .app-container {
+    max-width: 780px;
+    padding-left: 22px;
+    padding-right: 22px;
+  }
+
+  .bottom-nav-inner {
+    max-width: 780px;
+    padding: 8px 14px 9px;
+  }
+
+  .modal-panel {
+    max-width: 660px;
+  }
+
+  .class-roster-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .armory-item-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .armory-potion-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .armory-loadout-grid {
+    grid-template-columns: 148px minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+
+/* Full Tablets & Desktop Viewports */
+@media (min-width: 960px) {
+  .app-container {
+    max-width: 960px;
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+
+  .bottom-nav-inner {
+    max-width: 960px;
+  }
+
+  .modal-panel {
+    max-width: 760px;
+  }
+
+  .class-roster-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .armory-item-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+

@@ -11,7 +11,9 @@ import { getActiveThemedSetBonus, getClassDisplayInfo, getEquippedItems, isItemU
 import { localizeArmoryItem, localizePotion, tExpansion, tx } from '../i18n/translations';
 import type { AppLanguage, ArmoryItem, GameState, ItemSlot, MageClassId, PetId, PotionId, TalentId } from '../types/game';
 import { JobPartyPanel, PetsPanel } from './ExpansionPanels';
+import { HeroSprite32Avatar } from './HeroSprite32Avatar';
 import { Icon } from './Icon';
+import { RpgItemIcon } from './RpgItemIcon';
 import { SkillTreePanel } from './SkillTreePanel';
 
 interface ArmoryViewProps {
@@ -261,89 +263,200 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
       {/* GEAR TAB */}
       {subTab === 'gear' && (
         <>
-          {/* Compact Equipped Loadout Card */}
-          <section className={`surface-card ${hasFullSet ? 'surface-card-gold' : ''}`} style={{ padding: '11px 12px', display: 'flex', flexDirection: 'column', gap: 9 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <img
-                src={cls.image}
-                alt={cls.name}
-                style={{ width: 42, height: 42, borderRadius: 11, objectFit: 'cover', border: '1.5px solid var(--border-gold)', flexShrink: 0 }}
-              />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, fontSize: 11.5, fontWeight: 800 }}>
-                  <span style={{ color: 'var(--text-gold-accent)' }}>+{totalXpBonus}% XP</span>
-                  <span style={{ color: 'var(--text-crimson-accent)' }}>+{totalDmgBonus}% {tx(lang, 'ดาเมจ', 'DMG')}</span>
-                  <span style={{ color: 'var(--text-sky-accent)' }}>+{totalShardBonus}% Shards</span>
-                </div>
-                <div style={{ fontSize: 10, marginTop: 2, fontWeight: 600, color: hasFullSet ? 'var(--text-emerald-accent)' : 'var(--text-muted)' }}>
-                  {hasFullSet
-                    ? tx(lang, '✦ เซตครบ 3 ช่องทำงาน (+10% ทุกค่า)', '✦ Full 3-Slot Set Active (+10% All)')
-                    : tx(lang, `ใส่ครบ 3 ช่อง (${equippedList.length}/3) รับโบนัสเซต +10%`, `Equip 3 slots (${equippedList.length}/3) for +10% Set Bonus`)}
-                </div>
-                {activeThemedSet && (
+          {/* RPG Character Equipment Loadout Stage */}
+          <section className={`surface-card ${hasFullSet ? 'surface-card-gold' : ''}`} style={{ padding: '12px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="armory-loadout-grid">
+              {/* Left: Live Animated Hero Pedestal */}
+              <div
+                className="surface-inset"
+                style={{
+                  position: 'relative',
+                  padding: '10px 8px 9px',
+                  borderRadius: 14,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 5,
+                  background: `radial-gradient(circle at 50% 42%, ${cls.accent}28 0%, rgba(16, 18, 30, 0.92) 78%)`,
+                  borderColor: `${cls.accent}55`,
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  style={{
+                    position: 'absolute',
+                    bottom: 34,
+                    width: 68,
+                    height: 16,
+                    borderRadius: '50%',
+                    background: `radial-gradient(ellipse at center, ${cls.accent}55 0%, transparent 72%)`,
+                    pointerEvents: 'none',
+                  }}
+                />
+                <HeroSprite32Avatar
+                  classId={cls.id}
+                  rank={classInfo.rank}
+                  size={66}
+                  action="idle"
+                  auraColor={cls.accent}
+                />
+                <div style={{ textAlign: 'center', minWidth: 0, width: '100%' }}>
                   <div
+                    className="font-display"
                     style={{
-                      marginTop: 4,
-                      padding: '3px 7px',
-                      borderRadius: 8,
-                      fontSize: 9.5,
-                      fontWeight: 800,
-                      background: `${activeThemedSet.accent}22`,
-                      border: `1px solid ${activeThemedSet.accent}66`,
-                      color: activeThemedSet.accent,
-                      display: 'inline-block',
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      color: '#f8f5ee',
+                      lineHeight: 1.15,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
                     }}
                   >
-                    👑 {lang === 'en' ? activeThemedSet.enName : activeThemedSet.thName}:{' '}
-                    {lang === 'en' ? activeThemedSet.enBonus : activeThemedSet.thBonus}
+                    {cls.name}
                   </div>
-                )}
+                  <div style={{ fontSize: 9.5, fontWeight: 800, color: cls.accent, marginTop: 1 }}>
+                    Lv.{state.level} · {classInfo.rankLabel}
+                  </div>
+                </div>
+              </div>
+
+              {/* Right: 3 Visual RPG Equipment Slots */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+                {SLOT_META.map((slot) => {
+                  const eqId = state.equippedSlots[slot.id];
+                  const eqItem = ARMORY_ITEMS.find((i) => i.id === eqId) || null;
+                  const eqLoc = eqItem ? localizeArmoryItem(eqItem, lang) : null;
+                  const eqPlus = eqItem ? enhMap[eqItem.id] || 0 : 0;
+                  const eqPlusColor = eqPlus >= 8 ? '#e879f9' : eqPlus >= 5 ? '#fbbf24' : '#38bdf8';
+                  const active = slotFilter === slot.id;
+                  return (
+                    <button
+                      key={slot.id}
+                      onClick={() => setSlotFilter(active ? 'all' : slot.id)}
+                      className="surface-inset"
+                      style={{
+                        width: '100%',
+                        minWidth: 0,
+                        padding: '6px 8px',
+                        borderRadius: 12,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        textAlign: 'left',
+                        background: active ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
+                        borderColor: active ? 'var(--chip-gold-border)' : eqItem ? 'var(--border-gold)' : 'var(--border-subtle)',
+                      }}
+                    >
+                      <div style={{ position: 'relative', flexShrink: 0 }}>
+                        <RpgItemIcon item={eqItem} slot={slot.id} size={36} />
+                        {eqPlus > 0 && (
+                          <span
+                            className="tabular-nums"
+                            style={{
+                              position: 'absolute',
+                              bottom: -3,
+                              right: -4,
+                              fontSize: 8,
+                              fontWeight: 900,
+                              padding: '0 3px',
+                              borderRadius: 4,
+                              background: '#181425',
+                              color: eqPlusColor,
+                              border: `1px solid ${eqPlusColor}`,
+                            }}
+                          >
+                            +{eqPlus}
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+                          <span style={{ fontSize: 9, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)' }}>
+                            {lang === 'en' ? slot.shortEn : slot.shortTh}
+                          </span>
+                          {eqItem && (
+                            <span className={`rarity-${eqItem.rarity}`} style={{ fontSize: 8.5, fontWeight: 800 }}>
+                              {eqItem.rarity}
+                            </span>
+                          )}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                            color: eqItem ? 'var(--text-main)' : 'var(--text-muted)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            lineHeight: 1.2,
+                          }}
+                        >
+                          {eqLoc ? eqLoc.name : tx(lang, '— ยังไม่ได้ติดตั้ง —', '— Empty Slot —')}
+                        </div>
+                        {eqLoc && (
+                          <div
+                            style={{
+                              fontSize: 9.5,
+                              fontWeight: 700,
+                              color: 'var(--text-gold-accent)',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {eqLoc.bonusText}
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
-              {SLOT_META.map((slot) => {
-                const eqId = state.equippedSlots[slot.id];
-                const eqItem = ARMORY_ITEMS.find((i) => i.id === eqId) || null;
-                const eqLoc = eqItem ? localizeArmoryItem(eqItem, lang) : null;
-                const eqPlus = eqItem ? enhMap[eqItem.id] || 0 : 0;
-                const active = slotFilter === slot.id;
-                return (
-                  <button
-                    key={slot.id}
-                    onClick={() => setSlotFilter(active ? 'all' : slot.id)}
-                    className="surface-inset"
-                    style={{
-                      minWidth: 0,
-                      padding: '7px 6px',
-                      textAlign: 'center',
-                      background: active ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
-                      borderColor: active ? 'var(--chip-gold-border)' : 'var(--border-subtle)',
-                    }}
-                  >
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: eqItem ? 'var(--text-gold-accent)' : 'var(--text-muted)' }}>
-                      <Icon name={eqItem ? eqItem.icon : slot.icon} size={14} />
-                      <span style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--text-muted)' }}>
-                        {lang === 'en' ? slot.shortEn : slot.shortTh}
-                      </span>
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 10.5,
-                        fontWeight: 700,
-                        marginTop: 2,
-                        color: eqItem ? 'var(--text-main)' : 'var(--text-muted)',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {eqLoc ? `${eqLoc.name}${eqPlus > 0 ? ` +${eqPlus}` : ''}` : tx(lang, 'ว่าง', 'Empty')}
-                    </div>
-                  </button>
-                );
-              })}
+            {/* Combined Equipment Stats Bar */}
+            <div
+              className="divider-line"
+              style={{
+                paddingTop: 8,
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 6,
+              }}
+            >
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, fontSize: 11.5, fontWeight: 800 }}>
+                <span style={{ color: 'var(--text-gold-accent)' }}>+{totalXpBonus}% XP</span>
+                <span style={{ color: 'var(--text-crimson-accent)' }}>+{totalDmgBonus}% {tx(lang, 'ดาเมจ', 'DMG')}</span>
+                <span style={{ color: 'var(--text-sky-accent)' }}>+{totalShardBonus}% Shards</span>
+              </div>
+              <div style={{ fontSize: 10, fontWeight: 700, color: hasFullSet ? 'var(--text-emerald-accent)' : 'var(--text-muted)' }}>
+                {hasFullSet
+                  ? tx(lang, '✦ ครบ 3 ช่อง (+10% ทุกค่า)', '✦ 3/3 Set (+10% All)')
+                  : tx(lang, `ใส่ครบ 3 ช่อง (${equippedList.length}/3) +10%`, `Equip 3/3 (${equippedList.length}/3) +10%`)}
+              </div>
             </div>
+
+            {activeThemedSet && (
+              <div
+                style={{
+                  padding: '4px 8px',
+                  borderRadius: 9,
+                  fontSize: 10,
+                  fontWeight: 800,
+                  background: `${activeThemedSet.accent}20`,
+                  border: `1px solid ${activeThemedSet.accent}60`,
+                  color: activeThemedSet.accent,
+                  alignSelf: 'flex-start',
+                }}
+              >
+                👑 {lang === 'en' ? activeThemedSet.enName : activeThemedSet.thName}:{' '}
+                {lang === 'en' ? activeThemedSet.enBonus : activeThemedSet.thBonus}
+              </div>
+            )}
           </section>
 
           {/* Clean Ownership + Slot Filter Bar */}
@@ -407,14 +520,14 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
             </div>
           </div>
 
-          {/* Compact Item List */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-            {filteredItems.length === 0 ? (
-              <div className="surface-card" style={{ padding: 18, textAlign: 'center', fontSize: 12, color: 'var(--text-muted)' }}>
-                {tx(lang, 'ไม่มีอุปกรณ์ในหมวดตัวกรองนี้', 'No gear matches the selected filter.')}
-              </div>
-            ) : (
-              filteredItems.map((item) => {
+          {/* Compact Responsive RPG Inventory Grid (2 cols phone, 3 cols Fold 5, 4 cols tablet) */}
+          {filteredItems.length === 0 ? (
+            <div className="surface-card" style={{ padding: 18, textAlign: 'center', fontSize: 12, color: 'var(--text-muted)' }}>
+              {tx(lang, 'ไม่มีอุปกรณ์ในหมวดตัวกรองนี้', 'No gear matches the selected filter.')}
+            </div>
+          ) : (
+            <div className="armory-item-grid">
+              {filteredItems.map((item) => {
                 const owned = isOwned(item);
                 const isEq = state.equippedSlots[item.slot] === item.id;
                 const shopLevelLocked =
@@ -437,64 +550,81 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                     key={item.id}
                     className={`surface-card ${isEq ? 'surface-card-gold' : ''}`}
                     style={{
-                      padding: '9px 11px',
+                      padding: '9px 9px 8px',
                       display: 'flex',
-                      alignItems: 'center',
-                      gap: 10,
-                      opacity: owned || canBuy ? 1 : 0.78,
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: 7,
+                      opacity: owned || canBuy ? 1 : 0.8,
+                      minWidth: 0,
                     }}
                   >
-                    <div
-                      className={`surface-inset rarity-${item.rarity}`}
-                      style={{
-                        width: 40,
-                        height: 40,
-                        borderRadius: 11,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                        position: 'relative',
-                        boxShadow: plusLv >= 5 ? `0 0 10px ${plusColor}55` : undefined,
-                      }}
-                    >
-                      <Icon name={item.icon} size={19} />
-                      {plusLv > 0 && (
-                        <span
-                          className="tabular-nums"
+                    {/* Top Row: RPG Icon + Badges */}
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
+                      <div
+                        style={{
+                          position: 'relative',
+                          flexShrink: 0,
+                          borderRadius: 11,
+                          boxShadow: plusLv >= 5 ? `0 0 10px ${plusColor}55` : undefined,
+                        }}
+                      >
+                        <RpgItemIcon item={item} size={42} />
+                        {plusLv > 0 && (
+                          <span
+                            className="tabular-nums"
+                            style={{
+                              position: 'absolute',
+                              bottom: -3,
+                              right: -4,
+                              fontSize: 8.5,
+                              fontWeight: 900,
+                              padding: '0 3px',
+                              borderRadius: 5,
+                              background: '#181425',
+                              color: plusColor,
+                              border: `1px solid ${plusColor}`,
+                            }}
+                          >
+                            +{plusLv}
+                          </span>
+                        )}
+                      </div>
+
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                          <span className={`rarity-${item.rarity}`} style={{ fontSize: 8.5, fontWeight: 800 }}>
+                            {item.rarity}
+                          </span>
+                          <span style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700 }}>· {slotLabel}</span>
+                        </div>
+                        <div
+                          className="font-display"
                           style={{
-                            position: 'absolute',
-                            bottom: -4,
-                            right: -4,
-                            fontSize: 8.5,
-                            fontWeight: 900,
-                            padding: '0 3px',
-                            borderRadius: 5,
-                            background: '#181425',
-                            color: plusColor,
-                            border: `1px solid ${plusColor}`,
+                            fontSize: 13.5,
+                            fontWeight: 700,
+                            lineHeight: 1.18,
+                            marginTop: 2,
+                            display: '-webkit-box',
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden',
                           }}
                         >
-                          +{plusLv}
-                        </span>
-                      )}
+                          {itemLoc.name}
+                        </div>
+                      </div>
                     </div>
 
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                        <span className="font-display" style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.15 }}>
-                          {itemLoc.name}
-                        </span>
-                        <span className={`rarity-${item.rarity}`} style={{ fontSize: 9, fontWeight: 800 }}>
-                          {item.rarity}
-                        </span>
-                        <span style={{ fontSize: 9.5, color: 'var(--text-muted)', fontWeight: 600 }}>· {slotLabel}</span>
+                    {/* Middle: Source / Set tags + Bonus */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
                         {item.source === 'expedition' && (
                           <span
                             style={{
-                              fontSize: 8.5,
+                              fontSize: 8,
                               fontWeight: 800,
-                              padding: '0 5px',
+                              padding: '1px 5px',
                               borderRadius: 999,
                               background: 'var(--chip-emerald-bg)',
                               color: 'var(--chip-emerald-text)',
@@ -506,9 +636,9 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                         {item.source === 'daily_dungeon' && (
                           <span
                             style={{
-                              fontSize: 8.5,
+                              fontSize: 8,
                               fontWeight: 800,
-                              padding: '0 5px',
+                              padding: '1px 5px',
                               borderRadius: 999,
                               background: 'rgba(168, 85, 247, 0.18)',
                               color: '#c084fc',
@@ -520,9 +650,9 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                         {item.source === 'raid' && (
                           <span
                             style={{
-                              fontSize: 8.5,
+                              fontSize: 8,
                               fontWeight: 800,
-                              padding: '0 5px',
+                              padding: '1px 5px',
                               borderRadius: 999,
                               background: 'rgba(244, 63, 94, 0.18)',
                               color: '#fb7185',
@@ -534,9 +664,9 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                         {item.source === 'endless' && (
                           <span
                             style={{
-                              fontSize: 8.5,
+                              fontSize: 8,
                               fontWeight: 800,
-                              padding: '0 5px',
+                              padding: '1px 5px',
                               borderRadius: 999,
                               background: 'rgba(56, 189, 248, 0.18)',
                               color: '#38bdf8',
@@ -548,54 +678,63 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                         {itemSetDef && (
                           <span
                             style={{
-                              fontSize: 8.5,
+                              fontSize: 8,
                               fontWeight: 800,
-                              padding: '0 5px',
+                              padding: '1px 5px',
                               borderRadius: 999,
                               background: `${itemSetDef.accent}22`,
                               color: itemSetDef.accent,
                               border: `1px solid ${itemSetDef.accent}55`,
+                              maxWidth: '100%',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
                             }}
                           >
                             👑 {lang === 'en' ? itemSetDef.enName : itemSetDef.thName}
                           </span>
                         )}
                       </div>
-                      <div style={{ fontSize: 10.5, color: 'var(--text-gold-accent)', fontWeight: 700, marginTop: 2 }}>
+
+                      <div style={{ fontSize: 10, color: 'var(--text-gold-accent)', fontWeight: 700, lineHeight: 1.3 }}>
                         ✦ {itemLoc.bonusText}
                         {plusLv > 0 && (
-                          <span style={{ color: plusColor, marginLeft: 4 }}>
+                          <span style={{ color: plusColor, marginLeft: 3 }}>
                             (×{getEnhancementMultiplier(plusLv).toFixed(2)})
                           </span>
                         )}
                       </div>
                     </div>
 
-                    <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                    {/* Bottom Action Row */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 'auto', paddingTop: 2 }}>
                       {isEq ? (
                         <span
                           style={{
-                            padding: '4px 8px',
+                            flex: 1,
+                            textAlign: 'center',
+                            padding: '4px 6px',
                             borderRadius: 8,
                             background: 'var(--chip-gold-bg)',
                             border: '1px solid var(--chip-gold-border)',
                             color: 'var(--chip-gold-text)',
-                            fontSize: 10,
-                            fontWeight: 700,
+                            fontSize: 9.5,
+                            fontWeight: 800,
                           }}
                         >
-                          {tx(lang, 'ใส่อยู่', 'Equipped')}
+                          ✓ {tx(lang, 'ใส่อยู่', 'Equipped')}
                         </span>
                       ) : owned ? (
                         <button
                           onClick={() => onEquipItem(item)}
                           style={{
-                            padding: '4px 10px',
+                            flex: 1,
+                            padding: '5px 7px',
                             borderRadius: 8,
                             background: 'var(--btn-equip-bg)',
                             color: 'var(--btn-equip-text)',
                             fontSize: 10,
-                            fontWeight: 700,
+                            fontWeight: 800,
                           }}
                         >
                           {tx(lang, 'สวมใส่', 'Equip')}
@@ -604,10 +743,12 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                         shopLevelLocked ? (
                           <span
                             style={{
+                              flex: 1,
                               display: 'inline-flex',
                               alignItems: 'center',
+                              justifyContent: 'center',
                               gap: 3,
-                              padding: '4px 8px',
+                              padding: '5px 6px',
                               borderRadius: 8,
                               background: 'var(--chip-muted-bg)',
                               color: 'var(--text-muted)',
@@ -623,24 +764,30 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                             disabled={!canBuy}
                             onClick={() => onBuyItem(item)}
                             style={{
-                              padding: '5px 9px',
+                              flex: 1,
+                              padding: '5px 8px',
                               borderRadius: 8,
                               background: canBuy ? 'var(--chip-gold-active-bg)' : 'var(--chip-muted-bg)',
                               color: canBuy ? 'var(--chip-gold-active-text)' : 'var(--text-muted)',
-                              fontSize: 10.5,
-                              fontWeight: 700,
+                              fontSize: 10,
+                              fontWeight: 800,
                             }}
                           >
-                            {item.cost} ✦
+                            {tx(lang, `ซื้อ ${item.cost}✦`, `Buy ${item.cost}✦`)}
                           </button>
                         )
                       ) : (
                         <span
                           style={{
+                            flex: 1,
                             display: 'inline-flex',
                             alignItems: 'center',
+                            justifyContent: 'center',
                             gap: 3,
-                            fontSize: 9.5,
+                            padding: '4px 6px',
+                            borderRadius: 8,
+                            background: 'var(--bg-inset)',
+                            fontSize: 9,
                             color:
                               item.source === 'daily_dungeon'
                                 ? '#c084fc'
@@ -648,10 +795,13 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                                   ? 'var(--text-emerald-accent)'
                                   : 'var(--text-muted)',
                             fontWeight: 700,
+                            textAlign: 'center',
                           }}
                         >
-                          <Icon name={item.source === 'expedition' ? 'compass' : 'lock'} size={11} />
-                          {itemLoc.unlockLabel}
+                          <Icon name={item.source === 'expedition' ? 'compass' : 'lock'} size={10} />
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {itemLoc.unlockLabel}
+                          </span>
                         </span>
                       )}
 
@@ -659,11 +809,17 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                         <button
                           disabled={!canEnhance}
                           onClick={() => onEnhanceItem(item)}
+                          title={
+                            plusLv >= MAX_ENHANCEMENT_LEVEL
+                              ? 'MAX'
+                              : `${enhCost.shards}✦ + ${enhCost.runeStones}🪨`
+                          }
                           style={{
-                            padding: '3px 7px',
-                            borderRadius: 7,
+                            padding: '4px 6px',
+                            borderRadius: 8,
                             fontSize: 9,
                             fontWeight: 800,
+                            whiteSpace: 'nowrap',
                             background:
                               plusLv >= MAX_ENHANCEMENT_LEVEL
                                 ? 'var(--chip-emerald-bg)'
@@ -680,22 +836,22 @@ export const ArmoryView: React.FC<ArmoryViewProps> = ({
                           }}
                         >
                           {plusLv >= MAX_ENHANCEMENT_LEVEL
-                            ? '★ MAX'
-                            : `⚒️ +${plusLv + 1} (${enhCost.shards}✦ ${enhCost.runeStones}🪨)`}
+                            ? '★MAX'
+                            : `⚒️+${plusLv + 1} (${enhCost.shards}✦)`}
                         </button>
                       )}
                     </div>
                   </div>
                 );
-              })
-            )}
-          </div>
+              })}
+            </div>
+          )}
         </>
       )}
 
       {/* POTIONS TAB */}
       {subTab === 'potions' && (
-        <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <section className="armory-potion-grid">
           {POTIONS.map((pot) => {
             const count = state.potions[pot.id] || 0;
             const canBuy = state.shards >= pot.cost;

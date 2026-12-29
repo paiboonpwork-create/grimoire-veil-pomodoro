@@ -26,7 +26,6 @@ import {
   getEnemySpriteSheet,
   getPetSpriteSheet,
   getVillageSprite,
-  isLargeBossSprite,
   type Pixel32EnemySpriteId,
   type VillagePropKind,
 } from '../services/pixel32Assets';
@@ -61,9 +60,13 @@ export const PetSprite32Preview: React.FC<{ petId: PetId; size?: number; accent?
       const sheet = getPetSpriteSheet(petId);
       ctx.clearRect(0, 0, 64, 64);
       ctx.imageSmoothingEnabled = false;
-      if (sheet) {
-        const f = Math.floor(tick / 10) % 4;
-        ctx.drawImage(sheet, f * 32, 0, 32, 32, 0, 0, 64, 64);
+      if (sheet && sheet.naturalWidth > 0 && sheet.naturalHeight > 0) {
+        const fw = Math.floor(sheet.naturalWidth / 4);
+        const fh = sheet.naturalHeight;
+        if (fw > 0 && fh > 0) {
+          const f = Math.floor(tick / 10) % 4;
+          ctx.drawImage(sheet, f * fw, 0, fw, fh, 4, 4, 56, 56);
+        }
       }
       raf = requestAnimationFrame(loop);
     };
@@ -106,8 +109,8 @@ const VillageSpritePreview: React.FC<{ kind: VillagePropKind; size?: number }> =
       const img = getVillageSprite(kind);
       ctx.clearRect(0, 0, 48, 48);
       ctx.imageSmoothingEnabled = false;
-      if (img) {
-        ctx.drawImage(img, 0, 0, 48, 48, 0, 0, 48, 48);
+      if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+        ctx.drawImage(img, 0, 0, img.naturalWidth, img.naturalHeight, 0, 0, 48, 48);
       } else {
         raf = requestAnimationFrame(draw);
       }
@@ -150,15 +153,19 @@ const BossSprite32Preview: React.FC<{ spriteId: Pixel32EnemySpriteId; size?: num
     if (!ctx) return;
     let raf = 0;
     let tick = 0;
-    const fs = isLargeBossSprite(spriteId) ? 48 : 32;
     const loop = () => {
       tick += 1;
       const sheet = getEnemySpriteSheet(spriteId);
       ctx.clearRect(0, 0, 64, 64);
       ctx.imageSmoothingEnabled = false;
-      if (sheet) {
-        const f = Math.floor(tick / 9) % 6;
-        ctx.drawImage(sheet, f * fs, 0, fs, fs, 4, 4, 56, 56);
+      if (sheet && sheet.naturalWidth > 0 && sheet.naturalHeight > 0) {
+        // Enemy sheets are 6 columns x 3 rows (288x144 -> 48x48, 384x192 -> 64x64)
+        const fw = Math.floor(sheet.naturalWidth / 6);
+        const fh = Math.floor(sheet.naturalHeight / 3);
+        if (fw > 0 && fh > 0) {
+          const f = Math.floor(tick / 10) % 6;
+          ctx.drawImage(sheet, f * fw, 0, fw, fh, 4, 4, 56, 56);
+        }
       }
       raf = requestAnimationFrame(loop);
     };

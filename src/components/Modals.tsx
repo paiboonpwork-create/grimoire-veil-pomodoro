@@ -174,7 +174,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
 
         {/* Clean 4-Column Portrait Roster Grid */}
         <div style={{ padding: '10px 12px', overflowY: 'auto', flex: '1 1 auto', minHeight: 150 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 7 }}>
+          <div className="class-roster-grid">
             {visibleClasses.map((rawCls) => {
               const c = localizeClass(rawCls, lang);
               const selected = c.id === selectedId;
