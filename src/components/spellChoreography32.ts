@@ -138,6 +138,36 @@ export function resolveSpellChoreography(
     case 'dragonmage':
       kind = tier >= 4 ? 'meteor_rain' : tier >= 2 ? 'aether_beam' : 'fire_vortex';
       break;
+    case 'inkmage':
+      kind = tier >= 3 ? 'holy_pillar' : tier === 2 ? 'runic_hammer' : 'dash_omnislash';
+      break;
+    case 'gravimancer':
+      kind = tier >= 2 ? 'void_singularity' : 'earth_eruption';
+      break;
+    case 'mirrormage':
+      kind = tier >= 3 ? 'sonic_waves' : tier === 2 ? 'holy_pillar' : 'aether_beam';
+      break;
+    case 'fatemage':
+      kind = tier >= 3 ? 'chrono_clock' : tier === 2 ? 'meteor_rain' : 'crimson_spears';
+      break;
+    case 'plaguemage':
+      kind = tier >= 3 ? 'void_singularity' : 'alch_flasks';
+      break;
+    case 'riftwalker':
+      kind = tier >= 3 ? 'dash_omnislash' : tier === 2 ? 'spirit_flock' : 'aether_beam';
+      break;
+    case 'hexwarlock':
+      kind = tier >= 3 ? 'void_singularity' : tier === 2 ? 'vine_entangle' : 'spectral_scythe';
+      break;
+    case 'shadowarch':
+      kind = tier >= 3 ? 'crimson_spears' : 'earth_eruption';
+      break;
+    case 'empathmage':
+      kind = tier >= 3 ? 'holy_pillar' : tier === 2 ? 'spirit_flock' : 'sonic_waves';
+      break;
+    case 'apocalypse':
+      kind = tier >= 3 ? 'meteor_rain' : tier === 2 ? 'chrono_clock' : 'fire_vortex';
+      break;
     default:
       kind = 'fire_vortex';
   }

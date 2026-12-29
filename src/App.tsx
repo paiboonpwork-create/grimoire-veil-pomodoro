@@ -54,6 +54,7 @@ import {
   getPartyUnlockStatus,
   getTodayStr,
   getTotalSpentSkillPoints,
+  isClassUnlocked,
   isNeutralSpellSlot,
   isTalentUnlocked,
   loadGameState,
@@ -2789,6 +2790,15 @@ export function App() {
         lang={lang}
         initialHeroName={state.heroName}
         initialClassId={state.classId}
+        apocalypseUnlocked={isClassUnlocked(state, 'apocalypse')}
+        testMode={Boolean(state.demoFastMode)}
+        onUnlockApocalypseTest={() => {
+          setState((prev) => ({ ...prev, apocalypseUnlocked: true }));
+          showToast(
+            tx(lang, '☄️ ปลดล็อกอาชีพลับ จอมเวทย์วันสิ้นโลก แล้ว!', '☄️ Unlocked Hidden Class: Apocalypse Sage!'),
+            'sparkles'
+          );
+        }}
         onClose={() => setClassModalOpen(false)}
         onConfirm={(classId: MageClassId, heroName?: string) => {
           handleSwitchMainJob(classId, heroName);

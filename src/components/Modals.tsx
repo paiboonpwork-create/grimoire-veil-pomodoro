@@ -24,6 +24,9 @@ interface ClassModalProps {
   lang: AppLanguage;
   initialHeroName: string;
   initialClassId: MageClassId;
+  apocalypseUnlocked?: boolean;
+  testMode?: boolean;
+  onUnlockApocalypseTest?: () => void;
   onClose: () => void;
   onConfirm: (classId: MageClassId, heroName?: string) => void;
 }
@@ -31,10 +34,31 @@ interface ClassModalProps {
 type ClassFilterId = 'all' | 'damage' | 'xp' | 'shards' | 'utility';
 
 const CLASS_FILTER_GROUPS: Record<Exclude<ClassFilterId, 'all'>, MageClassId[]> = {
-  damage: ['pyromancer', 'voidweaver', 'stormcaller', 'bloodmage', 'geomancer', 'spellblade', 'dragonmage'],
-  xp: ['chronomancer', 'cryomancer', 'paladin_sage', 'astromancer', 'druid', 'arcanebard'],
-  shards: ['runesmith', 'alchemist', 'illusionist', 'necromancer', 'artificer'],
-  utility: ['summoner', 'hydromancer', 'astromancer', 'druid', 'arcanebard'],
+  damage: [
+    'pyromancer',
+    'voidweaver',
+    'stormcaller',
+    'bloodmage',
+    'geomancer',
+    'spellblade',
+    'dragonmage',
+    'gravimancer',
+    'plaguemage',
+    'apocalypse',
+  ],
+  xp: ['chronomancer', 'cryomancer', 'paladin_sage', 'astromancer', 'druid', 'arcanebard', 'inkmage', 'riftwalker'],
+  shards: ['runesmith', 'alchemist', 'illusionist', 'necromancer', 'artificer', 'fatemage'],
+  utility: [
+    'summoner',
+    'hydromancer',
+    'astromancer',
+    'druid',
+    'arcanebard',
+    'mirrormage',
+    'hexwarlock',
+    'shadowarch',
+    'empathmage',
+  ],
 };
 
 export const ClassModal: React.FC<ClassModalProps> = ({
@@ -43,6 +67,9 @@ export const ClassModal: React.FC<ClassModalProps> = ({
   lang,
   initialHeroName,
   initialClassId,
+  apocalypseUnlocked = false,
+  testMode = false,
+  onUnlockApocalypseTest,
   onClose,
   onConfirm,
 }) => {
@@ -58,6 +85,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
 
   const selectedRaw = MAGE_CLASSES.find((c) => c.id === selectedId) || MAGE_CLASSES[0];
   const sel = localizeClass(selectedRaw, lang);
+  const isSelLocked = sel.id === 'apocalypse' && !apocalypseUnlocked;
   const [evo2, evo3] = sel.evolutions;
   const rs = getClassRankSkills(sel.id);
   const r2p = getRankPassiveLabel(rs.rank2Passive, lang);
@@ -73,7 +101,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <div style={{ minWidth: 0 }}>
               <p className="eyebrow" style={{ margin: 0 }}>
-                {tx(lang, 'ARCANE ACADEMY · 20 สายจอมเวทย์', 'ARCANE ACADEMY · 20 MAGE CLASSES')}
+                {tx(lang, 'ARCANE ACADEMY · 30 สายจอมเวทย์', 'ARCANE ACADEMY · 30 MAGE CLASSES')}
               </p>
               <h2 className="font-display" style={{ fontSize: 21, fontWeight: 700, margin: '2px 0 0' }}>
                 {tx(lang, 'เลือกเส้นทางจอมเวทย์', 'Choose Your Mage Path')}
@@ -150,8 +178,10 @@ export const ClassModal: React.FC<ClassModalProps> = ({
             {visibleClasses.map((rawCls) => {
               const c = localizeClass(rawCls, lang);
               const selected = c.id === selectedId;
-              const shortName =
-                lang === 'en'
+              const isLocked = c.id === 'apocalypse' && !apocalypseUnlocked;
+              const shortName = isLocked
+                ? tx(lang, '??? อาชีพลับ', '??? Hidden')
+                : lang === 'en'
                   ? c.enName
                   : c.name.replace(/^จอมเวทย์/, '').replace(/^นัก/, '').trim() || c.name;
               return (
@@ -170,24 +200,48 @@ export const ClassModal: React.FC<ClassModalProps> = ({
                     background: selected ? 'var(--selected-row-bg)' : 'var(--card-item-bg)',
                     border: selected ? `2px solid ${c.accent}` : '1px solid var(--border-subtle)',
                     boxShadow: selected ? `0 0 12px ${c.accent}44` : 'none',
+                    opacity: isLocked ? 0.78 : 1,
                     transition: 'transform 0.12s ease, border-color 0.12s ease',
                     transform: selected ? 'scale(1.03)' : 'scale(1)',
                   }}
                 >
-                  <div style={{ position: 'relative', width: 46, height: 46 }}>
+                  <div
+                    style={{
+                      position: 'relative',
+                      width: 46,
+                      height: 46,
+                      borderRadius: 10,
+                      overflow: 'hidden',
+                      border: `1.5px solid ${selected ? c.accent : 'var(--border-subtle)'}`,
+                    }}
+                  >
                     <img
                       src={c.image}
                       alt={c.name}
                       style={{
                         width: 46,
                         height: 46,
-                        borderRadius: 10,
                         objectFit: 'cover',
                         display: 'block',
-                        border: `1.5px solid ${selected ? c.accent : 'var(--border-subtle)'}`,
+                        filter: isLocked ? 'brightness(0.14) contrast(1.5)' : 'none',
                       }}
                     />
-                    {selected && (
+                    {isLocked && (
+                      <span
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: 16,
+                          background: 'rgba(0,0,0,0.28)',
+                        }}
+                      >
+                        🔒
+                      </span>
+                    )}
+                    {selected && !isLocked && (
                       <span
                         style={{
                           position: 'absolute',
@@ -252,6 +306,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
                 objectFit: 'cover',
                 flexShrink: 0,
                 border: `2px solid ${sel.accent}`,
+                filter: isSelLocked ? 'brightness(0.15) contrast(1.5)' : 'none',
               }}
             />
             <div style={{ minWidth: 0, flex: 1 }}>
@@ -354,18 +409,47 @@ export const ClassModal: React.FC<ClassModalProps> = ({
 
         {/* Footer Confirm CTA */}
         <div style={{ padding: '10px 14px 12px', borderTop: '1px solid var(--divider-color)', background: 'var(--modal-footer-bg)' }}>
-          <button
-            id="confirmClassBtn"
-            className="btn-gold"
-            onClick={() => onConfirm(selectedId, !allowClose ? heroName.trim() : undefined)}
-          >
-            <Icon name="sparkles" size={16} />
-            <span>
-              {allowClose
-                ? tx(lang, `เปลี่ยนเป็น ${sel.name}`, `Switch to ${sel.enName}`)
-                : tx(lang, `เริ่มการเดินทาง (${sel.name})`, `Begin as ${sel.enName}`)}
-            </span>
-          </button>
+          {isSelLocked ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: '#fca5a5',
+                  textAlign: 'center',
+                  padding: '7px 10px',
+                  borderRadius: 10,
+                  background: 'rgba(127, 29, 29, 0.25)',
+                  border: '1px solid rgba(239, 68, 68, 0.45)',
+                }}
+              >
+                🔒 {tx(lang, 'อาชีพลับ: เคลียร์บทที่ 10 (THE COSMIC THRONE) เพื่อปลดล็อก', 'Hidden Class: Clear Chapter X (THE COSMIC THRONE) to unlock')}
+              </div>
+              {testMode && onUnlockApocalypseTest && (
+                <button
+                  type="button"
+                  className="btn-subtle"
+                  onClick={onUnlockApocalypseTest}
+                  style={{ width: '100%', padding: '8px 12px', fontSize: 11.5, fontWeight: 700 }}
+                >
+                  🧪 {tx(lang, 'ปลดล็อกอาชีพลับ (โหมดทดสอบ 10 วิ)', 'Unlock Hidden Class (10s Test Mode)')}
+                </button>
+              )}
+            </div>
+          ) : (
+            <button
+              id="confirmClassBtn"
+              className="btn-gold"
+              onClick={() => onConfirm(selectedId, !allowClose ? heroName.trim() : undefined)}
+            >
+              <Icon name="sparkles" size={16} />
+              <span>
+                {allowClose
+                  ? tx(lang, `เปลี่ยนเป็น ${sel.name}`, `Switch to ${sel.enName}`)
+                  : tx(lang, `เริ่มการเดินทาง (${sel.name})`, `Begin as ${sel.enName}`)}
+              </span>
+            </button>
+          )}
         </div>
       </div>
     </div>

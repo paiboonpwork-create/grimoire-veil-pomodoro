@@ -247,6 +247,9 @@ const MASTERY_OFFENSE_CLASSES = new Set<MageClassId>([
   'dragonmage',
   'geomancer',
   'voidweaver',
+  'gravimancer',
+  'plaguemage',
+  'apocalypse',
 ]);
 
 const MASTERY_SCHOLAR_CLASSES = new Set<MageClassId>([
@@ -257,6 +260,9 @@ const MASTERY_SCHOLAR_CLASSES = new Set<MageClassId>([
   'arcanebard',
   'summoner',
   'necromancer',
+  'inkmage',
+  'riftwalker',
+  'hexwarlock',
 ]);
 
 export function getGlobalMasteryPassives(state: GameState): {
@@ -272,13 +278,21 @@ export function getGlobalMasteryPassives(state: GameState): {
   let shardBonus = 0;
   let hpMpBonus = 0;
   for (const cid of masteredIds) {
-    if (MASTERY_OFFENSE_CLASSES.has(cid)) {
+    if (cid === 'apocalypse') {
+      dmgBonus += 0.03; // Master Bonus: +3% Final Burst DMG
+    } else if (MASTERY_OFFENSE_CLASSES.has(cid)) {
       dmgBonus += 0.02;
     } else if (MASTERY_SCHOLAR_CLASSES.has(cid)) {
       xpBonus += 0.02;
+      if (cid === 'inkmage') dmgBonus += 0.02;
+      if (cid === 'hexwarlock') hpMpBonus += 0.02;
     } else {
       shardBonus += 0.02;
       hpMpBonus += 0.02;
+      if (cid === 'empathmage') {
+        xpBonus += 0.02;
+        dmgBonus += 0.02;
+      }
     }
   }
   return { count: masteredIds.length, xpBonus, dmgBonus, shardBonus, hpMpBonus };
@@ -293,6 +307,13 @@ export function getClearedChapterCount(state: GameState): number {
     if (boss && defeatedSet.has(boss.id)) byBoss += 1;
   }
   return Math.max(byIndex, byBoss);
+}
+
+export function isClassUnlocked(state: GameState, classId: MageClassId): boolean {
+  if (classId !== 'apocalypse') return true;
+  if (state.apocalypseUnlocked) return true;
+  if ((state.defeatedBossIds || []).includes('c10_boss')) return true;
+  return getClearedChapterCount(state) >= 10;
 }
 
 export function getPartyUnlockStatus(state: GameState): {
@@ -456,7 +477,11 @@ export function getEffectiveMaxMana(state: GameState): number {
           ? 25
           : state.classId === 'dragonmage'
             ? 20
-            : 0
+            : state.classId === 'hexwarlock'
+              ? 20
+              : state.classId === 'apocalypse'
+                ? 25
+                : 0
       : 0;
   const cls = getMageClass(state.classId);
   const evo = getActiveEvolution(cls, getClassRank(state));
@@ -481,7 +506,8 @@ export function getHeroMaxHp(
   innLevel = 1,
   equippedGearCount = 0,
   jobLevel?: number,
-  masteryHpBonus = 0
+  masteryHpBonus = 0,
+  classId?: MageClassId
 ): number {
   const safeLvl = Math.max(1, Math.floor(level || 1));
   const safeJobLvl = Math.max(1, Math.floor(jobLevel ?? safeLvl));
@@ -494,7 +520,9 @@ export function getHeroMaxHp(
     (classRank - 1) * 45 +
     (safeInn - 1) * 32 +
     safeGear * 24;
-  return Math.round(rawHp * (1 + Math.max(0, masteryHpBonus)));
+  // Shadow Architect Rank I Passive "Dark Foundation": +15% Max HP
+  const classHpBonus = classId === 'shadowarch' ? 0.15 : 0;
+  return Math.round(rawHp * (1 + Math.max(0, masteryHpBonus) + classHpBonus));
 }
 
 export function getBreakManaRestore(maxMana: number, mode: 'shortBreak' | 'longBreak'): number {
@@ -926,6 +954,7 @@ function normalizeAndMigrate(rawObj: Record<string, unknown>): GameState {
   merged.recentEventProps = Array.isArray(rawObj.recentEventProps)
     ? (rawObj.recentEventProps.filter((p) => typeof p === 'string').slice(-6) as GameState['recentEventProps'])
     : [];
+  merged.apocalypseUnlocked = Boolean(rawObj.apocalypseUnlocked);
 
   merged.maxMana = getEffectiveMaxMana(merged);
   merged.mana = Math.max(0, Math.min(merged.mana, merged.maxMana));
@@ -1046,6 +1075,7 @@ export function getSpellCost(cls: MageClass, slot: SpellSlot, level: number, ran
           : cls.activeSpell.manaCost;
   if (cls.id === 'stormcaller' && level >= 3) cost = Math.max(12, cost - 10);
   if (cls.id === 'hydromancer') cost = Math.max(12, Math.round(cost * 0.8));
+  if (cls.id === 'riftwalker' && rank >= 3) cost = Math.max(10, Math.round(cost * 0.85));
   const evo = getActiveEvolution(cls, rank);
   if (evo && evo.manaCostDiscount > 0) {
     cost = Math.max(12, Math.round(cost * (1 - evo.manaCostDiscount)));
@@ -1127,7 +1157,7 @@ export function getEndlessEncounter(floor: number): FlatEncounter {
 
   // Approachable starting HP (Floor 1 = 165 HP) that climbs steadily into epic endgame heights!
   const baseHp = 115 + safeFloor * 55 + Math.floor(Math.pow(safeFloor, 1.32) * 8);
-  const hpMult = isBoss ? 1.75 : isMiniBoss ? 1.35 : tier === 'elite' ? 1.15 : 1.0;
+  const hpMult = isBoss ? 2.6 : isMiniBoss ? 1.9 : tier === 'elite' ? 1.45 : 1.0;
 
   return {
     id: `endless_f${safeFloor}`,
@@ -1766,6 +1796,94 @@ export function calculateSessionRewards(
       dmgMult += 0.25;
       notes.push('Ancient Scales (Lv.3): +20 Max MP, ตีบอส +25%');
     }
+  } else if (cls.id === 'inkmage') {
+    xpMult += 0.15;
+    notes.push("Scholar's Ink: +15% Job XP & Study/Recall XP");
+    if (isMastery) {
+      dmgMult += 0.12;
+      bonusManaRestore += 10;
+      notes.push('Living Manuscript (Lv.3): +12% ดาเมจเวท, ฟื้นฟู +10 MP');
+    }
+  } else if (cls.id === 'gravimancer') {
+    dmgMult += isBossOrMini ? 0.18 : 0.12;
+    notes.push(`Heavy Aura: กดทับศัตรู +${isBossOrMini ? 18 : 12}% ดาเมจ`);
+    if (isMastery) {
+      dmgMult += 0.15;
+      notes.push('Event Horizon (Lv.3): แรงโน้มถ่วงซ้อนทับ +15% ดาเมจเวท');
+    }
+  } else if (cls.id === 'mirrormage') {
+    dmgMult += 0.14;
+    shardMult += 0.1;
+    notes.push('Polished Ward: ลดดาเมจที่ได้รับ 12% & สะท้อน +14% ดาเมจ');
+    if (isMastery) {
+      critChance += 0.15;
+      dmgMult += 0.1;
+      notes.push('Twin Reflection (Lv.3): โอกาสร่ายซ้ำ 20%, +15% คริ');
+    }
+  } else if (cls.id === 'fatemage') {
+    shardMult += 0.12;
+    critChance += 0.06;
+    notes.push('Lucky Draw: +12% Shards, +6% คริติคอล');
+    if (isMastery) {
+      critChance += 0.12;
+      critMultiplier = Math.max(critMultiplier, 1.85);
+      notes.push('Wheel of Fortune (Lv.3): +12% คริ, +30% คริดาเมจ');
+    }
+  } else if (cls.id === 'plaguemage') {
+    const focusBlocks = Math.min(10, Math.floor(minutes / 5));
+    const poisonBonus = Number((0.1 + focusBlocks * 0.04).toFixed(2));
+    dmgMult += poisonBonus;
+    notes.push(`Lingering Spores & Contagion: พิษสะสม +${Math.round(poisonBonus * 100)}% ดาเมจ`);
+    if (isMastery) {
+      critChance += 0.1;
+      notes.push('Virulent Strain (Lv.3): พิษติดคริติคอลได้ +10% คริ');
+    }
+  } else if (cls.id === 'riftwalker') {
+    dmgMult += 0.12;
+    xpMult += 0.1;
+    notes.push('Spatial Step: +10% ระยะเดินทาง/XP, +12% ดาเมจทะลุมิติ');
+    if (isMastery) {
+      bonusManaRestore += 12;
+      notes.push('Phase Shift (Lv.3): หลบหลีกและฟื้นฟู +12 MP');
+    }
+  } else if (cls.id === 'hexwarlock') {
+    dmgMult += 0.14;
+    bonusManaRestore += 8;
+    notes.push('Evil Eye: +14% ดาเมจต่อศัตรูที่ติดคำสาป, +8 MP');
+    if (isMastery) {
+      dmgMult += 0.12;
+      bonusManaRestore += 12;
+      notes.push('Soul Siphon (Lv.3): ดูด MP +12 และ +12% ดาเมจคำสาป');
+    }
+  } else if (cls.id === 'shadowarch') {
+    dmgMult += 0.12;
+    xpMult += 0.1;
+    notes.push('Dark Foundation: +15% Max HP, +12% ดาเมจเงา');
+    if (isMastery) {
+      dmgMult += 0.14;
+      shardMult += 0.1;
+      notes.push('Living Fortress (Lv.3): โล่แตกระเบิดเงา +14% ดาเมจ');
+    }
+  } else if (cls.id === 'empathmage') {
+    dmgMult += 0.12;
+    xpMult += 0.12;
+    bonusManaRestore += 8;
+    notes.push('Heart Resonance: ปรับท่วงท่าอารมณ์ +12% ดาเมจ/XP, +8 MP');
+    if (isMastery) {
+      dmgMult += 0.1;
+      xpMult += 0.1;
+      shardMult += 0.1;
+      notes.push('Harmony (Lv.3): รวมพลัง 3 ท่วงท่า +10% ทุกค่า');
+    }
+  } else if (cls.id === 'apocalypse') {
+    const omenStacks = Math.min(15, Math.max(3, Math.floor(minutes / 2)));
+    const omenBonus = Number((omenStacks * 0.03).toFixed(2));
+    dmgMult += omenBonus;
+    notes.push(`Foreshadow & Inevitable End (${omenStacks} Omen): +${Math.round(omenBonus * 100)}% ดาเมจเวท`);
+    if (isMastery) {
+      dmgMult += 0.3;
+      notes.push('Boss Aura (Lv.3): ช่วงท้ายโฟกัส +30% ดาเมจทั้งหมด');
+    }
   }
 
   // Active Spell I (Basic) or Ultimate Spell II (Lv.5)
@@ -1880,6 +1998,47 @@ export function calculateSessionRewards(
       dmgMult += 0.55;
       flatDmg += 25;
       notes.push(`✦ เวทย์ ${cls.activeSpell.name}: เพลิงมังกร +55% ดาเมจ, +25 HP`);
+    } else if (cls.id === 'inkmage') {
+      dmgMult += 0.3;
+      xpMult += 0.2;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: ฟันพู่กัน +30% ดาเมจ, ล้างบัฟศัตรู, +20% XP`);
+    } else if (cls.id === 'gravimancer') {
+      dmgMult += 0.25;
+      flatDmg += 20;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: กดทับแรงโน้มถ่วง +25% ดาเมจ, +20 HP`);
+    } else if (cls.id === 'mirrormage') {
+      dmgMult += 0.25;
+      shardMult += 0.2;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: ศรผลึกสะท้อน +25% ดาเมจ, โล่สะท้อน 20%`);
+    } else if (cls.id === 'fatemage') {
+      dmgMult += 0.35;
+      critChance += 0.18;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: โปรยไพ่ 2–4 ใบ +35% ดาเมจ, +18% คริ`);
+    } else if (cls.id === 'plaguemage') {
+      dmgMult += 0.28;
+      flatDmg += 24;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: ขวดพิษสะสม 2 ขั้น +28% ดาเมจ, +24 HP`);
+    } else if (cls.id === 'riftwalker') {
+      dmgMult += 0.35;
+      xpMult += 0.15;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: ศรทะลุมิติแม่นยำ 100% +35% ดาเมจ, +15% XP`);
+    } else if (cls.id === 'hexwarlock') {
+      dmgMult += 0.26;
+      bonusManaRestore += 12;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: คำสาปลด ATK ศัตรู +26% ดาเมจ, +12 MP`);
+    } else if (cls.id === 'shadowarch') {
+      dmgMult += 0.25;
+      flatDmg += 18;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: เสาเงาพิทักษ์ +25% ดาเมจ, โล่ 12% Max HP`);
+    } else if (cls.id === 'empathmage') {
+      dmgMult += 0.3;
+      xpMult += 0.15;
+      bonusManaRestore += 10;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: ชีพจรอารมณ์ +30% ดาเมจ, +15% XP, +10 MP`);
+    } else if (cls.id === 'apocalypse') {
+      dmgMult += 0.4;
+      flatDmg += 30;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: ศรลางร้าย (+2 Omen) +40% ดาเมจ, +30 HP`);
     }
   } else if (spellSlot === 'ultimate') {
     if (cls.id === 'pyromancer') {
@@ -1975,6 +2134,57 @@ export function calculateSessionRewards(
       dmgMult += 0.65;
       xpMult += 0.35;
       notes.push(`🐉 ท่าไม้ตาย ${cls.ultimateSpell.name}: พิโรธมังกร +90 HP, +65% ดาเมจ, +35% XP`);
+    } else if (cls.id === 'inkmage') {
+      flatDmg += 70;
+      dmgMult += 0.6;
+      xpMult += 0.3;
+      notes.push(`🖋️ ท่าไม้ตาย ${cls.ultimateSpell.name}: ลิขิตลบสูญเจาะเกราะ +70 HP, +60% ดาเมจ, +30% XP`);
+    } else if (cls.id === 'gravimancer') {
+      flatDmg += 85;
+      dmgMult += 0.68;
+      notes.push(`🌌 ท่าไม้ตาย ${cls.ultimateSpell.name}: หลุมดำทะลุเกราะ +85 HP, +68% ดาเมจ`);
+    } else if (cls.id === 'mirrormage') {
+      isCrit = true;
+      critMultiplier = Math.max(critMultiplier, 2.1);
+      dmgMult += 0.45;
+      notes.push(`🪞 ท่าไม้ตาย ${cls.ultimateSpell.name}: เลียนแบบมหาเวท 125% คริ x2.1, +45% ดาเมจ`);
+    } else if (cls.id === 'fatemage') {
+      isCrit = true;
+      critMultiplier = Math.max(critMultiplier, 2.35);
+      shardMult += 0.45;
+      bonusManaRestore += 20;
+      notes.push(`🃏 ท่าไม้ตาย ${cls.ultimateSpell.name}: ลิขิตชะตาใหม่ คริ x2.35, +45% Shards, +20 MP`);
+    } else if (cls.id === 'plaguemage') {
+      flatDmg += 80;
+      dmgMult += 0.6;
+      notes.push(`🧪 ท่าไม้ตาย ${cls.ultimateSpell.name}: ระเบิดพิษสะสมทั้งหมด +80 HP, +60% ดาเมจ`);
+    } else if (cls.id === 'riftwalker') {
+      flatDmg += 75;
+      dmgMult += 0.65;
+      xpMult += 0.25;
+      notes.push(`🌀 ท่าไม้ตาย ${cls.ultimateSpell.name}: ฉีกห้วงมิติทะลุเกราะ +75 HP, +65% ดาเมจ, +25% XP`);
+    } else if (cls.id === 'hexwarlock') {
+      flatDmg += 70;
+      dmgMult += 0.55;
+      bonusManaRestore += 25;
+      notes.push(`⛓️ ท่าไม้ตาย ${cls.ultimateSpell.name}: ระเบิดคำสาป +70 HP, +55% ดาเมจ, +25 MP ปาร์ตี้`);
+    } else if (cls.id === 'shadowarch') {
+      flatDmg += 65;
+      dmgMult += 0.52;
+      shardMult += 0.25;
+      notes.push(`🏰 ท่าไม้ตาย ${cls.ultimateSpell.name}: กรงออบซิเดียน +65 HP, +52% ดาเมจ, ลดดาเมจศัตรู 35%`);
+    } else if (cls.id === 'empathmage') {
+      flatDmg += 70;
+      dmgMult += 0.55;
+      xpMult += 0.35;
+      bonusManaRestore += 20;
+      notes.push(`🎭 ท่าไม้ตาย ${cls.ultimateSpell.name}: ปลดปล่อยจิตวิญญาณ +70 HP, +55% ดาเมจ, ฟื้นฟูปาร์ตี้ +20 MP`);
+    } else if (cls.id === 'apocalypse') {
+      flatDmg += 110;
+      dmgMult += 0.85;
+      isCrit = true;
+      critMultiplier = Math.max(critMultiplier, 2.4);
+      notes.push(`☄️ ท่าไม้ตาย ${cls.ultimateSpell.name}: มหาวินาศกาล (เผาผลาญ Omen ทั้งหมด) +110 HP, +85% ดาเมจ, คริ x2.4`);
     }
   } else if (spellSlot === 'rank2' && classRank >= 2) {
     applyRankEffect(rankSkills.rank2Active.effect);

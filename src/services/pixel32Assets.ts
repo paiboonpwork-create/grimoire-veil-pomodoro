@@ -333,11 +333,111 @@ const CUSTOM_SPELL_VFX_KEYS = new Set<string>([
   'boss_eclipse_spear',
   'boss_stagnation_chains',
   'boss_genesis_nova',
+  // Mini Expansion: Classes 21-30 bespoke spell VFX strips
+  'inkmage_calligraphy_slash',
+  'inkmage_ink_redact',
+  'inkmage_edict_erasure',
+  'gravimancer_crush',
+  'gravimancer_demi',
+  'gravimancer_black_hole',
+  'mirrormage_prism_bolt',
+  'mirrormage_mirror_reflect',
+  'mirrormage_grand_mimic',
+  'fatemage_tarot_flick',
+  'fatemage_loaded_dice',
+  'fatemage_rewrite_fate',
+  'plaguemage_toxic_vial',
+  'plaguemage_blight_miasma',
+  'plaguemage_pandemic_burst',
+  'riftwalker_rift_dart',
+  'riftwalker_phase_blink',
+  'riftwalker_spatial_rend',
+  'hexwarlock_minor_hex',
+  'hexwarlock_curse_frailty',
+  'hexwarlock_hex_detonation',
+  'shadowarch_shade_pillar',
+  'shadowarch_shadow_wall',
+  'shadowarch_obsidian_cage',
+  'empathmage_pulse_feeling',
+  'empathmage_emotional_shift',
+  'empathmage_catharsis',
+  'apocalypse_omen_bolt',
+  'apocalypse_seventh_seal',
+  'apocalypse_final_calamity',
 ]);
+
+// Named spell VFX mapping for Classes 21-30 (maps basic / rank2 / ultimate / rank3 slots to bespoke strips)
+const EXPANSION_SPELL_VFX_MAP: Partial<Record<MageClassId, { basic: string; rank2: string; ultimate: string; rank3: string }>> = {
+  inkmage: {
+    basic: 'inkmage_calligraphy_slash',
+    rank2: 'inkmage_ink_redact',
+    ultimate: 'inkmage_edict_erasure',
+    rank3: 'inkmage_edict_erasure',
+  },
+  gravimancer: {
+    basic: 'gravimancer_crush',
+    rank2: 'gravimancer_demi',
+    ultimate: 'gravimancer_black_hole',
+    rank3: 'gravimancer_black_hole',
+  },
+  mirrormage: {
+    basic: 'mirrormage_prism_bolt',
+    rank2: 'mirrormage_mirror_reflect',
+    ultimate: 'mirrormage_grand_mimic',
+    rank3: 'mirrormage_grand_mimic',
+  },
+  fatemage: {
+    basic: 'fatemage_tarot_flick',
+    rank2: 'fatemage_loaded_dice',
+    ultimate: 'fatemage_rewrite_fate',
+    rank3: 'fatemage_rewrite_fate',
+  },
+  plaguemage: {
+    basic: 'plaguemage_toxic_vial',
+    rank2: 'plaguemage_blight_miasma',
+    ultimate: 'plaguemage_pandemic_burst',
+    rank3: 'plaguemage_pandemic_burst',
+  },
+  riftwalker: {
+    basic: 'riftwalker_rift_dart',
+    rank2: 'riftwalker_phase_blink',
+    ultimate: 'riftwalker_spatial_rend',
+    rank3: 'riftwalker_spatial_rend',
+  },
+  hexwarlock: {
+    basic: 'hexwarlock_minor_hex',
+    rank2: 'hexwarlock_curse_frailty',
+    ultimate: 'hexwarlock_hex_detonation',
+    rank3: 'hexwarlock_hex_detonation',
+  },
+  shadowarch: {
+    basic: 'shadowarch_shade_pillar',
+    rank2: 'shadowarch_shadow_wall',
+    ultimate: 'shadowarch_obsidian_cage',
+    rank3: 'shadowarch_obsidian_cage',
+  },
+  empathmage: {
+    basic: 'empathmage_pulse_feeling',
+    rank2: 'empathmage_emotional_shift',
+    ultimate: 'empathmage_catharsis',
+    rank3: 'empathmage_catharsis',
+  },
+  apocalypse: {
+    basic: 'apocalypse_omen_bolt',
+    rank2: 'apocalypse_seventh_seal',
+    ultimate: 'apocalypse_final_calamity',
+    rank3: 'apocalypse_final_calamity',
+  },
+};
 
 export function resolveCustomSpellVfxKey(classId: MageClassId, slot: string): string | undefined {
   if (!slot || slot === 'none') return undefined;
   if (CUSTOM_SPELL_VFX_KEYS.has(slot)) return slot; // Universal Neutral Magic VFX (neutral_bolt, etc.)
+  const expMap = EXPANSION_SPELL_VFX_MAP[classId];
+  if (expMap && (slot === 'basic' || slot === 'rank2' || slot === 'ultimate' || slot === 'rank3')) {
+    const mapped = expMap[slot];
+    if (CUSTOM_SPELL_VFX_KEYS.has(mapped)) return mapped;
+  }
   const key = `${classId}_${slot}`;
   return CUSTOM_SPELL_VFX_KEYS.has(key) ? key : undefined;
 }
@@ -397,15 +497,19 @@ export function getClassVfxKind(classId: MageClassId): Pixel32VfxKind {
   switch (classId) {
     case 'pyromancer':
     case 'dragonmage':
+    case 'apocalypse':
       return 'fire';
     case 'stormcaller':
     case 'paladin_sage':
     case 'astromancer':
+    case 'mirrormage':
       return 'lightning';
     case 'spellblade':
     case 'bloodmage':
     case 'runesmith':
     case 'geomancer':
+    case 'inkmage':
+    case 'shadowarch':
       return 'slash';
     case 'cryomancer':
     case 'hydromancer':
@@ -413,10 +517,16 @@ export function getClassVfxKind(classId: MageClassId): Pixel32VfxKind {
     case 'voidweaver':
     case 'chronomancer':
     case 'illusionist':
+    case 'gravimancer':
+    case 'riftwalker':
+    case 'hexwarlock':
       return 'portal';
     case 'druid':
     case 'alchemist':
     case 'arcanebard':
+    case 'fatemage':
+    case 'plaguemage':
+    case 'empathmage':
       return 'sparkle';
     case 'necromancer':
     case 'summoner':

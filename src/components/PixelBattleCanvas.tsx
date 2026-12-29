@@ -573,6 +573,20 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let heroGuardBoost = 0;
     let enemyBurnTicks = 0;
     let enemyBurnTimer = 0;
+    // Classes 21-30 live combat mechanics state
+    let heroCastCount = 0;
+    let enemyPoisonStacks = 0;
+    let enemyPoisonTimer = 0;
+    let enemyDebuffStacks = 0;
+    let enemyAtkDebuffRatio = 0;
+    let enemyVulnBonus = 0;
+    let omenStacks = 0;
+    let heroShieldHp = 0;
+    let heroReflectRatio = 0;
+    let fateNonCritStacks = 0;
+    let fateGuaranteedCrits = 0;
+    let phaseBlinkDodge = false;
+    let phaseBlinkAtkBoost = false;
 
     let latestLogTh = '🏡 พร้อมออกเดินทางจากหมู่บ้านเมื่อเริ่มโฟกัส';
     let latestLogEn = '🏡 Ready to depart the village when Focus begins';
@@ -1071,10 +1085,141 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             : spell === 'rank2' || spell === 'neutral_nova'
               ? 0.34
               : 0.2 + rank * 0.05;
-      const crit = Math.random() < critChance;
+      heroCastCount += 1;
+      const curMaxHp = getHeroMaxHp(
+        propsRef.current.heroLevel,
+        rank,
+        propsRef.current.villageLevels?.inn || 1,
+        propsRef.current.equippedGearCount || 0,
+        propsRef.current.heroJobLevel,
+        propsRef.current.masteryHpBonus,
+        mc.id
+      );
+      const curTotSec = propsRef.current.totalSeconds;
+      const curRemSec = propsRef.current.remainingSeconds;
+      let effCritChance = critChance;
+      let extraMult = 1.0 + enemyVulnBonus;
+      let extraFlat = 0;
+
+      // Classes 21-30 live combat mechanics
+      if (mc.id === 'inkmage') {
+        if (rank >= 3) extraMult += 0.12; // Living Manuscript +12% Spell DMG
+        if (spell === 'rank2') {
+          enemyAtkDebuffRatio = Math.max(enemyAtkDebuffRatio, 0.15);
+          enemyDebuffStacks = Math.min(5, enemyDebuffStacks + 1);
+        } else if (spell === 'ultimate' || spell === 'rank3') {
+          extraMult += 0.22; // Edict of Erasure armor-piercing
+          allyCooldowns[0] = Math.max(8, allyCooldowns[0] - 28);
+          allyCooldowns[1] = Math.max(8, allyCooldowns[1] - 28);
+        }
+      } else if (mc.id === 'gravimancer') {
+        if (rank >= 2 && monsterMaxHp > 0 && monsterHp > monsterMaxHp * 0.5) extraMult += 0.18;
+        if (rank >= 3) extraMult += Math.min(5, heroCastCount) * 0.05; // Event Horizon
+        if (spell === 'basic' || spell === 'ultimate' || spell === 'rank3') {
+          enemyCounterCooldown += spell === 'basic' ? 14 : 26; // Heavy slow
+        }
+        if (spell === 'rank2' && monsterHp > 0) {
+          // Demi: 12% of target's current HP, capped appropriately for Raid/Bosses
+          const demiCap = phase === 'stage_boss' ? Math.round(atk * 2.2) : Math.round(atk * 3.0);
+          extraFlat += Math.min(demiCap, Math.max(8, Math.round(monsterHp * 0.12)));
+        }
+      } else if (mc.id === 'mirrormage') {
+        if (spell === 'basic') heroReflectRatio = Math.max(heroReflectRatio, 0.2);
+        else if (spell === 'rank2') heroReflectRatio = Math.max(heroReflectRatio, 0.6);
+        else if (spell === 'ultimate' || spell === 'rank3') extraMult += 0.25; // Grand Mimic 125%
+        if (rank >= 3 && Math.random() < 0.2) extraMult += 0.5; // Twin Reflection double-cast at 50% power
+      } else if (mc.id === 'fatemage') {
+        effCritChance += 0.06 + (rank >= 2 ? fateNonCritStacks * 0.15 : 0);
+        if (fateGuaranteedCrits > 0) {
+          effCritChance = 1.0;
+          fateGuaranteedCrits -= 1;
+        }
+        if (spell === 'basic') {
+          const cards = 2 + Math.floor(Math.random() * 3); // 2-4 cards at 45% each
+          extraMult *= Math.max(0.9, cards * 0.45);
+        } else if (spell === 'rank2') {
+          fateGuaranteedCrits = 2; // Loaded Dice: next 2 attacks 100% crit
+          effCritChance = 1.0;
+        } else if (spell === 'ultimate' || spell === 'rank3') {
+          const roll = 1.8 + Math.random() * 1.4; // Rewrite Fate 1.8x-3.2x
+          extraMult *= roll * 0.6;
+          if (roll >= 2.8) heroHp = Math.min(curMaxHp, heroHp + Math.round(curMaxHp * 0.15));
+        }
+      } else if (mc.id === 'plaguemage') {
+        const addPoison = spell === 'rank2' ? 3 : spell === 'basic' ? 2 : 1;
+        enemyPoisonStacks = Math.min(12, enemyPoisonStacks + addPoison);
+        enemyPoisonTimer = Math.max(enemyPoisonTimer, 36);
+        if (spell === 'rank2') enemyVulnBonus = Math.min(0.3, enemyVulnBonus + 0.15);
+        if (spell === 'ultimate' || spell === 'rank3') {
+          // Pandemic Burst: detonate all Poison stacks for 45% each without removing stacks
+          extraFlat += Math.round(atk * 0.22 * enemyPoisonStacks);
+        }
+      } else if (mc.id === 'riftwalker') {
+        if (phaseBlinkAtkBoost) {
+          extraMult += 0.2;
+          phaseBlinkAtkBoost = false;
+        }
+        if (spell === 'rank2') {
+          phaseBlinkDodge = true;
+          phaseBlinkAtkBoost = true;
+        } else if (spell === 'ultimate' || spell === 'rank3') {
+          extraMult += 0.28; // Spatial Rend ignores shields/DEF
+        }
+      } else if (mc.id === 'hexwarlock') {
+        if (enemyDebuffStacks > 0) extraMult += 0.1; // Evil Eye
+        if (spell === 'basic') {
+          enemyAtkDebuffRatio = Math.max(enemyAtkDebuffRatio, 0.1);
+          enemyDebuffStacks = Math.min(6, enemyDebuffStacks + 1);
+        } else if (spell === 'rank2') {
+          enemyAtkDebuffRatio = Math.max(enemyAtkDebuffRatio, 0.2);
+          enemyVulnBonus = Math.min(0.3, enemyVulnBonus + 0.2);
+          enemyDebuffStacks = Math.min(6, enemyDebuffStacks + 2);
+        } else if (spell === 'ultimate' || spell === 'rank3') {
+          extraMult += enemyDebuffStacks * 0.25; // Hex Detonation scales per debuff
+        }
+      } else if (mc.id === 'shadowarch') {
+        if (spell === 'basic') {
+          heroShieldHp = Math.max(heroShieldHp, Math.round(curMaxHp * 0.12));
+        } else if (spell === 'rank2') {
+          heroShieldHp = Math.max(heroShieldHp, Math.round(curMaxHp * 0.25));
+        } else if (spell === 'ultimate' || spell === 'rank3') {
+          enemyAtkDebuffRatio = Math.max(enemyAtkDebuffRatio, 0.35);
+          enemyDebuffStacks = Math.min(6, enemyDebuffStacks + 1);
+        }
+      } else if (mc.id === 'empathmage') {
+        const hpRatio = curMaxHp > 0 ? heroHp / curMaxHp : 1;
+        if (rank >= 3) {
+          extraMult += 0.06; // Harmony: 50% of all 3 stances
+        } else if (hpRatio > 0.7) {
+          extraMult += 0.12; // Wrath stance +12% ATK
+        }
+        if (spell === 'rank2') {
+          if (hpRatio > 0.7) extraMult += 0.2;
+          else heroShieldHp = Math.max(heroShieldHp, Math.round(curMaxHp * 0.15));
+        } else if (spell === 'ultimate' || spell === 'rank3') {
+          heroHp = Math.min(curMaxHp, heroHp + Math.round(curMaxHp * 0.18)); // Catharsis heal
+        }
+      } else if (mc.id === 'apocalypse') {
+        omenStacks = Math.min(15, omenStacks + (spell === 'basic' ? 2 : 1));
+        if (rank >= 2) extraMult += omenStacks * 0.03; // Inevitable End +3% per Omen
+        if (rank >= 3 && curTotSec > 0 && curRemSec / curTotSec <= 0.25) extraMult += 0.3; // Boss Aura final 25%
+        if (spell === 'rank2') {
+          enemyVulnBonus = Math.min(0.35, enemyVulnBonus + 0.15);
+          enemyDebuffStacks = Math.min(6, enemyDebuffStacks + 1);
+        } else if (spell === 'ultimate' || spell === 'rank3') {
+          extraMult += omenStacks * 0.14; // Final Calamity consumes all Omen stacks
+          omenStacks = 0;
+        }
+      }
+
+      const crit = Math.random() < Math.min(1, effCritChance);
+      if (mc.id === 'fatemage') {
+        fateNonCritStacks = crit ? 0 : Math.min(6, fateNonCritStacks + 1);
+      }
+      const critMult = mc.id === 'fatemage' && rank >= 3 ? 1.75 : 1.45;
       const baseDmg = Math.max(
         12,
-        Math.round(atk * (0.48 + Math.random() * 0.26) * tierMult * (crit ? 1.45 : 1))
+        Math.round(atk * (0.48 + Math.random() * 0.26) * tierMult * extraMult * (crit ? critMult : 1)) + extraFlat
       );
 
       let bannerText: string | undefined;
@@ -1409,18 +1554,18 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             ? 12 + (enc.endlessFloor || 1) * 3.4
             : chapterAtkTable[Math.max(0, Math.min(9, (enc.chapterId || 1) - 1))];
         const tierAtkBonus = enc.isRaid
-          ? 1.0
+          ? 1.18
           : enc.tier === 'boss'
-            ? 1.32
+            ? 1.55
             : enc.tier === 'miniboss'
-              ? 1.18
+              ? 1.38
               : enc.tier === 'elite'
-                ? 1.12
-                : 0.9;
+                ? 1.24
+                : 0.95;
         monsterAtk = Math.max(8, Math.round(chapterBaseAtk * tierAtkBonus));
         attackCooldown = totSec <= 20 ? 22 : 34;
         petAttackCooldown = totSec <= 20 ? 52 : 76;
-        enemyCounterCooldown = totSec <= 20 ? 56 : 86;
+        enemyCounterCooldown = totSec <= 20 ? 50 : 70;
         projectiles.length = 0;
         for (let i = 0; i < passingProps.length; i++) {
           if (passingProps[i].x > 130 && passingProps[i].fadeLife === undefined) {
@@ -2029,21 +2174,73 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
 
           if (p.fromEnemy && p.x <= HERO_X + 14) {
             const gearCount = propsRef.current.equippedGearCount || 0;
-            const guardChance = Math.min(0.75, 0.2 + (rank - 1) * 0.06 + gearCount * 0.03 + heroGuardBoost);
+            const riftDodgeBonus = mc.id === 'riftwalker' ? 0.08 : 0;
+            const guardChance = Math.min(0.75, 0.2 + (rank - 1) * 0.06 + gearCount * 0.03 + heroGuardBoost + riftDodgeBonus);
             heroGuardBoost = 0; // consumed on incoming hit
-            const blocked = Math.random() < guardChance;
+            const dodgedByBlink = phaseBlinkDodge;
+            phaseBlinkDodge = false;
+            const blocked = dodgedByBlink || Math.random() < guardChance;
             if (blocked) {
               shieldFlash = 16;
               triggerGameFeel('small');
               if (visible) {
                 spawnVfxBurst(HERO_X + 14, p.y, 'sparkle', 24, 18);
-                pops.push({ x: HERO_X + 2, y: HERO_FEET_Y - 34, vy: -0.6, gravity: 0.02, text: 'GUARD', color: '#fef08a', life: 32, maxLife: 32 });
+                pops.push({
+                  x: HERO_X + 2,
+                  y: HERO_FEET_Y - 34,
+                  vy: -0.6,
+                  gravity: 0.02,
+                  text: dodgedByBlink || mc.id === 'riftwalker' ? 'PHASE!' : 'GUARD',
+                  color: dodgedByBlink || mc.id === 'riftwalker' ? '#67e8f9' : '#fef08a',
+                  life: 32,
+                  maxLife: 32,
+                });
               }
             } else {
+              let incomingDmg = p.damage;
+              if (enemyAtkDebuffRatio > 0) {
+                incomingDmg = Math.max(1, Math.round(incomingDmg * (1 - Math.min(0.45, enemyAtkDebuffRatio))));
+              }
+              if (mc.id === 'mirrormage') {
+                incomingDmg = Math.max(1, Math.round(incomingDmg * 0.88)); // Polished Ward -12%
+                const reflectPct = Math.max(heroReflectRatio, rank >= 2 ? 0.25 : 0);
+                heroReflectRatio = 0;
+                if (reflectPct > 0 && monsterHp > 0) {
+                  const reflected = Math.max(3, Math.round(incomingDmg * reflectPct));
+                  monsterHp = Math.max(0, monsterHp - reflected);
+                  if (visible) {
+                    pops.push({ x: monsterX - 8, y: 28, vy: -0.65, gravity: 0.02, text: `REFLECT -${reflected}`, color: '#67e8f9', life: 32, maxLife: 32 });
+                  }
+                }
+              } else if (mc.id === 'shadowarch') {
+                incomingDmg = Math.max(1, Math.round(incomingDmg * (heroShieldHp > 0 && rank >= 2 ? 0.76 : 0.9)));
+              } else if (mc.id === 'empathmage') {
+                const hpRatio = maxHp > 0 ? heroHp / maxHp : 1;
+                if (rank >= 3) incomingDmg = Math.max(1, Math.round(incomingDmg * 0.92));
+                else if (hpRatio <= 0.7) incomingDmg = Math.max(1, Math.round(incomingDmg * 0.85));
+              }
+
+              // Absorb with HP Shield (Shadow Architect / Empath Mage)
+              if (heroShieldHp > 0) {
+                const absorbed = Math.min(heroShieldHp, incomingDmg);
+                heroShieldHp -= absorbed;
+                incomingDmg -= absorbed;
+                shieldFlash = 14;
+                if (heroShieldHp <= 0 && mc.id === 'shadowarch' && rank >= 3 && monsterHp > 0) {
+                  // Living Fortress: shield break shadow explosion!
+                  const boom = Math.max(10, Math.round(propsRef.current.heroAttackPower * 0.65));
+                  monsterHp = Math.max(0, monsterHp - boom);
+                  if (visible) {
+                    spawnVfxBurst(monsterX - 4, ENEMY_FEET_Y - 18, 'explosion', 36, 20);
+                    pops.push({ x: monsterX - 10, y: 24, vy: -0.7, gravity: 0.02, text: `FORTRESS -${boom}!`, color: '#cbd5e1', life: 34, maxLife: 34, isBig: true });
+                  }
+                }
+              }
+
               heroHitFlash = p.heavyShake ? 16 : 12;
               triggerGameFeel(p.heavyShake ? 'large' : 'small');
-              heroHp = Math.max(0, heroHp - p.damage);
-              if (p.slowHeroTicks) {
+              heroHp = Math.max(0, heroHp - incomingDmg);
+              if (p.slowHeroTicks && !(mc.id === 'apocalypse' && rank >= 3)) {
                 attackCooldown += p.slowHeroTicks;
               }
               if (visible) {
@@ -2058,8 +2255,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                   vx: -0.2,
                   vy: -0.75,
                   gravity: 0.028,
-                  text: `-${p.damage}${p.heavyShake ? '!' : ''}`,
-                  color: '#fb7185',
+                  text: incomingDmg > 0 ? `-${incomingDmg}${p.heavyShake ? '!' : ''}` : 'SHIELD!',
+                  color: incomingDmg > 0 ? '#fb7185' : '#cbd5e1',
                   life: 36,
                   maxLife: 36,
                   isBig: Boolean(p.heavyShake),
@@ -2095,8 +2292,19 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             monsterKnockbackX = Math.min(9, monsterKnockbackX + (p.isUltimate ? 5.5 : 2.5));
             enemySquashFrames = 8;
             triggerGameFeel(p.isUltimate ? 'large' : 'small');
+            const bossArmorMult =
+              phase !== 'stage_boss' || totSec <= 20
+                ? 1.0
+                : enc.isRaid || enc.tier === 'boss'
+                  ? 0.7
+                  : enc.tier === 'miniboss'
+                    ? 0.78
+                    : enc.tier === 'elite'
+                      ? 0.85
+                      : 1.0;
             const petBossScale = totSec <= 20 ? 0.28 : 0.16;
-            const appliedDmg = phase === 'stage_boss' ? Math.max(2, Math.round(p.damage * petBossScale)) : p.damage;
+            const appliedDmg =
+              phase === 'stage_boss' ? Math.max(2, Math.round(p.damage * petBossScale * bossArmorMult)) : p.damage;
             monsterHp = Math.max(0, monsterHp - appliedDmg);
             if (p.delayEnemyTicks) {
               enemyCounterCooldown += p.delayEnemyTicks;
@@ -2152,7 +2360,20 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           if (enemyBurnTimer <= 0) {
             enemyBurnTicks -= 1;
             enemyBurnTimer = 48;
-            const burnDmg = Math.max(3, Math.round(propsRef.current.heroAttackPower * (phase === 'stage_boss' ? 0.06 : 0.14)));
+            const burnArmor =
+              phase !== 'stage_boss' || totSec <= 20
+                ? 1.0
+                : enc.isRaid || enc.tier === 'boss'
+                  ? 0.7
+                  : enc.tier === 'miniboss'
+                    ? 0.78
+                    : enc.tier === 'elite'
+                      ? 0.85
+                      : 1.0;
+            const burnDmg = Math.max(
+              2,
+              Math.round(propsRef.current.heroAttackPower * (phase === 'stage_boss' ? 0.06 * burnArmor : 0.14))
+            );
             monsterHp = Math.max(0, monsterHp - burnDmg);
             enemyHitFlash = 6;
             if (phase === 'stage_boss' && rewardCb && sessionBossOutcome === 'none') {
@@ -2174,6 +2395,57 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           }
         } else if (monsterHp <= 0) {
           enemyBurnTicks = 0;
+          enemyPoisonStacks = 0;
+          enemyDebuffStacks = 0;
+          enemyAtkDebuffRatio = 0;
+          enemyVulnBonus = 0;
+        }
+
+        // Plague Mage Poison DoT ticks (scales with stacks; Virulent Strain at Rank III can Crit & leech 10% HP)
+        if (enemyPoisonStacks > 0 && (phase === 'skirmish' || phase === 'stage_boss') && monsterHp > 0) {
+          enemyPoisonTimer -= 1;
+          if (enemyPoisonTimer <= 0) {
+            enemyPoisonTimer = 54;
+            const poisonCrit = mc.id === 'plaguemage' && rank >= 3 && Math.random() < 0.25;
+            const rawPoison = Math.max(
+              2,
+              Math.round(
+                propsRef.current.heroAttackPower *
+                  (phase === 'stage_boss' ? 0.035 : 0.08) *
+                  enemyPoisonStacks *
+                  (poisonCrit ? 1.5 : 1)
+              )
+            );
+            monsterHp = Math.max(0, monsterHp - rawPoison);
+            enemyHitFlash = 5;
+            if (mc.id === 'plaguemage' && rank >= 3) {
+              heroHp = Math.min(maxHp, heroHp + Math.max(1, Math.round(rawPoison * 0.1)));
+            }
+            if (phase === 'stage_boss' && rewardCb && sessionBossOutcome === 'none') {
+              rewardCb({
+                kind: 'boss_hit',
+                xp: 0,
+                shards: 0,
+                runeStones: 0,
+                bossChipDmg: rawPoison,
+                monsterNameTh,
+                monsterNameEn,
+                won: true,
+              });
+            }
+            if (visible) {
+              pops.push({
+                x: monsterX - 10,
+                y: 28,
+                vy: -0.6,
+                gravity: 0.02,
+                text: `☠️-${rawPoison}${poisonCrit ? '!' : ''}`,
+                color: poisonCrit ? '#4ade80' : '#86efac',
+                life: 30,
+                maxLife: 30,
+              });
+            }
+          }
         }
 
         // Update choreographed class/rank spell casts (runs even while hidden!)
@@ -2190,8 +2462,19 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               monsterKnockbackX = Math.min(10, monsterKnockbackX + (c.tier >= 3 || c.isCrit ? 6.5 : 3.5));
               enemySquashFrames = c.tier >= 3 || c.isCrit ? 11 : 7;
               triggerGameFeel(c.tier >= 3 || c.isCrit ? 'large' : c.tier >= 2 ? 'medium' : 'small');
+              const castArmorMult =
+                phase !== 'stage_boss' || totSec <= 20
+                  ? 1.0
+                  : enc.isRaid || enc.tier === 'boss'
+                    ? 0.7
+                    : enc.tier === 'miniboss'
+                      ? 0.78
+                      : enc.tier === 'elite'
+                        ? 0.85
+                        : 1.0;
               const castBossScale = totSec <= 20 ? 0.42 : 0.22;
-              const appliedDmg = phase === 'stage_boss' ? Math.max(4, Math.round(c.damage * castBossScale)) : c.damage;
+              const appliedDmg =
+                phase === 'stage_boss' ? Math.max(3, Math.round(c.damage * castBossScale * castArmorMult)) : c.damage;
               monsterHp = Math.max(0, monsterHp - appliedDmg);
               if (phase === 'stage_boss' && rewardCb && sessionBossOutcome === 'none') {
                 rewardCb({

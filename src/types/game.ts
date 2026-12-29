@@ -20,7 +20,17 @@ export type MageClassId =
   | 'spellblade'
   | 'arcanebard'
   | 'artificer'
-  | 'dragonmage';
+  | 'dragonmage'
+  | 'inkmage'
+  | 'gravimancer'
+  | 'mirrormage'
+  | 'fatemage'
+  | 'plaguemage'
+  | 'riftwalker'
+  | 'hexwarlock'
+  | 'shadowarch'
+  | 'empathmage'
+  | 'apocalypse';
 
 export type FocusCategoryId = 'study' | 'exam' | 'reading' | 'work' | 'notes' | 'open';
 
@@ -186,6 +196,7 @@ export interface MageClass {
   masteryName: string;
   masteryDesc: string;
   evolutions: [ClassEvolutionStage, ClassEvolutionStage];
+  hiddenUnlock?: 'chapter10';
 }
 
 export interface Encounter {
@@ -554,6 +565,7 @@ export interface GameState {
   nextSessionBuff?: NextSessionBuff | null;
   recentEventProps?: TravelPropKind[];
   demoFastMode: boolean;
+  apocalypseUnlocked?: boolean;
   armedSpellSlot: SpellSlot;
   armedSpellSlots?: SpellSlot[];
   tasks: FocusTask[];

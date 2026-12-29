@@ -18,6 +18,7 @@ import {
   getGlobalMasteryPassives,
   getPartyUnlockStatus,
   getTodayStr,
+  isClassUnlocked,
   jobXpNeededForLevel,
 } from '../engine/gameLogic';
 import { localizeArmoryItem, localizeClass, tExpansion, tx } from '../i18n/translations';
@@ -1034,10 +1035,11 @@ export const JobPartyPanel: React.FC<JobPartyPanelProps> = ({
         </div>
       </section>
 
-      {/* All 20 Mage Jobs Grid */}
+      {/* All 30 Mage Jobs Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(156px, 1fr))', gap: 9 }}>
         {MAGE_CLASSES.map((rawCls) => {
           const loc = localizeClass(rawCls, lang);
+          const unlocked = isClassUnlocked(state, rawCls.id);
           const jp = getActiveJobProgress(state, rawCls.id);
           const rank = getClassRank(state, rawCls.id);
           const needed = jobXpNeededForLevel(jp.jobLevel);
@@ -1045,8 +1047,8 @@ export const JobPartyPanel: React.FC<JobPartyPanelProps> = ({
           const isMain = state.classId === rawCls.id;
           const isSub = state.subClassId === rawCls.id;
           const isAlly = partyAllies.includes(rawCls.id);
-          const canBeSub = unlock.subClassUnlocked && !isMain && rank >= 2;
-          const canBeAlly = unlock.maxPartyAllies > 0 && !isMain;
+          const canBeSub = unlocked && unlock.subClassUnlocked && !isMain && rank >= 2;
+          const canBeAlly = unlocked && unlock.maxPartyAllies > 0 && !isMain;
 
           return (
             <div
@@ -1054,6 +1056,7 @@ export const JobPartyPanel: React.FC<JobPartyPanelProps> = ({
               className="surface-card"
               style={{
                 padding: 10,
+                opacity: unlocked ? 1 : 0.72,
                 border: isMain
                   ? `1.5px solid ${rawCls.accent}`
                   : isSub || isAlly
@@ -1065,24 +1068,40 @@ export const JobPartyPanel: React.FC<JobPartyPanelProps> = ({
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <HeroSprite32Avatar classId={rawCls.id} rank={rank} size={36} />
+                <div style={{ position: 'relative', filter: unlocked ? 'none' : 'brightness(0.15) contrast(1.6)' }}>
+                  <HeroSprite32Avatar classId={rawCls.id} rank={rank} size={36} />
+                </div>
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ fontSize: 11.5, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {lang === 'en' ? loc.enName : loc.name}
+                    {unlocked ? (lang === 'en' ? loc.enName : loc.name) : tx(lang, '🔒 ??? อาชีพลับ', '🔒 ??? Hidden')}
                   </div>
                   <div className="tabular-nums" style={{ fontSize: 10, color: 'var(--text-secondary)', fontWeight: 700 }}>
-                    Job Lv.{jp.jobLevel} · R{rank}
-                    {jp.mastered ? ' ★' : ''}
+                    {unlocked
+                      ? `Job Lv.${jp.jobLevel} · R${rank}${jp.mastered ? ' ★' : ''}`
+                      : tx(lang, 'เคลียร์บทที่ 10 เพื่อปลดล็อก', 'Clear Chapter X')}
                   </div>
                 </div>
               </div>
 
               <div className="progress-track" style={{ height: 4 }}>
-                <div className="progress-fill" style={{ width: `${jp.mastered ? 100 : pct}%`, background: rawCls.accent }} />
+                <div className="progress-fill" style={{ width: `${unlocked ? (jp.mastered ? 100 : pct) : 0}%`, background: rawCls.accent }} />
               </div>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                {isMain ? (
+                {!unlocked ? (
+                  <span
+                    style={{
+                      fontSize: 9.5,
+                      fontWeight: 700,
+                      padding: '3px 7px',
+                      borderRadius: 7,
+                      background: 'rgba(127, 29, 29, 0.22)',
+                      color: '#fca5a5',
+                    }}
+                  >
+                    🔒 {tx(lang, 'บทที่ 10: THE COSMIC THRONE', 'Ch.10: THE COSMIC THRONE')}
+                  </span>
+                ) : isMain ? (
                   <span
                     style={{
                       fontSize: 9.5,
