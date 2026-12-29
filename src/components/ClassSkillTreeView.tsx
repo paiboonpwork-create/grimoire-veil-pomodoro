@@ -70,6 +70,7 @@ export const ClassSkillTreeView: React.FC<ClassSkillTreeViewProps> = ({
     rank: classRank,
     path: (classRank === 3 ? choice?.rank3 : classRank === 2 ? choice?.rank2 : choice?.rank1) || 'a',
   });
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const rankOpts = getClassRankSkillOptions(cls.id);
   const hasPathB = Boolean(rankOpts.pathB);
@@ -346,9 +347,9 @@ export const ClassSkillTreeView: React.FC<ClassSkillTreeViewProps> = ({
                     disabled={!data}
                     onClick={() => {
                       setInspectNode({ rank: tier.rank, path: pathId });
-                      if (data && hasPathB) onSelectPath(tier.rank, pathId);
+                      setSheetOpen(true);
                     }}
-                    className={`rpg-tree-node ${stateCls} ${isInspected ? 'is-selected' : ''}`}
+                    className={`rpg-tree-node ${stateCls} ${isInspected && sheetOpen ? 'is-selected' : ''}`}
                     title={data ? `${data.aName} / ${data.pName}` : ''}
                   >
                     <div className="rpg-tree-node-art" style={{ background: artBg }}>
@@ -388,87 +389,108 @@ export const ClassSkillTreeView: React.FC<ClassSkillTreeViewProps> = ({
             );
           })}
         </div>
+
+        <div style={{ textAlign: 'center', fontSize: 10, color: '#94a3b8', marginTop: 4 }}>
+          {tx(lang, '👆 แตะที่ไอคอนสกิลเพื่อดูรายละเอียดและสลับสายได้ทันที', '👆 Tap any skill icon to inspect & switch path instantly')}
+        </div>
       </div>
 
-      {/* MMORPG Tooltip Inspector Card for Selected Square Node */}
-      <div
-        className="surface-inset"
-        style={{
-          padding: '10px 12px',
-          borderRadius: 12,
-          borderColor: inspectedIsEquipped && activeTier.unlocked ? 'rgba(245, 196, 81, 0.55)' : 'var(--border-subtle)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 6,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-            <span style={{ fontSize: 18 }}>{inspectedData.emoji}</span>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-main)' }}>
-                {activeTier.label} · {inspectedPath === 'b' ? tx(lang, 'สาย B (ทางเลือก)', 'Path B (Alt)') : tx(lang, 'สาย A (หลัก)', 'Path A (Core)')}
+      {/* Floating Instant MMORPG Tooltip Sheet (zero scrolling needed) */}
+      {sheetOpen && (
+        <div className="rpg-skill-sheet-backdrop" onClick={() => setSheetOpen(false)}>
+          <div
+            className="surface-card surface-card-gold rpg-skill-sheet"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              padding: '13px 14px',
+              borderColor: inspectedIsEquipped && activeTier.unlocked ? 'rgba(245, 196, 81, 0.65)' : 'var(--border-subtle)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                <span style={{ fontSize: 20 }}>{inspectedData.emoji}</span>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-main)' }}>
+                    {activeTier.label} · {inspectedPath === 'b' ? tx(lang, 'สาย B (ทางเลือก)', 'Path B (Alt)') : tx(lang, 'สาย A (หลัก)', 'Path A (Core)')}
+                  </div>
+                  <div style={{ fontSize: 10.5, color: activeTier.unlocked ? 'var(--text-emerald-accent)' : 'var(--text-muted)', fontWeight: 700 }}>
+                    {activeTier.unlocked
+                      ? inspectedIsEquipped
+                        ? tx(lang, '✦ กำลังใช้งานอยู่', '✦ Currently Active')
+                        : tx(lang, 'ปลดล็อกแล้ว · กดเลือกสายนี้ได้เลย', 'Unlocked · Ready to activate')
+                      : `🔒 ${tx(lang, 'ปลดล็อกที่ ', 'Unlocks at ')}${activeTier.unlockHint}`}
+                  </div>
+                </div>
               </div>
-              <div style={{ fontSize: 10, color: activeTier.unlocked ? 'var(--text-emerald-accent)' : 'var(--text-muted)', fontWeight: 700 }}>
-                {activeTier.unlocked
-                  ? inspectedIsEquipped
-                    ? tx(lang, '✦ กำลังใช้งานอยู่', '✦ Currently Active')
-                    : tx(lang, 'ปลดล็อกแล้ว · แตะปุ่มด้านขวาเพื่อสลับใช้', 'Unlocked · Tap button to switch')
-                  : `🔒 ${tx(lang, 'ปลดล็อกที่ ', 'Unlocks at ')}${activeTier.unlockHint}`}
+
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setSheetOpen(false)}
+                className="btn-subtle"
+                style={{ width: 28, height: 28, padding: 0, fontSize: 13, fontWeight: 800, flexShrink: 0 }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div style={{ fontSize: 11.5, color: 'var(--text-emerald-accent)', lineHeight: 1.45 }}>
+              <strong>✦ Passive — {inspectedData.pName}:</strong>{' '}
+              <span style={{ color: 'var(--text-secondary)' }}>{inspectedData.pDesc}</span>
+            </div>
+            <div style={{ fontSize: 11.5, color: '#c4b5fd', lineHeight: 1.45 }}>
+              <strong>⚡ Active ({inspectedData.mp} MP) — {inspectedData.aName}:</strong>{' '}
+              <span style={{ color: 'var(--text-secondary)' }}>{inspectedData.aDesc}</span>
+            </div>
+
+            {hasPathB && activeTier.pathB && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectPath(activeTier.rank, inspectedPath);
+                  setSheetOpen(false);
+                }}
+                className={inspectedIsEquipped ? 'btn-subtle' : 'btn-gold'}
+                style={{ width: '100%', padding: '9px 12px', fontSize: 12, fontWeight: 800 }}
+              >
+                {inspectedIsEquipped
+                  ? tx(lang, '✓ กำลังใช้งานสายนี้อยู่', '✓ Currently Active')
+                  : tx(lang, `✦ เลือกใช้สาย ${inspectedPath.toUpperCase()} สำหรับ ${activeTier.label}`, `✦ Activate Path ${inspectedPath.toUpperCase()} for ${activeTier.label}`)}
+              </button>
+            )}
+
+            {/* Shared Core Skills Strip */}
+            <div
+              style={{
+                marginTop: 2,
+                paddingTop: 6,
+                borderTop: '1px dashed var(--divider-color)',
+                fontSize: 10,
+                color: 'var(--text-secondary)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2,
+              }}
+            >
+              <div>
+                <strong style={{ color: masteryUnlocked ? 'var(--text-gold-accent)' : 'var(--text-muted)' }}>
+                  Mastery (Lv.3) — {cls.masteryName}:
+                </strong>{' '}
+                {cls.masteryDesc}
+              </div>
+              <div>
+                <strong style={{ color: ultUnlocked ? 'var(--text-ult-accent)' : 'var(--text-muted)' }}>
+                  Ultimate (Lv.{cls.ultimateSpell.unlockLevel} · {getSpellCost(cls, 'ultimate', level, classRank, activeNeutralKeystone)} MP) — {cls.ultimateSpell.name}:
+                </strong>{' '}
+                {cls.ultimateSpell.desc}
               </div>
             </div>
           </div>
-
-          {hasPathB && activeTier.pathB && (
-            <button
-              type="button"
-              onClick={() => onSelectPath(activeTier.rank, inspectedPath)}
-              className={inspectedIsEquipped ? 'btn-subtle' : 'btn-gold'}
-              style={{ width: 'auto', padding: '5px 10px', fontSize: 10.5, fontWeight: 800 }}
-            >
-              {inspectedIsEquipped
-                ? tx(lang, '✓ ใช้งานอยู่', '✓ Active')
-                : tx(lang, `เลือกสาย ${inspectedPath.toUpperCase()}`, `Pick Path ${inspectedPath.toUpperCase()}`)}
-            </button>
-          )}
         </div>
-
-        <div style={{ fontSize: 11, color: 'var(--text-emerald-accent)', lineHeight: 1.4 }}>
-          <strong>✦ Passive — {inspectedData.pName}:</strong>{' '}
-          <span style={{ color: 'var(--text-secondary)' }}>{inspectedData.pDesc}</span>
-        </div>
-        <div style={{ fontSize: 11, color: '#c4b5fd', lineHeight: 1.4 }}>
-          <strong>⚡ Active ({inspectedData.mp} MP) — {inspectedData.aName}:</strong>{' '}
-          <span style={{ color: 'var(--text-secondary)' }}>{inspectedData.aDesc}</span>
-        </div>
-
-        {/* Shared Core Skills Strip */}
-        <div
-          style={{
-            marginTop: 2,
-            paddingTop: 6,
-            borderTop: '1px dashed var(--divider-color)',
-            fontSize: 10,
-            color: 'var(--text-secondary)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 2,
-          }}
-        >
-          <div>
-            <strong style={{ color: masteryUnlocked ? 'var(--text-gold-accent)' : 'var(--text-muted)' }}>
-              Mastery (Lv.3) — {cls.masteryName}:
-            </strong>{' '}
-            {cls.masteryDesc}
-          </div>
-          <div>
-            <strong style={{ color: ultUnlocked ? 'var(--text-ult-accent)' : 'var(--text-muted)' }}>
-              Ultimate (Lv.{cls.ultimateSpell.unlockLevel} · {getSpellCost(cls, 'ultimate', level, classRank, activeNeutralKeystone)} MP) — {cls.ultimateSpell.name}:
-            </strong>{' '}
-            {cls.ultimateSpell.desc}
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   );
 };

@@ -1054,4 +1054,39 @@ input[type='range'].gold-slider::-webkit-slider-thumb {
   z-index: 3;
 }
 
+/* Floating instant RPG Skill Tooltip Sheet on node tap (zero scrolling needed) */
+.rpg-skill-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(5, 8, 16, 0.45);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px 10px calc(74px + env(safe-area-inset-bottom, 0px));
+  animation: rpgSheetFadeIn 0.14s ease-out;
+}
+
+.rpg-skill-sheet {
+  width: 100%;
+  max-width: 460px;
+  max-height: 70vh;
+  overflow-y: auto;
+  border-radius: 16px;
+  box-shadow: 0 -6px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(245, 196, 81, 0.32);
+  animation: rpgSheetSlideUp 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes rpgSheetFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes rpgSheetSlideUp {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+
 

@@ -107,6 +107,7 @@ export const NeutralSkillTreeView: React.FC<NeutralSkillTreeViewProps> = ({
   timerRunning,
 }) => {
   const [selectedId, setSelectedId] = useState<string>('aether_spark');
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [confirmRespec, setConfirmRespec] = useState(false);
 
   const spentNeutral = getNeutralTreeSpentPoints(state);
@@ -242,18 +243,29 @@ export const NeutralSkillTreeView: React.FC<NeutralSkillTreeViewProps> = ({
         )}
       </div>
 
-      {/* Main 3-Column Interactive SVG Node Graph */}
-      <div
-        className="surface-card"
-        style={{
-          padding: '10px 8px 12px',
-          position: 'relative',
-          overflow: 'hidden',
-        }}
-      >
-        {/* 3 Branch Column Headers */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5, marginBottom: 6 }}>
-          {(['destruction', 'sustain', 'tactician'] as NeutralTreeBranch[]).map((bId) => {
+      {/* Unified MMORPG Dark Obsidian Board with Integrated 3-Branch Headers */}
+      <div className="rpg-tree-board" style={{ padding: '12px 6px 14px' }}>
+        <div className="rpg-tree-header" style={{ marginBottom: 8, paddingBottom: 8 }}>
+          <div className="rpg-tree-title" style={{ fontSize: 15 }}>
+            {tx(lang, 'ผังเวทย์กลาง (Neutral Magic)', 'Neutral Magic Tree')}
+          </div>
+          <div className="rpg-tree-sub tabular-nums">
+            {tx(lang, `แต้มคงเหลือ: ${state.skillPoints} · ใช้ไปแล้ว: ${spentNeutral} · แตะไอคอนเพื่อดูและอัพสกิล`, `Points Available: ${state.skillPoints} · Points spent: ${spentNeutral} · Tap icon to inspect`)}
+          </div>
+        </div>
+
+        {/* Integrated 3 Branch Column Headers inside Board */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 1fr)',
+            gap: 0,
+            marginBottom: 6,
+            paddingBottom: 8,
+            borderBottom: '1px solid rgba(148, 163, 184, 0.14)',
+          }}
+        >
+          {(['destruction', 'sustain', 'tactician'] as NeutralTreeBranch[]).map((bId, idx) => {
             const bm = BRANCH_COLORS[bId];
             const bSpent = NEUTRAL_SKILL_TREE.filter((n) => n.branch === bId).reduce(
               (s, n) => s + getNeutralNodeRank(state, n.id),
@@ -264,17 +276,15 @@ export const NeutralSkillTreeView: React.FC<NeutralSkillTreeViewProps> = ({
                 key={bId}
                 style={{
                   textAlign: 'center',
-                  padding: '4px 3px',
-                  borderRadius: 9,
-                  background: bm.bg,
-                  border: `1px solid ${bm.border}`,
+                  padding: '2px 4px',
+                  borderRight: idx < 2 ? '1px solid rgba(148, 163, 184, 0.14)' : undefined,
                 }}
               >
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 800, color: bm.color }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10.5, fontWeight: 800, color: bm.color }}>
                   <Icon name={bm.icon} size={10} />
                   <span>{lang === 'en' ? bm.en : bm.th}</span>
                 </div>
-                <div className="tabular-nums" style={{ fontSize: 8.5, color: 'var(--text-muted)', fontWeight: 700 }}>
+                <div className="tabular-nums" style={{ fontSize: 9, color: '#94a3b8', fontWeight: 700, marginTop: 1 }}>
                   {bSpent} SP
                 </div>
               </div>
@@ -282,103 +292,95 @@ export const NeutralSkillTreeView: React.FC<NeutralSkillTreeViewProps> = ({
           })}
         </div>
 
-        {/* Positioned MMORPG Square-Icon Graph with Thick Golden/Slate Arrows */}
-        <div className="rpg-tree-board" style={{ padding: '10px 6px 14px', marginTop: 4 }}>
-          <div className="rpg-tree-header" style={{ marginBottom: 8, paddingBottom: 6 }}>
-            <div className="rpg-tree-title" style={{ fontSize: 14 }}>
-              {tx(lang, 'ผังเวทย์กลาง (Neutral Magic)', 'Neutral Magic Tree')}
-            </div>
-            <div className="rpg-tree-sub tabular-nums">
-              {tx(lang, `แต้มคงเหลือ: ${state.skillPoints} · ใช้ไปแล้ว: ${spentNeutral}`, `Points Available: ${state.skillPoints} · Points spent: ${spentNeutral}`)}
-            </div>
-          </div>
+        <div style={{ position: 'relative', width: '100%', height: SVG_H }}>
+          <svg
+            viewBox={`0 0 300 ${SVG_H}`}
+            preserveAspectRatio="none"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              pointerEvents: 'none',
+            }}
+          >
+            <defs>
+              <linearGradient id="neutralGoldArrow" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#fde047" />
+                <stop offset="100%" stopColor="#f59e0b" />
+              </linearGradient>
+              <marker id="neutralArrowGold" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto">
+                <path d="M 0 1 L 9 5 L 0 9 z" fill="#f59e0b" />
+              </marker>
+              <marker id="neutralArrowDim" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto">
+                <path d="M 0 1 L 9 5 L 0 9 z" fill="#3b4559" />
+              </marker>
+            </defs>
+            {graphNodes.map((node) =>
+              node.requires.map((reqId) => {
+                const parent = NEUTRAL_NODE_MAP[reqId];
+                if (!parent) return null;
+                const x1 = COL_X[parent.gridPos.col];
+                const y1 = ROW_OFFSET + parent.gridPos.row * ROW_H;
+                const x2 = COL_X[node.gridPos.col];
+                const y2 = ROW_OFFSET + node.gridPos.row * ROW_H;
+                const pRank = getNeutralNodeRank(state, parent.id);
+                const cRank = getNeutralNodeRank(state, node.id);
+                const lit = pRank > 0 && cRank > 0;
+                const isCross = x1 !== x2;
+                const startY = y1 + 24;
+                const endY = y2 - 27;
+                const midY = (startY + endY) / 2;
+                const d = isCross
+                  ? `M ${x1} ${startY} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${endY}`
+                  : `M ${x1} ${startY} L ${x2} ${endY}`;
 
-          <div style={{ position: 'relative', width: '100%', height: SVG_H }}>
-            <svg
-              viewBox={`0 0 300 ${SVG_H}`}
-              preserveAspectRatio="none"
-              style={{
-                position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
-                pointerEvents: 'none',
-              }}
-            >
-              <defs>
-                <linearGradient id="neutralGoldArrow" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#fde047" />
-                  <stop offset="100%" stopColor="#f59e0b" />
-                </linearGradient>
-                <marker id="neutralArrowGold" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto">
-                  <path d="M 0 1 L 9 5 L 0 9 z" fill="#f59e0b" />
-                </marker>
-                <marker id="neutralArrowDim" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto">
-                  <path d="M 0 1 L 9 5 L 0 9 z" fill="#3b4559" />
-                </marker>
-              </defs>
-              {graphNodes.map((node) =>
-                node.requires.map((reqId) => {
-                  const parent = NEUTRAL_NODE_MAP[reqId];
-                  if (!parent) return null;
-                  const x1 = COL_X[parent.gridPos.col];
-                  const y1 = ROW_OFFSET + parent.gridPos.row * ROW_H;
-                  const x2 = COL_X[node.gridPos.col];
-                  const y2 = ROW_OFFSET + node.gridPos.row * ROW_H;
-                  const pRank = getNeutralNodeRank(state, parent.id);
-                  const cRank = getNeutralNodeRank(state, node.id);
-                  const lit = pRank > 0 && cRank > 0;
-                  const isCross = x1 !== x2;
-                  const startY = y1 + 24;
-                  const endY = y2 - 27;
-                  const midY = (startY + endY) / 2;
-                  const d = isCross
-                    ? `M ${x1} ${startY} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${endY}`
-                    : `M ${x1} ${startY} L ${x2} ${endY}`;
+                return (
+                  <path
+                    key={`${reqId}->${node.id}`}
+                    d={d}
+                    fill="none"
+                    stroke={lit ? 'url(#neutralGoldArrow)' : '#334155'}
+                    strokeWidth={lit ? 4.2 : 3}
+                    strokeLinejoin="round"
+                    markerEnd={lit ? 'url(#neutralArrowGold)' : 'url(#neutralArrowDim)'}
+                    style={lit ? { filter: 'drop-shadow(0 0 3px rgba(245,158,11,0.55))' } : undefined}
+                  />
+                );
+              })
+            )}
+          </svg>
 
-                  return (
-                    <path
-                      key={`${reqId}->${node.id}`}
-                      d={d}
-                      fill="none"
-                      stroke={lit ? 'url(#neutralGoldArrow)' : '#334155'}
-                      strokeWidth={lit ? 4.2 : 3}
-                      strokeLinejoin="round"
-                      markerEnd={lit ? 'url(#neutralArrowGold)' : 'url(#neutralArrowDim)'}
-                      style={lit ? { filter: 'drop-shadow(0 0 3px rgba(245,158,11,0.55))' } : undefined}
-                    />
-                  );
-                })
-              )}
-            </svg>
+          {/* Render All 29 Graph Nodes as Crisp Square Framed Icons */}
+          {graphNodes.map((node) => {
+            const rank = getNeutralNodeRank(state, node.id);
+            const unlocked = isNeutralNodeUnlocked(node, state);
+            const maxed = rank >= node.maxRank;
+            const canUp = state.skillPoints > 0 && unlocked && !maxed;
+            const isSel = selected.id === node.id && sheetOpen;
+            const bm = BRANCH_COLORS[node.branch];
+            const isArmed = node.type === 'active' && armedSlots.includes(node.id as SpellSlot);
 
-            {/* Render All 29 Graph Nodes as Crisp Square Framed Icons */}
-            {graphNodes.map((node) => {
-              const rank = getNeutralNodeRank(state, node.id);
-              const unlocked = isNeutralNodeUnlocked(node, state);
-              const maxed = rank >= node.maxRank;
-              const canUp = state.skillPoints > 0 && unlocked && !maxed;
-              const isSel = selected.id === node.id;
-              const bm = BRANCH_COLORS[node.branch];
-              const isArmed = node.type === 'active' && armedSlots.includes(node.id as SpellSlot);
+            const leftPct = (COL_X[node.gridPos.col] / 300) * 100;
+            const topPx = ROW_OFFSET + node.gridPos.row * ROW_H;
+            const stateCls = !unlocked
+              ? 'is-locked'
+              : maxed
+                ? 'is-maxed'
+                : rank > 0
+                  ? 'is-partial'
+                  : 'is-available';
 
-              const leftPct = (COL_X[node.gridPos.col] / 300) * 100;
-              const topPx = ROW_OFFSET + node.gridPos.row * ROW_H;
-              const stateCls = !unlocked
-                ? 'is-locked'
-                : maxed
-                  ? 'is-maxed'
-                  : rank > 0
-                    ? 'is-partial'
-                    : 'is-available';
-
-              return (
-                <button
-                  key={node.id}
-                  id={`neutralNode_${node.id}`}
-                  onClick={() => setSelectedId(node.id)}
-                  title={lang === 'en' ? node.enName : node.thName}
-                  className={`rpg-tree-node ${stateCls} ${isSel ? 'is-selected' : ''}`}
+            return (
+              <button
+                key={node.id}
+                id={`neutralNode_${node.id}`}
+                onClick={() => {
+                  setSelectedId(node.id);
+                  setSheetOpen(true);
+                }}
+                title={lang === 'en' ? node.enName : node.thName}
+                className={`rpg-tree-node ${stateCls} ${isSel ? 'is-selected' : ''}`}
                   style={{
                     position: 'absolute',
                     left: `${leftPct}%`,
@@ -445,7 +447,6 @@ export const NeutralSkillTreeView: React.FC<NeutralSkillTreeViewProps> = ({
             })}
           </div>
         </div>
-      </div>
 
       {/* Dedicated Apex Keystones Selector Banner (12+ Neutral Points) */}
       <div
@@ -481,12 +482,15 @@ export const NeutralSkillTreeView: React.FC<NeutralSkillTreeViewProps> = ({
             const rank = getNeutralNodeRank(state, ks.id);
             const unlocked = isNeutralNodeUnlocked(ks, state);
             const isActive = state.activeNeutralKeystone === ks.id;
-            const isSel = selected.id === ks.id;
+            const isSel = selected.id === ks.id && sheetOpen;
             return (
               <button
                 key={ks.id}
                 id={`neutralKeystone_${ks.id}`}
-                onClick={() => setSelectedId(ks.id)}
+                onClick={() => {
+                  setSelectedId(ks.id);
+                  setSheetOpen(true);
+                }}
                 style={{
                   padding: '8px 6px',
                   borderRadius: 11,
@@ -543,18 +547,40 @@ export const NeutralSkillTreeView: React.FC<NeutralSkillTreeViewProps> = ({
         </div>
       </div>
 
-      {/* Bottom Selected Node Detail Drawer */}
-      <div
-        className={`surface-card ${selRank > 0 || selCanUp ? 'surface-card-gold' : ''}`}
-        style={{
-          padding: 12,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 8,
-          borderColor: selBranch.border,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      {/* Floating Instant Selected Node Detail Sheet (zero scrolling needed) */}
+      {sheetOpen && (
+        <div className="rpg-skill-sheet-backdrop" onClick={() => setSheetOpen(false)}>
+          <div
+            className={`surface-card rpg-skill-sheet ${selRank > 0 || selCanUp ? 'surface-card-gold' : ''}`}
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              padding: 13,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+              borderColor: selBranch.border,
+              position: 'relative',
+            }}
+          >
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={() => setSheetOpen(false)}
+              className="btn-subtle"
+              style={{
+                position: 'absolute',
+                top: 10,
+                right: 10,
+                width: 26,
+                height: 26,
+                padding: 0,
+                fontSize: 12,
+                fontWeight: 800,
+              }}
+            >
+              ✕
+            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingRight: 30 }}>
           <div
             className="surface-inset"
             style={{
@@ -793,7 +819,9 @@ export const NeutralSkillTreeView: React.FC<NeutralSkillTreeViewProps> = ({
             <span>{getPrereqText(selected)}</span>
           </div>
         )}
-      </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
