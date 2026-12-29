@@ -107,7 +107,7 @@ export async function scheduleTimerEndNotification(title: string, body: string, 
             body,
             schedule: { at: new Date(fireAtTimestampMs), allowWhileIdle: true },
             sound: undefined,
-            smallIcon: 'ic_stat_icon_config_sample',
+            smallIcon: 'ic_stat_hourglass',
           },
         ],
       });

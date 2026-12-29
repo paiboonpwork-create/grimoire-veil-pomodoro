@@ -10,6 +10,7 @@ const config: CapacitorConfig = {
   },
   plugins: {
     LocalNotifications: {
+      smallIcon: 'ic_stat_hourglass',
       iconColor: '#d97706',
     },
     StatusBar: {
