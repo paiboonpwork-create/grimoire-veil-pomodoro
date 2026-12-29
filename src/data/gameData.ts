@@ -2655,13 +2655,13 @@ export const CHAPTERS: Chapter[] = [
   },
 ];
 
-// Rebalance Elite / Miniboss / Boss durability so boss encounters match live multi-hero + pet DPS
+// Long-term RPG difficulty rebalance: scale encounter durability across all tiers & chapters so gear, ranks, and spells matter
 for (const ch of CHAPTERS) {
+  const chDepth = 1 + Math.max(0, ch.id - 1) * 0.05;
   for (const enc of ch.encounters) {
-    const mult = enc.tier === 'boss' ? 3.0 : enc.tier === 'miniboss' ? 2.3 : enc.tier === 'elite' ? 1.8 : 1.0;
-    if (mult > 1) {
-      enc.maxHp = Math.round((enc.maxHp * mult) / 10) * 10;
-    }
+    const tierMult = enc.tier === 'boss' ? 3.45 : enc.tier === 'miniboss' ? 2.65 : enc.tier === 'elite' ? 2.0 : 1.25;
+    enc.maxHp = Math.max(60, Math.round((enc.maxHp * tierMult * chDepth) / 10) * 10);
+    enc.rewardShards = Math.max(6, Math.round(enc.rewardShards * 0.85));
   }
 }
 

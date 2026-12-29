@@ -78,14 +78,14 @@ export function getDayKeyOffset(daysAgo: number): string {
 }
 
 /**
- * Balanced RPG XP curve across 10 Chapters (Lv.1 -> Lv.38+):
- * - Lv.1->2: 220 XP (~1-2 focus sessions)
- * - Lv.1->10 (Rank II & Ultimate): 8,712 cumulative XP (~25-30 sessions)
- * - Lv.1->25 (Rank III): 106,572 cumulative XP (~95-115 sessions)
+ * Long-term RPG XP curve across 10 Chapters & 30 Classes (Lv.1 -> Lv.40+):
+ * - Lv.1->2: 300 XP (~2-3 focus sessions)
+ * - Lv.1->10 (Rank II & Ultimate): steeper mid-game progression so gear & spells shine
+ * - Lv.1->25 (Rank III): rewarding multi-month mastery journey
  */
 export function xpNeededForLevel(lvl: number): number {
   const n = Math.max(0, Math.floor(lvl) - 1);
-  return Math.round(220 + n * 85 + n * n * 18);
+  return Math.round(300 + n * 115 + n * n * 26);
 }
 
 export interface RecommendedLevelRange {
@@ -134,9 +134,9 @@ export function getEncounterRecommendedLevel(enc: {
 
 /**
  * Scales earned XP based on hero level vs encounter recommended level:
- * - Overleveled by 1 / 2 / 3 / 4+: 85% / 65% / 45% / 25% (floor 25%)
+ * - Overleveled by 1 / 2 / 3 / 4+: 80% / 55% / 35% / 20% (encourages pushing harder chapters)
  * - Within recommended range: 100%
- * - Underleveled challenge bonus: +8% per level below min, capped at +30% (1.30x)
+ * - Underleveled challenge bonus: +10% per level below min, capped at +35% (1.35x)
  */
 export function getEncounterXpModifier(
   heroLevel: number,
@@ -153,12 +153,12 @@ export function getEncounterXpModifier(
 
   if (lvl > range.max) {
     const diff = lvl - range.max;
-    const mult = diff === 1 ? 0.85 : diff === 2 ? 0.65 : diff === 3 ? 0.45 : 0.25;
+    const mult = diff === 1 ? 0.8 : diff === 2 ? 0.55 : diff === 3 ? 0.35 : 0.2;
     return { multiplier: mult, status: 'overleveled', range };
   }
   if (lvl < range.min) {
     const diff = range.min - lvl;
-    const mult = Math.min(1.3, 1 + diff * 0.08);
+    const mult = Math.min(1.35, 1 + diff * 0.1);
     return { multiplier: Number(mult.toFixed(2)), status: 'underleveled', range };
   }
   return { multiplier: 1, status: 'optimal', range };
@@ -176,10 +176,10 @@ export const EXPANSION_UNLOCK_GATES = {
   jobRank3Level: 25,
 } as const;
 
-/** FFV ABP curve per Job Level: fast early progression, rewarding Lv.25 Mastery. */
+/** Balanced ABP curve per Job Level: meaningful multi-session progression across 30 classes. */
 export function jobXpNeededForLevel(jobLevel: number): number {
   const n = Math.max(0, Math.floor(jobLevel) - 1);
-  return Math.round(120 + n * 52 + n * n * 10);
+  return Math.round(170 + n * 70 + n * n * 15);
 }
 
 export function deriveJobRank(jobLevel: number): ClassRank {
@@ -513,13 +513,13 @@ export function getHeroMaxHp(
   const safeJobLvl = Math.max(1, Math.floor(jobLevel ?? safeLvl));
   const safeInn = Math.max(1, Math.floor(innLevel || 1));
   const safeGear = Math.max(0, Math.min(3, Math.floor(equippedGearCount || 0)));
-  // 70% Character Level + 30% Active Job Level HP scaling
+  // 70% Character Level + 30% Active Job Level HP scaling (rebalanced so defensive classes, gear & Inn matter!)
   const rawHp =
-    125 +
-    Math.round((safeLvl - 1) * 15.4 + (safeJobLvl - 1) * 6.6) +
-    (classRank - 1) * 45 +
-    (safeInn - 1) * 32 +
-    safeGear * 24;
+    110 +
+    Math.round((safeLvl - 1) * 12.0 + (safeJobLvl - 1) * 5.0) +
+    (classRank - 1) * 35 +
+    (safeInn - 1) * 24 +
+    safeGear * 18;
   // Shadow Architect Rank I Passive "Dark Foundation": +15% Max HP
   const classHpBonus = classId === 'shadowarch' ? 0.15 : 0;
   return Math.round(rawHp * (1 + Math.max(0, masteryHpBonus) + classHpBonus));
@@ -1365,15 +1365,15 @@ export function calculateSessionRewards(
       : 1 + Math.max(0, Math.min(10, enc.chapterId || 1) - 1) * 0.14;
   const encounterXpMod = getEncounterXpModifier(state.level, enc);
 
-  const baseXp = Math.round(minutes * 2.6 * chapterBaseXpScale);
-  const baseDmg = Math.round(minutes * 1.4);
-  const baseShards = Math.max(5, Math.round(minutes * 0.36));
+  const baseXp = Math.round(minutes * 2.15 * chapterBaseXpScale);
+  const baseDmg = Math.round(minutes * 1.15);
+  const baseShards = Math.max(4, Math.round(minutes * 0.28));
 
-  // 70% Character Level + 30% Active Job Level Combat Scaling (+3%/lvl equivalent, up to +120%)
+  // 70% Character Level + 30% Active Job Level Combat Scaling (up to +100% so gear, skills & rank evolutions matter!)
   const activeJob = getActiveJobProgress(state, state.classId);
   const levelDmgBonus = Math.min(
-    1.2,
-    Math.max(0, state.level - 1) * 0.021 + Math.max(0, activeJob.jobLevel - 1) * 0.009
+    1.0,
+    Math.max(0, state.level - 1) * 0.016 + Math.max(0, activeJob.jobLevel - 1) * 0.008
   );
   const globalMastery = getGlobalMasteryPassives(state);
   const subCls =
@@ -2506,43 +2506,44 @@ export function rollBossChestDrop(enc: FlatEncounter, lang: AppLanguage = 'th'):
 
   const roll = Math.random();
   if (enc.tier === 'boss') {
-    if (roll < 0.35) {
+    if (roll < 0.2) {
       return {
-        title: tx(lang, 'หีบสมบัติราชันย์บอส', 'Sovereign Boss Chest'),
-        desc: tx(lang, 'ได้รับ คัมภีร์เร่งพลังรอบด้าน x1 และ +25 Veil Shards!', 'Received Scroll of Arcane Surge x1 & +25 Veil Shards!'),
+        title: tx(lang, 'หีบสมบัติราชันย์บอส (หายาก!)', 'Sovereign Boss Chest (Rare!)'),
+        desc: tx(lang, 'ได้รับ คัมภีร์เร่งพลังรอบด้าน x1 และ +32 Veil Shards!', 'Received Scroll of Arcane Surge x1 & +32 Veil Shards!'),
         potionId: 'scroll_haste',
-        bonusShards: 25,
+        bonusShards: 32,
       };
     }
-    if (roll < 0.7) {
+    if (roll < 0.58) {
       return {
         title: tx(lang, 'หีบสมบัติเนตรคริติคอล', 'Keen Eye Treasure Chest'),
-        desc: tx(lang, 'ได้รับ น้ำยาเนตรคมกริบ x1 และ +20 Veil Shards!', 'Received Keen Eye Elixir x1 & +20 Veil Shards!'),
+        desc: tx(lang, 'ได้รับ น้ำยาเนตรคมกริบ x1 และ +16 Veil Shards!', 'Received Keen Eye Elixir x1 & +16 Veil Shards!'),
         potionId: 'critical_elixir',
-        bonusShards: 20,
+        bonusShards: 16,
       };
     }
     return {
       title: tx(lang, 'หีบศิลามหาเวทย์', 'Grand Shard Coffer'),
-      desc: tx(lang, 'ได้รับโบนัสพิเศษ +45 Veil Shards!', 'Received bonus +45 Veil Shards!'),
-      bonusShards: 45,
+      desc: tx(lang, 'ได้รับโบนัสพิเศษ +24 Veil Shards!', 'Received bonus +24 Veil Shards!'),
+      bonusShards: 24,
     };
   }
 
-  // Mini-boss drop
-  if (roll < 0.5) {
+  // Mini-boss drop (70% drop chance so chest drops feel rewarding & rare!)
+  if (roll > 0.7) return null;
+  if (roll < 0.35) {
     return {
       title: tx(lang, 'หีบสมบัติมินิบอส', 'Mini-Boss Chest'),
-      desc: tx(lang, 'ได้รับ น้ำยาเพลิงมังกร x1 และ +12 Veil Shards!', 'Received Dragonfire Draught x1 & +12 Veil Shards!'),
+      desc: tx(lang, 'ได้รับ น้ำยาเพลิงมังกร x1 และ +8 Veil Shards!', 'Received Dragonfire Draught x1 & +8 Veil Shards!'),
       potionId: 'draught_dmg',
-      bonusShards: 12,
+      bonusShards: 8,
     };
   }
   return {
     title: tx(lang, 'หีบโอสถแห่งปัญญา', "Scholar's Elixir Chest"),
-    desc: tx(lang, 'ได้รับ โอสถเร่งปัญญา x1 และ +12 Veil Shards!', 'Received Elixir of Focus x1 & +12 Veil Shards!'),
+    desc: tx(lang, 'ได้รับ โอสถเร่งปัญญา x1 และ +8 Veil Shards!', 'Received Elixir of Focus x1 & +8 Veil Shards!'),
     potionId: 'elixir_xp',
-    bonusShards: 12,
+    bonusShards: 8,
   };
 }
 

@@ -982,16 +982,30 @@ export function getEquippedTitleDef(state: GameState): AchievementDef | null {
 // 5. BREAK-TIME CHRONICLES: 20 EVENT-LINKED PROPS & CHOICE EVENTS
 // =========================================================================
 export const EVENT_TRAVEL_PROPS_BY_CHAPTER: Record<number, TravelPropKind[]> = {
-  1: ['whispering_tree', 'wandering_scribe', 'bard_campfire', 'job_obelisk'],
-  2: ['smith_wagon', 'gilded_urn', 'blood_shrine', 'goblin_peddler'],
-  3: ['crystal_geode', 'sealed_reliquary', 'mimic_chest', 'job_obelisk'],
-  4: ['ancient_waystone', 'chrono_sundial', 'gilded_urn', 'goblin_peddler'],
-  5: ['sunken_coffer', 'moon_altar', 'sealed_reliquary', 'cursed_grimoire'],
-  6: ['skyforge_anvil', 'smith_wagon', 'crystal_geode', 'blind_oracle'],
-  7: ['blood_shrine', 'cursed_grimoire', 'mimic_chest', 'blind_oracle'],
-  8: ['astral_well', 'chrono_sundial', 'moon_altar', 'ancient_waystone'],
-  9: ['void_rift_shard', 'blind_oracle', 'skyforge_anvil', 'cursed_grimoire'],
-  10: ['void_rift_shard', 'astral_well', 'job_obelisk', 'chrono_sundial'],
+  1: [
+    'whispering_tree',
+    'bard_campfire',
+    'job_obelisk',
+    'herbalist_girl',
+    'trail_hiker',
+    'woodcutter',
+    'villager_basket',
+    'shepherd_boy',
+    'foot_traveler',
+    'forest_ranger',
+    'wandering_minstrel',
+    'patrol_knight',
+    'wandering_scribe',
+  ],
+  2: ['smith_wagon', 'gilded_urn', 'blood_shrine', 'goblin_peddler', 'patrol_knight', 'trail_hiker', 'potion_witch'],
+  3: ['crystal_geode', 'sealed_reliquary', 'mimic_chest', 'job_obelisk', 'potion_witch', 'foot_traveler', 'wandering_minstrel'],
+  4: ['ancient_waystone', 'chrono_sundial', 'gilded_urn', 'goblin_peddler', 'trail_hiker', 'foot_traveler', 'patrol_knight'],
+  5: ['sunken_coffer', 'moon_altar', 'sealed_reliquary', 'cursed_grimoire', 'forest_ranger', 'potion_witch', 'herbalist_girl'],
+  6: ['skyforge_anvil', 'smith_wagon', 'crystal_geode', 'blind_oracle', 'patrol_knight', 'wandering_minstrel'],
+  7: ['blood_shrine', 'cursed_grimoire', 'mimic_chest', 'blind_oracle', 'forest_ranger', 'potion_witch'],
+  8: ['astral_well', 'chrono_sundial', 'moon_altar', 'ancient_waystone', 'foot_traveler', 'wandering_scribe'],
+  9: ['void_rift_shard', 'blind_oracle', 'skyforge_anvil', 'cursed_grimoire', 'patrol_knight'],
+  10: ['void_rift_shard', 'astral_well', 'job_obelisk', 'chrono_sundial', 'blind_oracle'],
 };
 
 export function getChapterEventProps(chapterId: number): TravelPropKind[] {

@@ -522,15 +522,15 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let lootTitleEn = 'Ancient Chest';
 
     const LOOT_ASSETS: { prop: TravelPropKind; th: string; en: string; shards: number; xp: number; mp: number; runeChance: number }[] = [
-      { prop: 'chest', th: 'หีบสมบัติโบราณ', en: 'Ancient Chest', shards: 10, xp: 6, mp: 0, runeChance: 0.35 },
-      { prop: 'shrine', th: 'แท่นบูชาเวทย์มนตร์', en: 'Arcane Shrine', shards: 5, xp: 10, mp: 14, runeChance: 0.2 },
-      { prop: 'fairy_tree', th: 'ต้นไม้ภูตแสงดาว', en: 'Starlight Fairy Tree', shards: 8, xp: 8, mp: 18, runeChance: 0.25 },
-      { prop: 'crystal_cave', th: 'ถ้ำคริสตัลรูน', en: 'Runic Crystal Cave', shards: 12, xp: 5, mp: 0, runeChance: 0.55 },
-      { prop: 'fortune_tent', th: 'กระโจมโชคลาภ', en: 'Fortune Pavilion', shards: 11, xp: 9, mp: 8, runeChance: 0.3 },
-      { prop: 'merchant', th: 'พ่อค้าพเนจรใจดี', en: 'Kind Wayfarer Merchant', shards: 9, xp: 7, mp: 10, runeChance: 0.35 },
-      { prop: 'ancient_ruins', th: 'ซากวิหารโบราณ', en: 'Ancient Marble Ruins', shards: 11, xp: 11, mp: 10, runeChance: 0.45 },
-      { prop: 'waterfall_cliff', th: 'ผาน้ำตกศักดิ์สิทธิ์', en: 'Sacred Waterfall Cliff', shards: 7, xp: 8, mp: 22, runeChance: 0.25 },
-      { prop: 'lantern_arch', th: 'ซุ้มโคมไฟนำโชค', en: 'Fortune Lantern Arch', shards: 12, xp: 8, mp: 12, runeChance: 0.35 },
+      { prop: 'chest', th: 'หีบสมบัติโบราณ', en: 'Ancient Chest', shards: 6, xp: 5, mp: 0, runeChance: 0.16 },
+      { prop: 'shrine', th: 'แท่นบูชาเวทย์มนตร์', en: 'Arcane Shrine', shards: 4, xp: 8, mp: 12, runeChance: 0.12 },
+      { prop: 'fairy_tree', th: 'ต้นไม้ภูตแสงดาว', en: 'Starlight Fairy Tree', shards: 5, xp: 6, mp: 14, runeChance: 0.14 },
+      { prop: 'crystal_cave', th: 'ถ้ำคริสตัลรูน', en: 'Runic Crystal Cave', shards: 7, xp: 4, mp: 0, runeChance: 0.28 },
+      { prop: 'fortune_tent', th: 'กระโจมโชคลาภ', en: 'Fortune Pavilion', shards: 7, xp: 7, mp: 6, runeChance: 0.15 },
+      { prop: 'merchant', th: 'พ่อค้าพเนจรใจดี', en: 'Kind Wayfarer Merchant', shards: 6, xp: 5, mp: 8, runeChance: 0.16 },
+      { prop: 'ancient_ruins', th: 'ซากวิหารโบราณ', en: 'Ancient Marble Ruins', shards: 7, xp: 8, mp: 8, runeChance: 0.22 },
+      { prop: 'waterfall_cliff', th: 'ผาน้ำตกศักดิ์สิทธิ์', en: 'Sacred Waterfall Cliff', shards: 5, xp: 6, mp: 16, runeChance: 0.12 },
+      { prop: 'lantern_arch', th: 'ซุ้มโคมไฟนำโชค', en: 'Fortune Lantern Arch', shards: 8, xp: 6, mp: 10, runeChance: 0.18 },
     ];
     let activeLootDef = LOOT_ASSETS[0];
     let lastZoneIdx = -1;
@@ -552,6 +552,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let lastQuestProp: TravelPropKind | null = null;
     let fountainX = LOGICAL_W + 60;
     const passingProps: { kind: TravelPropKind; x: number; fadeLife?: number; maxFadeLife?: number }[] = [];
+    const recentSpawnedEventProps: TravelPropKind[] = [];
     const landmarkDecision = new Map<number, boolean>();
     let prevScrollX = 0;
 
@@ -904,18 +905,21 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         : enc.isEndless
           ? Math.max(2, Math.min(8, 1 + Math.floor((enc.endlessFloor || 1) / 2)))
           : Math.max(1, enc.chapterId);
-      const baseHp = 48 + chapterIdx * 18 + lvl * 8;
+      const baseHp = 68 + chapterIdx * 28 + lvl * 12;
       monsterMaxHp = Math.round(baseHp * pick.hpMult * tierScale);
       monsterHp = monsterMaxHp;
       monsterTrailHp = monsterMaxHp;
       monsterKnockbackX = 0;
       enemySquashFrames = 0;
-      monsterAtk = Math.round((7 + chapterIdx * 3.2 + lvl * 0.9) * pick.atkMult * tierScale);
+      monsterAtk = Math.round((10 + chapterIdx * 4.4 + lvl * 1.25) * pick.atkMult * tierScale);
       const roadsideXpMod = getEncounterXpModifier(lvl, enc).multiplier;
-      const rawRoadsideXp = (pick.xpBase * 0.25 + (chapterIdx - 1) * 0.55) * tierScale;
+      const rawRoadsideXp = (pick.xpBase * 0.22 + (chapterIdx - 1) * 0.5) * tierScale;
       monsterXpReward = Math.max(1, Math.round(rawRoadsideXp * roadsideXpMod));
-      monsterShardReward = Math.round((pick.shardBase + chapterIdx * 1.2 + Math.floor(lvl * 0.45)) * tierScale);
-      monsterRuneChance = Math.min(1, pick.runeChance + (ddTier || enc.isRaid || enc.isEndless ? 0.2 : 0));
+      monsterShardReward = Math.max(
+        1,
+        Math.round((pick.shardBase * 0.65 + chapterIdx * 0.8 + Math.floor(lvl * 0.25)) * tierScale)
+      );
+      monsterRuneChance = Math.min(0.45, pick.runeChance * 0.45 + (ddTier || enc.isRaid || enc.isEndless ? 0.12 : 0));
     };
 
     const enterInnRest = (fromDefeat: boolean, defeatedByBoss = false) => {
@@ -1218,8 +1222,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       }
       const critMult = mc.id === 'fatemage' && rank >= 3 ? 1.75 : 1.45;
       const baseDmg = Math.max(
-        12,
-        Math.round(atk * (0.48 + Math.random() * 0.26) * tierMult * extraMult * (crit ? critMult : 1)) + extraFlat
+        10,
+        Math.round(atk * (0.42 + Math.random() * 0.22) * tierMult * extraMult * (crit ? critMult : 1)) + extraFlat
       );
 
       let bannerText: string | undefined;
@@ -1673,10 +1677,17 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               activeDdForProp && activeDdForProp.themeProps.length > 0
                 ? activeDdForProp.themeProps
                 : getChapterEventProps(enc.chapterId);
-            const picked = chapterProps[Math.floor(Math.random() * chapterProps.length)];
+            const activeOnScreen = new Set(passingProps.map((pp) => pp.kind));
+            const recentSet = new Set(recentSpawnedEventProps.slice(-3));
+            const freshPool = chapterProps.filter((k) => !activeOnScreen.has(k) && !recentSet.has(k));
+            const pool = freshPool.length > 0 ? freshPool : chapterProps.filter((k) => !activeOnScreen.has(k));
+            const pickFrom = pool.length > 0 ? pool : chapterProps;
+            const picked = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+            recentSpawnedEventProps.push(picked);
+            if (recentSpawnedEventProps.length > 6) recentSpawnedEventProps.shift();
             passingProps.push({ kind: picked, x: LOGICAL_W + 42 });
             propsRef.current.onEventPropPassed?.(picked);
-            eventPropSpawnCooldown = 260 + Math.floor(Math.random() * 140);
+            eventPropSpawnCooldown = 340 + Math.floor(Math.random() * 180);
           }
           if (curQuestProp && questPropX > QUEST_PARK_X) {
             questPropX = Math.max(QUEST_PARK_X, questPropX - step);
@@ -2175,7 +2186,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           if (p.fromEnemy && p.x <= HERO_X + 14) {
             const gearCount = propsRef.current.equippedGearCount || 0;
             const riftDodgeBonus = mc.id === 'riftwalker' ? 0.08 : 0;
-            const guardChance = Math.min(0.75, 0.2 + (rank - 1) * 0.06 + gearCount * 0.03 + heroGuardBoost + riftDodgeBonus);
+            const guardChance = Math.min(0.5, 0.1 + (rank - 1) * 0.04 + gearCount * 0.025 + heroGuardBoost + riftDodgeBonus);
             heroGuardBoost = 0; // consumed on incoming hit
             const dodgedByBlink = phaseBlinkDodge;
             phaseBlinkDodge = false;
@@ -2296,12 +2307,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               phase !== 'stage_boss' || totSec <= 20
                 ? 1.0
                 : enc.isRaid || enc.tier === 'boss'
-                  ? 0.7
+                  ? 0.62
                   : enc.tier === 'miniboss'
-                    ? 0.78
+                    ? 0.72
                     : enc.tier === 'elite'
-                      ? 0.85
-                      : 1.0;
+                      ? 0.8
+                      : 0.88;
             const petBossScale = totSec <= 20 ? 0.28 : 0.16;
             const appliedDmg =
               phase === 'stage_boss' ? Math.max(2, Math.round(p.damage * petBossScale * bossArmorMult)) : p.damage;

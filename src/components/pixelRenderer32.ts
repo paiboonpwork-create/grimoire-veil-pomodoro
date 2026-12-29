@@ -1653,6 +1653,16 @@ export function getPropLogicalSize32(prop: TravelPropKind): number {
     case 'wandering_scribe':
     case 'blind_oracle':
     case 'merchant':
+    case 'herbalist_girl':
+    case 'patrol_knight':
+    case 'potion_witch':
+    case 'forest_ranger':
+    case 'wandering_minstrel':
+    case 'trail_hiker':
+    case 'woodcutter':
+    case 'villager_basket':
+    case 'shepherd_boy':
+    case 'foot_traveler':
       return 56;
     // Small creatures
     case 'goblin_peddler':

@@ -149,7 +149,17 @@ export type TravelPropKind =
   | 'ancient_waystone'
   | 'whispering_tree'
   | 'skyforge_anvil'
-  | 'void_rift_shard';
+  | 'void_rift_shard'
+  | 'herbalist_girl'
+  | 'patrol_knight'
+  | 'potion_witch'
+  | 'forest_ranger'
+  | 'wandering_minstrel'
+  | 'trail_hiker'
+  | 'woodcutter'
+  | 'villager_basket'
+  | 'shepherd_boy'
+  | 'foot_traveler';
 
 export type TabId = 'home' | 'focus' | 'journey' | 'armory' | 'profile';
 
