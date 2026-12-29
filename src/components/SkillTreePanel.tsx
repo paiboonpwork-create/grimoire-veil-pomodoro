@@ -77,14 +77,6 @@ const COL_X: Record<TalentBranchId, number> = {
   apex: 150,
   neutral: 150,
 };
-const TIER_Y: Record<number, number> = {
-  1: 36,
-  2: 108,
-  3: 180,
-  4: 252,
-  5: 324,
-  6: 400,
-};
 
 export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
   state,
@@ -270,278 +262,347 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
           timerRunning={timerRunning}
         />
       ) : (
-        <>
-          {/* Visual Interactive Skill Tree Canvas */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {/* Arcane Tree Status Strip (Matches Neutral Tree Style) */}
+          <div
+            className="surface-inset"
+            style={{
+              padding: '9px 11px',
+              borderRadius: 13,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              borderColor: 'rgba(249, 115, 22, 0.36)',
+              background: 'linear-gradient(135deg, rgba(249, 115, 22, 0.1), rgba(217, 70, 239, 0.08))',
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 11, fontWeight: 800, color: '#fb923c' }}>
+                  🔥 {tx(lang, 'ผังอาร์เคน 16 โหนด', '16-NODE ARCANE SKILL TREE')}
+                </span>
+                <span
+                  className="tabular-nums"
+                  style={{
+                    fontSize: 9.5,
+                    fontWeight: 800,
+                    padding: '1px 6px',
+                    borderRadius: 999,
+                    background: 'rgba(249, 115, 22, 0.16)',
+                    color: '#fdba74',
+                    border: '1px solid rgba(249, 115, 22, 0.35)',
+                  }}
+                >
+                  {spentSp - neutralSpent}/{TALENTS.filter((t) => t.branch !== 'neutral').reduce((s, t) => s + t.maxRank, 0)} SP
+                </span>
+              </div>
+              <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>
+                {tx(
+                  lang,
+                  '3 สายหลัก · 6 สกิลแปลก (★) · 1 คีย์สโตนมิติขั้นสูงสุด',
+                  '3 Branches · 6 Exotic Skills (★) · 1 Mythic Paradox Keystone'
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Unified 3-Column Card-Node Skill Tree Canvas (Matches NeutralSkillTreeView) */}
           <div
             className="surface-card"
             style={{
-              padding: '12px 10px 14px',
+              padding: '10px 8px 12px',
               position: 'relative',
               overflow: 'hidden',
             }}
           >
-        {/* Branch Column Headers */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 8 }}>
-          {COLUMNS.map((bId) => {
-            const bm = BRANCH_META[bId];
-            const bNodes = getBranchNodes(bId);
-            const bSpent = bNodes.reduce((sum, n) => sum + (state.talents[n.id] || 0), 0);
-            return (
-              <div
-                key={bId}
-                style={{
-                  textAlign: 'center',
-                  padding: '5px 4px',
-                  borderRadius: 10,
-                  background: bm.bg,
-                  border: `1px solid ${bm.border}`,
-                }}
-              >
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10.5, fontWeight: 800, color: bm.color }}>
-                  <Icon name={bm.icon} size={11} />
-                  <span>{lang === 'en' ? bm.en : bm.th}</span>
-                </div>
-                <div className="tabular-nums" style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700 }}>
-                  {bSpent} SP
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Graph Area (SVG Connectors + Positioned Node Grid) */}
-        <div style={{ position: 'relative', width: '100%', height: 438 }}>
-          {/* SVG Connecting Lines */}
-          <svg
-            viewBox="0 0 300 438"
-            preserveAspectRatio="none"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              width: '100%',
-              height: '100%',
-              pointerEvents: 'none',
-            }}
-          >
-            {/* Vertical edges within each of the 3 branches */}
-            {COLUMNS.map((bId) => {
-              const bm = BRANCH_META[bId];
-              const nodes = getBranchNodes(bId);
-              return nodes.slice(1).map((child) => {
-                const parentId = child.requires?.[0];
-                const parent = parentId ? talentById[parentId] : null;
-                if (!parent) return null;
-                const parentRank = state.talents[parent.id] || 0;
-                const childRank = state.talents[child.id] || 0;
-                const x = COL_X[bId];
-                const y1 = TIER_Y[parent.tier] + 22;
-                const y2 = TIER_Y[child.tier] - 22;
-                const isLit = childRank > 0;
-                const isAvail = parentRank > 0;
+            {/* 3 Branch Column Headers */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5, marginBottom: 6 }}>
+              {COLUMNS.map((bId) => {
+                const bm = BRANCH_META[bId];
+                const bNodes = getBranchNodes(bId);
+                const bSpent = bNodes.reduce((sum, n) => sum + (state.talents[n.id] || 0), 0);
                 return (
-                  <g key={`${parent.id}->${child.id}`}>
-                    <line
-                      x1={x}
-                      y1={y1}
-                      x2={x}
-                      y2={y2}
-                      stroke={isLit ? bm.color : isAvail ? bm.border : 'var(--border-subtle)'}
-                      strokeWidth={isLit ? 3.5 : isAvail ? 2.2 : 1.5}
-                      strokeDasharray={isAvail ? undefined : '4 4'}
-                      strokeLinecap="round"
-                    />
-                  </g>
-                );
-              });
-            })}
-
-            {/* 3 Curved Convergence Lines from Tier 5 -> Tier 6 Apex Keystone */}
-            {(['chaos_dice', 'night_owl_curse', 'mimic_whisper'] as TalentId[]).map((reqId) => {
-              const parent = talentById[reqId];
-              if (!parent) return null;
-              const x1 = COL_X[parent.branch];
-              const y1 = TIER_Y[5] + 22;
-              const x2 = COL_X.apex;
-              const y2 = TIER_Y[6] - 26;
-              const midY = (y1 + y2) / 2;
-              const apexRank = state.talents.reality_glitch || 0;
-              const parentRank = state.talents[reqId] || 0;
-              const isLit = apexRank > 0 && parentRank > 0;
-              const isAvail = parentRank > 0 || isTalentUnlocked(apexNode, state);
-              return (
-                <path
-                  key={`apex-${reqId}`}
-                  d={`M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`}
-                  fill="none"
-                  stroke={isLit ? '#e879f9' : isAvail ? 'rgba(232, 121, 249, 0.45)' : 'var(--border-subtle)'}
-                  strokeWidth={isLit ? 3.2 : isAvail ? 2 : 1.4}
-                  strokeDasharray={isAvail ? undefined : '4 4'}
-                  strokeLinecap="round"
-                />
-              );
-            })}
-          </svg>
-
-          {/* Interactive Skill Nodes (3 main branches + Apex) */}
-          {TALENTS.filter((n) => n.branch !== 'neutral').map((node) => {
-            const rank = state.talents[node.id] || 0;
-            const unlocked = isTalentUnlocked(node, state);
-            const maxed = rank >= node.maxRank;
-            const canUp = state.skillPoints > 0 && unlocked && !maxed;
-            const isSel = selected.id === node.id;
-            const bm = BRANCH_META[node.branch];
-            const isApex = node.branch === 'apex';
-            const leftPct = (COL_X[node.branch] / 300) * 100;
-            const topPx = TIER_Y[node.tier];
-            const nodeSize = isApex ? 56 : 48;
-            const loc = localizeTalent(node, lang);
-
-            return (
-              <div
-                key={node.id}
-                style={{
-                  position: 'absolute',
-                  left: `${leftPct}%`,
-                  top: topPx,
-                  transform: 'translate(-50%, -50%)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  width: isApex ? 140 : 94,
-                  zIndex: isSel ? 4 : 2,
-                }}
-              >
-                <button
-                  id={`skillNode_${node.id}`}
-                  onClick={() => setSelectedId(node.id)}
-                  aria-label={loc.name}
-                  style={{
-                    width: nodeSize,
-                    height: nodeSize,
-                    borderRadius: isApex ? 18 : node.isExotic ? 15 : 999,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    position: 'relative',
-                    background:
-                      rank > 0
-                        ? bm.bg
-                        : unlocked
-                          ? 'var(--bg-inset)'
-                          : 'var(--bg-card)',
-                    border: `2px solid ${
-                      isSel
-                        ? 'var(--gold-bright)'
-                        : rank > 0
-                          ? bm.color
-                          : canUp
-                            ? bm.border
-                            : 'var(--border-subtle)'
-                    }`,
-                    color: rank > 0 ? bm.color : unlocked ? 'var(--text-main)' : 'var(--text-muted)',
-                    opacity: unlocked ? 1 : 0.48,
-                    boxShadow: isSel
-                      ? `0 0 0 3px ${bm.color}33, 0 0 16px ${bm.color}55`
-                      : rank > 0
-                        ? `0 0 12px ${bm.color}33`
-                        : undefined,
-                    transition: 'transform 140ms ease, box-shadow 140ms ease',
-                    transform: isSel ? 'scale(1.08)' : 'scale(1)',
-                  }}
-                >
-                  <Icon name={unlocked ? node.icon : 'lock'} size={isApex ? 22 : 18} />
-
-                  {/* Exotic Star Dot */}
-                  {node.isExotic && (
-                    <span
-                      style={{
-                        position: 'absolute',
-                        top: -5,
-                        left: -5,
-                        fontSize: 10,
-                        lineHeight: 1,
-                        background: 'var(--bg-card)',
-                        borderRadius: 999,
-                        padding: 2,
-                        border: `1px solid ${bm.border}`,
-                      }}
-                    >
-                      {node.emoji || '✨'}
-                    </span>
-                  )}
-
-                  {/* Upgradeable green/gold pulse dot */}
-                  {canUp && (
-                    <span
-                      style={{
-                        position: 'absolute',
-                        top: -3,
-                        right: -3,
-                        width: 10,
-                        height: 10,
-                        borderRadius: 999,
-                        background: 'var(--gold-bright)',
-                        border: '2px solid var(--bg-card)',
-                      }}
-                    />
-                  )}
-
-                  {/* Rank Badge */}
-                  <span
-                    className="tabular-nums"
+                  <div
+                    key={bId}
                     style={{
-                      position: 'absolute',
-                      bottom: -7,
-                      right: '50%',
-                      transform: 'translateX(50%)',
-                      fontSize: 8.5,
-                      fontWeight: 900,
-                      padding: '0 5px',
-                      borderRadius: 999,
-                      whiteSpace: 'nowrap',
-                      background: maxed
-                        ? 'var(--chip-emerald-bg)'
-                        : rank > 0
-                          ? '#181425'
-                          : 'var(--bg-inset)',
-                      color: maxed
-                        ? 'var(--chip-emerald-text)'
-                        : rank > 0
-                          ? bm.color
-                          : 'var(--text-muted)',
-                      border: `1px solid ${maxed ? 'var(--chip-emerald-border)' : rank > 0 ? bm.color : 'var(--border-subtle)'}`,
+                      textAlign: 'center',
+                      padding: '4px 3px',
+                      borderRadius: 9,
+                      background: bm.bg,
+                      border: `1px solid ${bm.border}`,
                     }}
                   >
-                    {maxed ? 'MAX' : `${rank}/${node.maxRank}`}
-                  </span>
-                </button>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 800, color: bm.color }}>
+                      <Icon name={bm.icon} size={10} />
+                      <span>{lang === 'en' ? bm.en : bm.th}</span>
+                    </div>
+                    <div className="tabular-nums" style={{ fontSize: 8.5, color: 'var(--text-muted)', fontWeight: 700 }}>
+                      {bSpent} SP
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
 
-                {/* Compact Node Label */}
+            {/* Positioned Graph Area with Glowing SVG Connectors (5 Tiers) */}
+            {(() => {
+              const ARCANE_ROW_H = 68;
+              const ARCANE_OFFSET = 32;
+              const ARCANE_H = ARCANE_OFFSET + 4 * ARCANE_ROW_H + 34;
+              const branchNodes = TALENTS.filter((n) => n.branch !== 'neutral' && n.branch !== 'apex');
+              return (
+                <div style={{ position: 'relative', width: '100%', height: ARCANE_H }}>
+                  <svg
+                    viewBox={`0 0 300 ${ARCANE_H}`}
+                    preserveAspectRatio="none"
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    {COLUMNS.map((bId) => {
+                      const bm = BRANCH_META[bId];
+                      const nodes = getBranchNodes(bId);
+                      return nodes.slice(1).map((child) => {
+                        const parentId = child.requires?.[0];
+                        const parent = parentId ? talentById[parentId] : null;
+                        if (!parent) return null;
+                        const parentRank = state.talents[parent.id] || 0;
+                        const childRank = state.talents[child.id] || 0;
+                        const x = COL_X[bId];
+                        const y1 = ARCANE_OFFSET + (parent.tier - 1) * ARCANE_ROW_H;
+                        const y2 = ARCANE_OFFSET + (child.tier - 1) * ARCANE_ROW_H;
+                        const isLit = parentRank > 0 && childRank > 0;
+                        const isAvail = parentRank > 0 && childRank === 0;
+                        return (
+                          <path
+                            key={`${parent.id}->${child.id}`}
+                            d={`M ${x} ${y1} L ${x} ${y2}`}
+                            fill="none"
+                            stroke={isLit ? bm.color : isAvail ? '#fbbf24' : 'rgba(148, 163, 184, 0.25)'}
+                            strokeWidth={isLit ? 2.6 : isAvail ? 1.8 : 1.3}
+                            strokeOpacity={isLit ? 0.92 : isAvail ? 0.65 : 0.45}
+                          />
+                        );
+                      });
+                    })}
+                  </svg>
+
+                  {/* 15 Branch Card-Nodes */}
+                  {branchNodes.map((node) => {
+                    const rank = state.talents[node.id] || 0;
+                    const unlocked = isTalentUnlocked(node, state);
+                    const maxed = rank >= node.maxRank;
+                    const canUp = state.skillPoints > 0 && unlocked && !maxed;
+                    const isSel = selected.id === node.id;
+                    const bm = BRANCH_META[node.branch];
+                    const leftPct = (COL_X[node.branch] / 300) * 100;
+                    const topPx = ARCANE_OFFSET + (node.tier - 1) * ARCANE_ROW_H;
+                    const loc = localizeTalent(node, lang);
+
+                    return (
+                      <button
+                        key={node.id}
+                        id={`skillNode_${node.id}`}
+                        onClick={() => setSelectedId(node.id)}
+                        style={{
+                          position: 'absolute',
+                          left: `${leftPct}%`,
+                          top: topPx,
+                          transform: 'translate(-50%, -50%)',
+                          width: '30.5%',
+                          padding: '6px 4px 5px',
+                          borderRadius: 11,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: 2,
+                          background: rank > 0 ? bm.bg : unlocked ? 'var(--bg-inset)' : 'var(--bg-card)',
+                          border: `${node.isExotic || isSel ? 2 : 1.5}px solid ${
+                            isSel
+                              ? 'var(--gold-bright)'
+                              : rank > 0
+                                ? bm.color
+                                : canUp
+                                  ? bm.border
+                                  : 'var(--border-subtle)'
+                          }`,
+                          boxShadow: isSel
+                            ? `0 0 0 2px ${bm.color}44, 0 4px 12px rgba(0,0,0,0.22)`
+                            : node.isExotic && rank > 0
+                              ? `0 0 10px ${bm.color}55`
+                              : undefined,
+                          opacity: unlocked ? 1 : 0.5,
+                          zIndex: isSel ? 5 : 2,
+                        }}
+                      >
+                        {/* Top Icon + Rank */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+                          {unlocked ? (
+                            node.emoji ? (
+                              <span style={{ fontSize: 12, lineHeight: 1 }}>{node.emoji}</span>
+                            ) : (
+                              <Icon name={node.icon} size={12} style={{ color: rank > 0 ? bm.color : 'var(--text-main)' }} />
+                            )
+                          ) : (
+                            <span style={{ fontSize: 11, lineHeight: 1 }}>🔒</span>
+                          )}
+                          <span
+                            className="tabular-nums"
+                            style={{
+                              fontSize: 8.5,
+                              fontWeight: 900,
+                              color: maxed ? '#34d399' : rank > 0 ? bm.color : 'var(--text-muted)',
+                            }}
+                          >
+                            {maxed ? 'MAX' : `${rank}/${node.maxRank}`}
+                          </span>
+                        </div>
+
+                        {/* Node Name */}
+                        <span
+                          style={{
+                            fontSize: 8.5,
+                            fontWeight: isSel || rank > 0 ? 800 : 600,
+                            color: isSel
+                              ? 'var(--text-gold-accent)'
+                              : unlocked
+                                ? 'var(--text-main)'
+                                : 'var(--text-muted)',
+                            maxWidth: '100%',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            lineHeight: 1.15,
+                          }}
+                        >
+                          {loc.name}
+                        </span>
+
+                        {/* Exotic Star Badge */}
+                        {node.isExotic && (
+                          <span
+                            style={{
+                              position: 'absolute',
+                              top: -4,
+                              left: -3,
+                              fontSize: 8.5,
+                              lineHeight: 1,
+                              padding: '1px 3px',
+                              borderRadius: 6,
+                              background: '#181425',
+                              color: '#fbbf24',
+                              border: '1px solid #fbbf24',
+                            }}
+                          >
+                            ★
+                          </span>
+                        )}
+
+                        {/* Upgradeable Gold Dot */}
+                        {canUp && (
+                          <span
+                            style={{
+                              position: 'absolute',
+                              top: -3,
+                              right: -3,
+                              width: 8,
+                              height: 8,
+                              borderRadius: 999,
+                              background: 'var(--gold-bright)',
+                              border: '1.5px solid var(--bg-card)',
+                            }}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+          </div>
+
+          {/* Dedicated Mythic Apex Keystone Banner (Matches Neutral Keystones Banner) */}
+          {(() => {
+            const apexRank = state.talents[apexNode.id] || 0;
+            const apexUnlocked = isTalentUnlocked(apexNode, state);
+            const apexMaxed = apexRank >= apexNode.maxRank;
+            const apexSel = selected.id === apexNode.id;
+            const apexLoc = localizeTalent(apexNode, lang);
+            return (
+              <button
+                id={`skillNode_${apexNode.id}`}
+                onClick={() => setSelectedId(apexNode.id)}
+                className={`surface-card ${apexRank > 0 || apexSel ? 'surface-card-gold' : ''}`}
+                style={{
+                  width: '100%',
+                  padding: '10px 12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  textAlign: 'left',
+                  borderColor: apexSel ? 'var(--gold-bright)' : BRANCH_META.apex.border,
+                  background: apexRank > 0
+                    ? 'linear-gradient(135deg, rgba(217, 70, 239, 0.16), rgba(245, 158, 11, 0.1))'
+                    : undefined,
+                  opacity: apexUnlocked ? 1 : 0.65,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+                  <div
+                    className="surface-inset"
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: 11,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: BRANCH_META.apex.bg,
+                      borderColor: BRANCH_META.apex.border,
+                      color: BRANCH_META.apex.color,
+                      fontSize: 18,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {apexUnlocked ? apexNode.emoji || '♾️' : '🔒'}
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 9, fontWeight: 800, color: '#e879f9', letterSpacing: '0.04em' }}>
+                      👑 {tx(lang, 'APEX KEYSTONE มิติ (ขั้น 6)', 'MYTHIC PARADOX KEYSTONE (T6)')}
+                    </div>
+                    <div className="font-display" style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-main)' }}>
+                      {apexLoc.name}
+                    </div>
+                  </div>
+                </div>
                 <span
+                  className="tabular-nums"
                   style={{
-                    marginTop: 7,
-                    fontSize: 9.5,
-                    fontWeight: isSel || rank > 0 ? 800 : 600,
-                    color: isSel ? 'var(--text-gold-accent)' : unlocked ? 'var(--text-secondary)' : 'var(--text-muted)',
-                    textAlign: 'center',
-                    maxWidth: '100%',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    lineHeight: 1.15,
+                    fontSize: 10,
+                    fontWeight: 900,
+                    padding: '3px 8px',
+                    borderRadius: 99,
+                    background: apexMaxed ? 'var(--chip-emerald-bg)' : BRANCH_META.apex.bg,
+                    color: apexMaxed ? 'var(--chip-emerald-text)' : '#e879f9',
+                    border: `1px solid ${apexMaxed ? 'var(--chip-emerald-border)' : BRANCH_META.apex.border}`,
+                    flexShrink: 0,
                   }}
                 >
-                  {loc.name}
+                  {apexMaxed ? '★ MAX' : `${apexRank}/${apexNode.maxRank}`}
                 </span>
-              </div>
+              </button>
             );
-          })}
-        </div>
-      </div>
+          })()}
 
-      {/* Selected Node Inspector & Upgrade Action Card */}
-      <div
-        className={`surface-card ${selectedRank > 0 || selectedCanUp ? 'surface-card-gold' : ''}`}
+          {/* Selected Node Inspector & Upgrade Action Card */}
+          <div
+            className={`surface-card ${selectedRank > 0 || selectedCanUp ? 'surface-card-gold' : ''}`}
         style={{
           padding: 13,
           display: 'flex',
@@ -678,7 +739,7 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
           </div>
         )}
           </div>
-        </>
+        </div>
       )}
     </section>
   );
