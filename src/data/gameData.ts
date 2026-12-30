@@ -1216,7 +1216,7 @@ export const MAGE_CLASSES: MageClass[] = [
       unlockLevel: 10,
       desc: 'ปลดปล่อยอักขระเวท +45% ดาเมจ, +25% Job XP และฟื้นฟู 12% MP',
     },
-    masteryName: 'Author of Veils (Lv.25)',
+    masteryName: 'Author of Veils (Lv.3)',
     masteryDesc: 'Master Bonus ถาวร: +2% Job XP & Spell DMG ทุกอาชีพ',
     evolutions: [
       {
@@ -1273,7 +1273,7 @@ export const MAGE_CLASSES: MageClass[] = [
       unlockLevel: 10,
       desc: 'ดึงดูดศัตรูด้วยแรงมหาศาล +55% ดาเมจต่อบอสและสโลว์หนัก',
     },
-    masteryName: 'Singularity Core (Lv.25)',
+    masteryName: 'Singularity Core (Lv.3)',
     masteryDesc: 'Master Bonus ถาวร: +2% Boss DMG ทุกอาชีพ',
     evolutions: [
       {
@@ -1330,7 +1330,7 @@ export const MAGE_CLASSES: MageClass[] = [
       unlockLevel: 10,
       desc: 'สะท้อนเวทกลับ +50% ดาเมจ พร้อมกางโล่สะท้อนดาเมจหนัก',
     },
-    masteryName: 'Prism Reflection (Lv.25)',
+    masteryName: 'Prism Reflection (Lv.3)',
     masteryDesc: 'Master Bonus ถาวร: +2% Reflect/Counter ทุกอาชีพ',
     evolutions: [
       {
@@ -1387,7 +1387,7 @@ export const MAGE_CLASSES: MageClass[] = [
       unlockLevel: 10,
       desc: 'เปิดไพ่ใหญ่การันตีคริติคอล +40% Shards และ +45% ดาเมจ',
     },
-    masteryName: 'Ace of Destiny (Lv.25)',
+    masteryName: 'Ace of Destiny (Lv.3)',
     masteryDesc: 'Master Bonus ถาวร: +2% Crit Rate ทุกอาชีพ',
     evolutions: [
       {
@@ -1444,7 +1444,7 @@ export const MAGE_CLASSES: MageClass[] = [
       unlockLevel: 10,
       desc: 'สาดหมอกพิษเข้มข้น +4 สแต็กพิษ และดาเมจต่อเนื่องรุนแรง',
     },
-    masteryName: 'Virulent Essence (Lv.25)',
+    masteryName: 'Virulent Essence (Lv.3)',
     masteryDesc: 'Master Bonus ถาวร: +2% DOT DMG ทุกอาชีพ',
     evolutions: [
       {
@@ -1501,7 +1501,7 @@ export const MAGE_CLASSES: MageClass[] = [
       unlockLevel: 10,
       desc: 'เปิดประตูมิติฟาด +50% ดาเมจเจาะเกราะและเร่งระยะเดินทาง',
     },
-    masteryName: 'Dimension Stride (Lv.25)',
+    masteryName: 'Dimension Stride (Lv.3)',
     masteryDesc: 'Master Bonus ถาวร: +2% Dodge & Travel Speed ทุกอาชีพ',
     evolutions: [
       {
@@ -1558,7 +1558,7 @@ export const MAGE_CLASSES: MageClass[] = [
       unlockLevel: 10,
       desc: 'ปล่อยคำสาปซ้อนทับ +50% ดาเมจและฟื้นฟูมานาตามจำนวนดีบัฟ',
     },
-    masteryName: 'Cursed Reservoir (Lv.25)',
+    masteryName: 'Cursed Reservoir (Lv.3)',
     masteryDesc: 'Master Bonus ถาวร: +2% Max MP ทุกอาชีพ',
     evolutions: [
       {
@@ -1615,7 +1615,7 @@ export const MAGE_CLASSES: MageClass[] = [
       unlockLevel: 10,
       desc: 'สร้างป้อมเงาปกป้องปาร์ตี้ + โล่ 25% HP และลดดาเมจศัตรู',
     },
-    masteryName: 'Obsidian Bulwark (Lv.25)',
+    masteryName: 'Obsidian Bulwark (Lv.3)',
     masteryDesc: 'Master Bonus ถาวร: +2% Max HP & DEF ทุกอาชีพ',
     evolutions: [
       {
@@ -1672,7 +1672,7 @@ export const MAGE_CLASSES: MageClass[] = [
       unlockLevel: 10,
       desc: 'ปลุกพลังอารมณ์ทั้งสาม +45% ดาเมจ พร้อมฟื้นฟู HP & MP ปาร์ตี้',
     },
-    masteryName: 'Soul Harmony (Lv.25)',
+    masteryName: 'Soul Harmony (Lv.3)',
     masteryDesc: 'Master Bonus ถาวร: +2% All-Stats ทุกอาชีพ',
     evolutions: [
       {
@@ -1729,7 +1729,7 @@ export const MAGE_CLASSES: MageClass[] = [
       unlockLevel: 10,
       desc: 'ปลดปล่อยพลังวันสิ้นโลก +65% ดาเมจและ +20% ดาเมจต่อบอส',
     },
-    masteryName: 'Cataclysm Sovereign (Lv.25)',
+    masteryName: 'Cataclysm Sovereign (Lv.3)',
     masteryDesc: 'Master Bonus ถาวร: +3% Final Burst DMG ทุกอาชีพ',
     hiddenUnlock: 'chapter10',
     evolutions: [
