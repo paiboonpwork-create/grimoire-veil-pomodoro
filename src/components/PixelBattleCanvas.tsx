@@ -810,9 +810,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         audioEngine.playCombatCast(
           resolveProjectileSfxFamily(skill.projectileVfx, isSignature ? skill.vfxKey : undefined),
           isSignature ? 2 : 0,
-          0.72,
+          isSignature ? 0.54 : 0.32,
           'companion',
-          0.42
+          0.38
         );
       }
 
@@ -892,7 +892,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       const allyVfxKey = resolveCustomSpellVfxKey(ally.classId, allySlot);
       if (visibleNow) {
         spawnVfxBurst(originX + 12, originY - 18, 'sparkle', 20, 14);
-        audioEngine.playCombatCast(resolveProjectileSfxFamily('magic_orb', allyVfxKey), ally.rank >= 2 ? 1 : 0, 0.65, 'companion', 0.42);
+        audioEngine.playCombatCast(resolveProjectileSfxFamily('magic_orb', allyVfxKey), ally.rank >= 2 ? 1 : 0, 0.38, 'companion', 0.36);
       }
       projectiles.push({
         x: originX + 14,
@@ -1690,7 +1690,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
 
       const castSfxFamily = resolveCombatSfxFamily(choreo.kind, mc.id, spell);
       if (propsRef.current.isVisible !== false) {
-        audioEngine.playCombatCast(castSfxFamily, choreo.tier, 1.0, 'hero_cast', choreo.impactFrame / 30);
+        const heroCastVol = spell === 'none' ? 0.58 : 1.0;
+        audioEngine.playCombatCast(castSfxFamily, choreo.tier, heroCastVol, 'hero_cast', choreo.impactFrame / 30);
       }
 
       activeCasts.push({
@@ -2844,7 +2845,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 resolveProjectileSfxFamily(p.vfxKind, p.customImpactVfxKey),
                 p.isUltimate ? 2 : 0,
                 Boolean(p.isGuaranteedCrit),
-                0.72,
+                p.isUltimate ? 0.54 : 0.38,
                 'companion'
               );
               if (p.customImpactVfxKey) {
@@ -3011,7 +3012,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                   c.sfxFamily || resolveCombatSfxFamily(c.kind, mc.id),
                   c.tier,
                   c.isCrit,
-                  1.0
+                  c.tier === 0 ? 0.62 : 1.0
                 );
                 spawnParticles(c.targetX - 2, ENEMY_FEET_Y - 14, c.color, c.coreColor, c.tier >= 3 ? 18 : c.isCrit ? 14 : 9);
                 pops.push({
