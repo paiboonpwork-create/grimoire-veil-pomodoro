@@ -17,7 +17,12 @@ export type CombatSfxFamily =
   | 'chrono'
   | 'soul'
   | 'blood'
-  | 'poison';
+  | 'poison'
+  | 'mirror'
+  | 'card'
+  | 'ink'
+  | 'mech'
+  | 'dragon';
 
 export interface CombatSfxProfileInfo {
   family: CombatSfxFamily;
@@ -29,7 +34,7 @@ export const COMBAT_SFX_PROFILES: Record<CombatSfxFamily, CombatSfxProfileInfo> 
   fire: { family: 'fire', thLabel: 'เพลิงและอุกกาบาต', enLabel: 'Fire & Meteor' },
   ice: { family: 'ice', thLabel: 'ผลึกน้ำแข็ง', enLabel: 'Frost & Crystal' },
   lightning: { family: 'lightning', thLabel: 'สายฟ้าและพายุ', enLabel: 'Lightning & Storm' },
-  water: { family: 'water', thLabel: 'คลื่นวารีและหมึกพู่กัน', enLabel: 'Tidal Water & Ink' },
+  water: { family: 'water', thLabel: 'คลื่นวารี', enLabel: 'Tidal Water' },
   earth: { family: 'earth', thLabel: 'ปฐพีและค้อนรูน', enLabel: 'Earth & Runic Hammer' },
   slash: { family: 'slash', thLabel: 'คมดาบเวทย์และกรงเล็บ', enLabel: 'Arcane Blade & Claw' },
   arcane: { family: 'arcane', thLabel: 'ลำแสงอาเคนและดารา', enLabel: 'Arcane Beam & Starlight' },
@@ -37,10 +42,15 @@ export const COMBAT_SFX_PROFILES: Record<CombatSfxFamily, CombatSfxProfileInfo> 
   holy: { family: 'holy', thLabel: 'แสงศักดิ์สิทธิ์และเกราะ', enLabel: 'Holy Light & Barrier' },
   nature: { family: 'nature', thLabel: 'พฤกษาและปรุงยา', enLabel: 'Nature & Alchemy' },
   sonic: { family: 'sonic', thLabel: 'คลื่นเสียงและจิตสัมผัส', enLabel: 'Sonic Wave & Spirit' },
-  chrono: { family: 'chrono', thLabel: 'กาลเวลาและจักรกล', enLabel: 'Chrono & Magitech' },
+  chrono: { family: 'chrono', thLabel: 'กาลเวลา', enLabel: 'Chrono & Time' },
   soul: { family: 'soul', thLabel: 'วิญญาณและคำสาป', enLabel: 'Necromancy Soul & Curse' },
   blood: { family: 'blood', thLabel: 'เวทย์โลหิต', enLabel: 'Blood Magic' },
   poison: { family: 'poison', thLabel: 'พิษและกรดกัดกร่อน', enLabel: 'Plague & Venom' },
+  mirror: { family: 'mirror', thLabel: 'กระจกและผลึกปริซึม', enLabel: 'Mirror & Prism Glass' },
+  card: { family: 'card', thLabel: 'ไพ่ทาโรต์แห่งชะตา', enLabel: 'Tarot & Fate Cards' },
+  ink: { family: 'ink', thLabel: 'พู่กันหมึกเวทย์', enLabel: 'Calligraphy Ink' },
+  mech: { family: 'mech', thLabel: 'จักรกลและปืนใหญ่อีเธอร์', enLabel: 'Magitech & Aether Cannon' },
+  dragon: { family: 'dragon', thLabel: 'เพลิงมังกรบรรพกาล', enLabel: 'Dragonfire & Roar' },
 };
 
 /**
@@ -53,7 +63,8 @@ export function resolveCombatSfxFamily(
   slot?: SpellSlot
 ): CombatSfxFamily {
   // Support / Neutral special slots take priority
-  if (slot === 'aether_mend' || slot === 'panacea' || slot === 'arcane_barrier' || slot === 'soul_mirror' || slot === 'aether_sanctuary') {
+  if (slot === 'soul_mirror') return 'mirror';
+  if (slot === 'aether_mend' || slot === 'panacea' || slot === 'arcane_barrier' || slot === 'aether_sanctuary') {
     return 'holy';
   }
   if (slot === 'phoenix_veil') return 'fire';
@@ -61,7 +72,7 @@ export function resolveCombatSfxFamily(
     return 'chrono';
   }
   if (slot === 'neutral_eclipse') return 'void';
-  if (slot === 'neutral_prism') return 'holy';
+  if (slot === 'neutral_prism') return 'mirror';
   if (slot === 'neutral_nova') return 'sonic';
   if (slot === 'neutral_bolt' || slot === 'spell_shatter' || slot === 'comet_barrage' || slot === 'supernova_singularity' || slot === 'chain_resonance' || slot === 'dualcast' || slot === 'grimoire_overdrive') {
     return 'arcane';
@@ -72,16 +83,18 @@ export function resolveCombatSfxFamily(
   if (classId) {
     switch (classId) {
       case 'pyromancer':
-      case 'dragonmage':
       case 'apocalypse':
         return 'fire';
+      case 'dragonmage':
+        return 'dragon';
       case 'cryomancer':
         return 'ice';
       case 'stormcaller':
         return 'lightning';
       case 'hydromancer':
-      case 'inkmage':
         return 'water';
+      case 'inkmage':
+        return 'ink';
       case 'geomancer':
       case 'runesmith':
         return 'earth';
@@ -100,8 +113,9 @@ export function resolveCombatSfxFamily(
       case 'plaguemage':
         return 'poison';
       case 'paladin_sage':
-      case 'mirrormage':
         return 'holy';
+      case 'mirrormage':
+        return 'mirror';
       case 'empathmage':
         return kind === 'holy_pillar' ? 'holy' : 'sonic';
       case 'druid':
@@ -109,14 +123,16 @@ export function resolveCombatSfxFamily(
       case 'alchemist':
         return kind === 'fire_vortex' ? 'fire' : 'nature';
       case 'arcanebard':
-      case 'illusionist':
       case 'summoner':
         return kind === 'holy_pillar' ? 'holy' : 'sonic';
+      case 'illusionist':
+        return kind === 'soul_mirror' ? 'mirror' : 'sonic';
       case 'chronomancer':
-      case 'fatemage':
         return 'chrono';
+      case 'fatemage':
+        return 'card';
       case 'artificer':
-        return kind === 'alch_flasks' ? 'chrono' : 'arcane';
+        return 'mech';
       case 'astromancer':
         return 'arcane';
     }
@@ -144,8 +160,9 @@ export function resolveCombatSfxFamily(
       return 'soul';
     case 'void_singularity':
       return 'void';
-    case 'holy_pillar':
     case 'soul_mirror':
+      return 'mirror';
+    case 'holy_pillar':
     case 'aether_sanctuary':
       return 'holy';
     case 'vine_entangle':
@@ -167,20 +184,25 @@ export function resolveCombatSfxFamily(
  */
 export function resolveProjectileSfxFamily(vfxKind: Pixel32VfxKind, customVfxKey?: string): CombatSfxFamily {
   const key = (customVfxKey || '').toLowerCase();
-  if (key.includes('pyro') || key.includes('dragon') || key.includes('apocalypse') || key.includes('flame') || key.includes('fire')) return 'fire';
+  if (key.includes('dragon') || key.includes('wyrm')) return 'dragon';
+  if (key.includes('pyro') || key.includes('apocalypse') || key.includes('flame') || key.includes('fire')) return 'fire';
   if (key.includes('cryo') || key.includes('frost') || key.includes('ice')) return 'ice';
   if (key.includes('storm') || key.includes('lightning') || key.includes('volt')) return 'lightning';
-  if (key.includes('hydro') || key.includes('ink') || key.includes('water') || key.includes('tidal')) return 'water';
+  if (key.includes('ink') || key.includes('calligraphy')) return 'ink';
+  if (key.includes('hydro') || key.includes('water') || key.includes('tidal')) return 'water';
   if (key.includes('geo') || key.includes('rune') || key.includes('earth') || key.includes('quake')) return 'earth';
   if (key.includes('blood') || key.includes('vamp') || key.includes('crimson')) return 'blood';
   if (key.includes('plague') || key.includes('poison') || key.includes('venom') || key.includes('spore')) return 'poison';
   if (key.includes('necro') || key.includes('hex') || key.includes('lich') || key.includes('ghost') || key.includes('shadowarch') || key.includes('wraith')) return 'soul';
   if (key.includes('blade') || key.includes('claw') || key.includes('slash')) return 'slash';
   if (key.includes('void') || key.includes('gravi') || key.includes('rift') || key.includes('shadow')) return 'void';
-  if (key.includes('paladin') || key.includes('mirror') || key.includes('holy')) return 'holy';
+  if (key.includes('mirror') || key.includes('prism')) return 'mirror';
+  if (key.includes('fate') || key.includes('tarot') || key.includes('card')) return 'card';
+  if (key.includes('artificer') || key.includes('mech') || key.includes('turret') || key.includes('cannon')) return 'mech';
+  if (key.includes('paladin') || key.includes('holy')) return 'holy';
   if (key.includes('druid') || key.includes('alch') || key.includes('blossom')) return 'nature';
   if (key.includes('bard') || key.includes('illusion') || key.includes('summon') || key.includes('empath') || key.includes('sonic')) return 'sonic';
-  if (key.includes('chrono') || key.includes('fate')) return 'chrono';
+  if (key.includes('chrono')) return 'chrono';
 
   switch (vfxKind) {
     case 'fire':
@@ -244,6 +266,16 @@ const STUDIO_SFX_FILES: Record<CombatSfxSampleKey, string> = {
   blood_impact: 'sfx_blood_impact.mp3',
   poison_cast: 'sfx_poison_cast.mp3',
   poison_impact: 'sfx_poison_impact.mp3',
+  mirror_cast: 'sfx_mirror_cast.mp3',
+  mirror_impact: 'sfx_mirror_impact.mp3',
+  card_cast: 'sfx_card_cast.mp3',
+  card_impact: 'sfx_card_impact.mp3',
+  ink_cast: 'sfx_ink_cast.mp3',
+  ink_impact: 'sfx_ink_impact.mp3',
+  mech_cast: 'sfx_mech_cast.mp3',
+  mech_impact: 'sfx_mech_impact.mp3',
+  dragon_cast: 'sfx_dragon_cast.mp3',
+  dragon_impact: 'sfx_dragon_impact.mp3',
   crit_overlay: 'sfx_crit_overlay.mp3',
   guard_block: 'sfx_guard_block.mp3',
   mirror_reflect: 'sfx_mirror_reflect.mp3',
