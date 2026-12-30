@@ -14,7 +14,10 @@ export type CombatSfxFamily =
   | 'holy'
   | 'nature'
   | 'sonic'
-  | 'chrono';
+  | 'chrono'
+  | 'soul'
+  | 'blood'
+  | 'poison';
 
 export interface CombatSfxProfileInfo {
   family: CombatSfxFamily;
@@ -26,20 +29,23 @@ export const COMBAT_SFX_PROFILES: Record<CombatSfxFamily, CombatSfxProfileInfo> 
   fire: { family: 'fire', thLabel: 'เพลิงและอุกกาบาต', enLabel: 'Fire & Meteor' },
   ice: { family: 'ice', thLabel: 'ผลึกน้ำแข็ง', enLabel: 'Frost & Crystal' },
   lightning: { family: 'lightning', thLabel: 'สายฟ้าและพายุ', enLabel: 'Lightning & Storm' },
-  water: { family: 'water', thLabel: 'คลื่นวารี', enLabel: 'Tidal Water' },
+  water: { family: 'water', thLabel: 'คลื่นวารีและหมึกพู่กัน', enLabel: 'Tidal Water & Ink' },
   earth: { family: 'earth', thLabel: 'ปฐพีและค้อนรูน', enLabel: 'Earth & Runic Hammer' },
-  slash: { family: 'slash', thLabel: 'คมดาบและหอกเงา', enLabel: 'Blade & Spear Slash' },
+  slash: { family: 'slash', thLabel: 'คมดาบเวทย์และกรงเล็บ', enLabel: 'Arcane Blade & Claw' },
   arcane: { family: 'arcane', thLabel: 'ลำแสงอาเคนและดารา', enLabel: 'Arcane Beam & Starlight' },
-  void: { family: 'void', thLabel: 'มิติมืดและแรงโน้มถ่วง', enLabel: 'Void, Gravity & Curse' },
+  void: { family: 'void', thLabel: 'มิติมืดและแรงโน้มถ่วง', enLabel: 'Void, Rift & Gravity' },
   holy: { family: 'holy', thLabel: 'แสงศักดิ์สิทธิ์และเกราะ', enLabel: 'Holy Light & Barrier' },
-  nature: { family: 'nature', thLabel: 'พฤกษา พิษ และปรุงยา', enLabel: 'Nature, Poison & Alchemy' },
-  sonic: { family: 'sonic', thLabel: 'คลื่นเสียงและวิญญาณ', enLabel: 'Sonic Wave & Spirit' },
-  chrono: { family: 'chrono', thLabel: 'กาลเวลาและโชคชะตา', enLabel: 'Chrono & Fate' },
+  nature: { family: 'nature', thLabel: 'พฤกษาและปรุงยา', enLabel: 'Nature & Alchemy' },
+  sonic: { family: 'sonic', thLabel: 'คลื่นเสียงและจิตสัมผัส', enLabel: 'Sonic Wave & Spirit' },
+  chrono: { family: 'chrono', thLabel: 'กาลเวลาและจักรกล', enLabel: 'Chrono & Magitech' },
+  soul: { family: 'soul', thLabel: 'วิญญาณและคำสาป', enLabel: 'Necromancy Soul & Curse' },
+  blood: { family: 'blood', thLabel: 'เวทย์โลหิต', enLabel: 'Blood Magic' },
+  poison: { family: 'poison', thLabel: 'พิษและกรดกัดกร่อน', enLabel: 'Plague & Venom' },
 };
 
 /**
  * Resolves the ideal Combat SFX family from the active spell choreography,
- * class archetype, and spell slot so every class & skill sounds distinct.
+ * class archetype, and spell slot so every class & skill sounds authentic to its theme.
  */
 export function resolveCombatSfxFamily(
   kind: SpellChoreographyKind,
@@ -62,7 +68,7 @@ export function resolveCombatSfxFamily(
   }
   if (slot === 'neutral_starfall') return 'arcane';
 
-  // Class-specific elemental identity overrides when choreography is shared (e.g. aether_beam / meteor_rain)
+  // Class-specific elemental identity overrides (strictly authentic per archetype)
   if (classId) {
     switch (classId) {
       case 'pyromancer':
@@ -74,38 +80,44 @@ export function resolveCombatSfxFamily(
       case 'stormcaller':
         return 'lightning';
       case 'hydromancer':
+      case 'inkmage':
         return 'water';
       case 'geomancer':
       case 'runesmith':
         return 'earth';
       case 'spellblade':
-      case 'inkmage':
-      case 'riftwalker':
         return 'slash';
       case 'voidweaver':
       case 'gravimancer':
+      case 'riftwalker':
+        return 'void';
       case 'necromancer':
       case 'hexwarlock':
-      case 'bloodmage':
       case 'shadowarch':
-        return kind === 'crimson_spears' || kind === 'spectral_scythe' ? 'slash' : 'void';
+        return 'soul';
+      case 'bloodmage':
+        return 'blood';
+      case 'plaguemage':
+        return 'poison';
       case 'paladin_sage':
       case 'mirrormage':
-      case 'empathmage':
         return 'holy';
+      case 'empathmage':
+        return kind === 'holy_pillar' ? 'holy' : 'sonic';
       case 'druid':
-      case 'alchemist':
-      case 'plaguemage':
         return 'nature';
+      case 'alchemist':
+        return kind === 'fire_vortex' ? 'fire' : 'nature';
       case 'arcanebard':
       case 'illusionist':
       case 'summoner':
-        return 'sonic';
+        return kind === 'holy_pillar' ? 'holy' : 'sonic';
       case 'chronomancer':
       case 'fatemage':
         return 'chrono';
-      case 'astromancer':
       case 'artificer':
+        return kind === 'alch_flasks' ? 'chrono' : 'arcane';
+      case 'astromancer':
         return 'arcane';
     }
   }
@@ -125,9 +137,11 @@ export function resolveCombatSfxFamily(
     case 'runic_hammer':
       return 'earth';
     case 'dash_omnislash':
-    case 'crimson_spears':
-    case 'spectral_scythe':
       return 'slash';
+    case 'crimson_spears':
+      return 'blood';
+    case 'spectral_scythe':
+      return 'soul';
     case 'void_singularity':
       return 'void';
     case 'holy_pillar':
@@ -158,11 +172,14 @@ export function resolveProjectileSfxFamily(vfxKind: Pixel32VfxKind, customVfxKey
   if (key.includes('storm') || key.includes('lightning') || key.includes('volt')) return 'lightning';
   if (key.includes('hydro') || key.includes('ink') || key.includes('water') || key.includes('tidal')) return 'water';
   if (key.includes('geo') || key.includes('rune') || key.includes('earth') || key.includes('quake')) return 'earth';
-  if (key.includes('blade') || key.includes('claw') || key.includes('slash') || key.includes('rift') || key.includes('blood')) return 'slash';
-  if (key.includes('void') || key.includes('gravi') || key.includes('necro') || key.includes('hex') || key.includes('shadow')) return 'void';
-  if (key.includes('paladin') || key.includes('mirror') || key.includes('empath') || key.includes('holy')) return 'holy';
-  if (key.includes('druid') || key.includes('alch') || key.includes('plague') || key.includes('blossom') || key.includes('poison')) return 'nature';
-  if (key.includes('bard') || key.includes('illusion') || key.includes('summon') || key.includes('sonic')) return 'sonic';
+  if (key.includes('blood') || key.includes('vamp') || key.includes('crimson')) return 'blood';
+  if (key.includes('plague') || key.includes('poison') || key.includes('venom') || key.includes('spore')) return 'poison';
+  if (key.includes('necro') || key.includes('hex') || key.includes('lich') || key.includes('ghost') || key.includes('shadowarch') || key.includes('wraith')) return 'soul';
+  if (key.includes('blade') || key.includes('claw') || key.includes('slash')) return 'slash';
+  if (key.includes('void') || key.includes('gravi') || key.includes('rift') || key.includes('shadow')) return 'void';
+  if (key.includes('paladin') || key.includes('mirror') || key.includes('holy')) return 'holy';
+  if (key.includes('druid') || key.includes('alch') || key.includes('blossom')) return 'nature';
+  if (key.includes('bard') || key.includes('illusion') || key.includes('summon') || key.includes('empath') || key.includes('sonic')) return 'sonic';
   if (key.includes('chrono') || key.includes('fate')) return 'chrono';
 
   switch (vfxKind) {
@@ -221,6 +238,12 @@ const STUDIO_SFX_FILES: Record<CombatSfxSampleKey, string> = {
   sonic_impact: 'sfx_sonic_impact.mp3',
   chrono_cast: 'sfx_chrono_cast.mp3',
   chrono_impact: 'sfx_chrono_impact.mp3',
+  soul_cast: 'sfx_soul_cast.mp3',
+  soul_impact: 'sfx_soul_impact.mp3',
+  blood_cast: 'sfx_blood_cast.mp3',
+  blood_impact: 'sfx_blood_impact.mp3',
+  poison_cast: 'sfx_poison_cast.mp3',
+  poison_impact: 'sfx_poison_impact.mp3',
   crit_overlay: 'sfx_crit_overlay.mp3',
   guard_block: 'sfx_guard_block.mp3',
   mirror_reflect: 'sfx_mirror_reflect.mp3',
@@ -628,8 +651,13 @@ export class CombatSfxSynthesizer {
         this.playSweepOsc(ctx, 0.01, 0.13, 'triangle', 920 * jitter, 380 * jitter, 0.04 * tierGain, 0.004);
         break;
       case 'void':
+      case 'soul':
         this.playSweepOsc(ctx, 0, 0.26, 'sawtooth', 220 * jitter, 76 * jitter, 0.04 * tierGain, 0.03);
         this.playSweepOsc(ctx, 0.02, 0.26, 'sine', 165 * jitter, 58 * jitter, 0.055 * tierGain, 0.03);
+        break;
+      case 'blood':
+        this.playFilteredNoise(ctx, 0, 0.22, 'bandpass', 240 * jitter, 780 * jitter, 2.2, 0.068 * tierGain, 0.025);
+        this.playSweepOsc(ctx, 0, 0.18, 'sine', 140 * jitter, 72 * jitter, 0.055 * tierGain, 0.015);
         break;
       case 'holy':
         [523.25, 659.25, 783.99].forEach((f, idx) => {
@@ -637,6 +665,7 @@ export class CombatSfxSynthesizer {
         });
         break;
       case 'nature':
+      case 'poison':
         this.playSweepOsc(ctx, 0, 0.12, 'sine', 290 * jitter, 640 * jitter, 0.044 * tierGain, 0.01);
         this.playFilteredNoise(ctx, 0.02, 0.15, 'bandpass', 900 * jitter, 2200 * jitter, 1.8, 0.048 * tierGain);
         break;
@@ -733,8 +762,13 @@ export class CombatSfxSynthesizer {
         this.playSweepOsc(ctx, 0.015, 0.14, 'triangle', 1520 * jitter, 1120 * jitter, 0.034 * tierGain, 0.003);
         break;
       case 'void':
+      case 'soul':
         this.playSweepOsc(ctx, 0, 0.28, 'sine', 125 * jitter, 32 * jitter, 0.1 * tierGain, 0.006);
         this.playSweepOsc(ctx, 0.01, 0.22, 'sawtooth', 195 * jitter, 62 * jitter, 0.042 * tierGain, 0.008);
+        break;
+      case 'blood':
+        this.playFilteredNoise(ctx, 0, 0.2, 'bandpass', 880 * jitter, 260, 1.4, 0.072 * tierGain, 0.006);
+        this.playSweepOsc(ctx, 0, 0.19, 'sine', 150 * jitter, 42 * jitter, 0.088 * tierGain, 0.005);
         break;
       case 'holy':
         this.playSweepOsc(ctx, 0, 0.18, 'sine', 240 * jitter, 110 * jitter, 0.055 * tierGain, 0.005);
@@ -742,6 +776,7 @@ export class CombatSfxSynthesizer {
         this.playSweepOsc(ctx, 0.03, 0.3, 'triangle', 1567.98 * jitter, 1567.98 * jitter, 0.03 * tierGain, 0.006);
         break;
       case 'nature':
+      case 'poison':
         this.playFilteredNoise(ctx, 0, 0.18, 'bandpass', 1800 * jitter, 760, 1.8, 0.064 * tierGain, 0.005);
         this.playSweepOsc(ctx, 0, 0.15, 'triangle', 260 * jitter, 88 * jitter, 0.062 * tierGain, 0.005);
         break;
