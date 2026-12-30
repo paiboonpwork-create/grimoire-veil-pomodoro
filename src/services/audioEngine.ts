@@ -25,7 +25,7 @@ export type BuiltinAmbientSoundId =
   | 'theta_6hz'
   | 'delta_2hz'
   | 'solfeggio_432'
-  // Nature, Rain & Water (12)
+  // Nature, Rain & Water (22)
   | 'campfire'
   | 'rain'
   | 'heavy_rain'
@@ -38,6 +38,19 @@ export type BuiltinAmbientSoundId =
   | 'waterfall_mist'
   | 'winter_blizzard'
   | 'underwater_deep'
+  | 'morning_birds'
+  | 'bamboo_wind'
+  | 'rain_on_window'
+  | 'summer_cicadas'
+  | 'cave_drips'
+  | 'desert_wind'
+  | 'fireplace_hearth'
+  | 'frog_pond'
+  | 'alpine_meadow_wind'
+  | 'autumn_leaves'
+  | 'tropical_palm_breeze'
+  | 'onsen_hot_spring'
+  | 'wooden_boat_lake'
   // Cozy Places, Vehicles & Rhythm (10)
   | 'library'
   | 'cozy_cafe'
@@ -55,9 +68,9 @@ export type AmbientSoundId = BuiltinAmbientSoundId | CustomAmbientId;
 
 type NoiseColor = 'brown' | 'pink' | 'white' | 'blue' | 'violet';
 
-// 22 Real Studio Field-Recording MP3 Ambient Tracks (Nature 12 + Cozy Places 10)
+// 35 Real Studio Field-Recording MP3 Ambient Tracks (Nature 25 + Cozy Places 10)
 const RECORDED_AMBIENT_FILES: Partial<Record<BuiltinAmbientSoundId, string>> = {
-  // Category 3: Nature, Rain & Water (12)
+  // Category 3: Nature, Rain & Water (25)
   campfire: 'campfire.mp3',
   rain: 'rain.mp3',
   heavy_rain: 'heavy_rain.mp3',
@@ -70,6 +83,19 @@ const RECORDED_AMBIENT_FILES: Partial<Record<BuiltinAmbientSoundId, string>> = {
   forest_night: 'forest_night.mp3',
   winter_blizzard: 'winter_blizzard.mp3',
   underwater_deep: 'underwater_deep.mp3',
+  morning_birds: 'morning_birds.mp3',
+  bamboo_wind: 'bamboo_wind.mp3',
+  rain_on_window: 'rain_on_window.mp3',
+  summer_cicadas: 'summer_cicadas.mp3',
+  cave_drips: 'cave_drips.mp3',
+  desert_wind: 'desert_wind.mp3',
+  fireplace_hearth: 'fireplace_hearth.mp3',
+  frog_pond: 'frog_pond.mp3',
+  alpine_meadow_wind: 'alpine_meadow_wind.mp3',
+  autumn_leaves: 'autumn_leaves.mp3',
+  tropical_palm_breeze: 'tropical_palm_breeze.mp3',
+  onsen_hot_spring: 'onsen_hot_spring.mp3',
+  wooden_boat_lake: 'wooden_boat_lake.mp3',
   // Category 4: Cozy Places, Vehicles & Rhythm (10)
   library: 'library.mp3',
   cozy_cafe: 'cozy_cafe.mp3',

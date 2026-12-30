@@ -2229,12 +2229,13 @@ export function resolveSyncedWeather32(
       ambientSound === 'heavy_rain' ||
       ambientSound === 'rain_on_tent' ||
       ambientSound === 'rain_on_leaves' ||
+      ambientSound === 'rain_on_window' ||
       ambientSound === 'waterfall_mist'
     ) {
       return 'rain';
     }
     if (ambientSound === 'winter_blizzard') return 'snow';
-    if (ambientSound === 'campfire' || ambientSound === 'warm_amber_noise') return 'embers';
+    if (ambientSound === 'campfire' || ambientSound === 'fireplace_hearth' || ambientSound === 'warm_amber_noise') return 'embers';
     if (
       ambientSound === 'astral' ||
       ambientSound === 'celestial_shimmer' ||

@@ -543,6 +543,19 @@ const EN_AMBIENT: Record<BuiltinAmbientSoundId, { label: string; shortLabel: str
   forest_night: { label: 'Night Forest & Crickets', shortLabel: 'Night Forest', desc: 'Sweeping pine breeze with soft distant evening crickets' },
   winter_blizzard: { label: 'Winter Cabin Blizzard', shortLabel: 'Snow Wind', desc: 'Muffled whistling snow wind outside a warm cozy study' },
   underwater_deep: { label: 'Deep Underwater Hush', shortLabel: 'Underwater', desc: 'Tranquil muffled ocean depths with rare gentle bubbles' },
+  morning_birds: { label: 'Morning Forest Birds', shortLabel: 'Morning Birds', desc: 'Peaceful dawn pine forest with soft distant songbirds & light breeze' },
+  bamboo_wind: { label: 'Bamboo Grove Breeze', shortLabel: 'Bamboo Wind', desc: 'Tranquil bamboo leaves rustling and swaying softly in a calm breeze' },
+  rain_on_window: { label: 'Soft Rain on Window', shortLabel: 'Window Drizzle', desc: 'Cozy indoor muffled drizzle tapping softly against glass panes' },
+  summer_cicadas: { label: 'Summer Cicadas & Meadow', shortLabel: 'Cicadas', desc: 'Nostalgic quiet summer afternoon with gentle distant cicada hum' },
+  cave_drips: { label: 'Crystal Cave Water Drips', shortLabel: 'Cave Drips', desc: 'Serene underground cavern with gentle echoing water droplets' },
+  desert_wind: { label: 'Night Desert Wind', shortLabel: 'Desert Wind', desc: 'Smooth warm low-frequency wind sweeping gently across sand dunes' },
+  fireplace_hearth: { label: 'Cozy Indoor Fireplace', shortLabel: 'Hearth Fire', desc: 'Warm indoor stone hearth with soft steady embers and gentle crackles' },
+  frog_pond: { label: 'Twilight Frog Pond', shortLabel: 'Frog Pond', desc: 'Peaceful evening pond after rain with distant gentle frogs & crickets' },
+  alpine_meadow_wind: { label: 'Alpine Meadow Wind', shortLabel: 'Alpine Wind', desc: 'Crisp refreshing high-altitude breeze flowing through tall mountain grass' },
+  autumn_leaves: { label: 'Autumn Leaves Breeze', shortLabel: 'Autumn Leaves', desc: 'Calm autumn woodland breeze gently rustling dry golden leaves' },
+  tropical_palm_breeze: { label: 'Tropical Palm Breeze', shortLabel: 'Palm Breeze', desc: 'Warm coastal breeze gently rustling palm fronds under an open sky' },
+  onsen_hot_spring: { label: 'Outdoor Onsen Hot Spring', shortLabel: 'Onsen Spring', desc: 'Warm mineral water pouring gently from a bamboo spout into a stone bath' },
+  wooden_boat_lake: { label: 'Wooden Boat on Calm Lake', shortLabel: 'Lake Boat', desc: 'Misty mountain lake water lapping softly against a quiet wooden hull' },
   library: { label: 'Ancient Study Library', shortLabel: 'Library', desc: 'Quiet warm reading hall with occasional soft page turns' },
   cozy_cafe: { label: 'Scholar Study Café', shortLabel: 'Study Café', desc: 'Warm indoor coffee shop murmur with faint ceramic cup clinks' },
   night_train: { label: 'Midnight Magic Train', shortLabel: 'Night Train', desc: 'Steady cozy cabin hum with soothing rhythmic rail pulses' },
@@ -564,7 +577,7 @@ export function localizeAmbient(sound: AmbientSoundDef, lang: AppLanguage): Ambi
 
 export function localizeAmbientCategory(id: AmbientCategoryId | 'all', thLabel: string, lang: AppLanguage): string {
   if (lang !== 'en') return thLabel;
-  if (id === 'all') return 'All (40)';
+  if (id === 'all') return 'All (53)';
   if (id === 'noise') return 'White & Color Noise';
   if (id === 'brainwave') return 'Brainwaves & Calm';
   if (id === 'nature') return 'Nature & Rain';

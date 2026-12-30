@@ -452,7 +452,7 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                 const active = ambientCat === c.id;
                 const label =
                   c.id === 'all'
-                    ? tx(lang, `ทั้งหมด (${40 + customAmbientItems.length})`, `All (${40 + customAmbientItems.length})`)
+                    ? tx(lang, `ทั้งหมด (${builtinAmbients.length + customAmbientItems.length})`, `All (${builtinAmbients.length + customAmbientItems.length})`)
                     : localizeAmbientCategory(c.id, c.label, lang);
                 return (
                   <button
