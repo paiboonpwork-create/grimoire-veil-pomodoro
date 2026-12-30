@@ -85,6 +85,19 @@ export class LofiBgmEngine {
   private duckRaf: number | null = null;
   private running = false;
   private playGeneration = 0;
+  private loopSingle = false;
+  private onTrackEndedCallback: (() => void) | null = null;
+
+  public setLoopSingle(loop: boolean) {
+    this.loopSingle = loop;
+    if (this.activeAudio) {
+      this.activeAudio.loop = loop;
+    }
+  }
+
+  public setOnTrackEnded(cb: (() => void) | null) {
+    this.onTrackEndedCallback = cb;
+  }
 
   private targetGain(): number {
     // Perceptual volume curve (smooth at low study volumes, clean mute at 0, headroom for SFX)
@@ -256,9 +269,16 @@ export class LofiBgmEngine {
     }
 
     const audio = new Audio(url);
-    audio.loop = true;
+    audio.loop = this.loopSingle;
     audio.preload = 'auto';
     audio.volume = 0;
+
+    audio.addEventListener('ended', () => {
+      if (gen === this.playGeneration && this.activeAudio === audio && !this.loopSingle) {
+        this.running = false;
+        this.onTrackEndedCallback?.();
+      }
+    });
 
     this.activeAudio = audio;
     this.currentTrack = safeTrack;

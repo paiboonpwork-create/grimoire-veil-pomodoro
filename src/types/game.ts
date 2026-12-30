@@ -1,5 +1,7 @@
 import type { AmbientSoundId, BgmTrackId } from '../services/audioEngine';
 
+export type BgmPlayMode = 'shuffle' | 'sequential' | 'single';
+
 export type MageClassId =
   | 'pyromancer'
   | 'chronomancer'
@@ -613,6 +615,7 @@ export interface GameState {
   bgmEnabled: boolean;
   bgmTrack: BgmTrackId;
   bgmVolume: number;
+  bgmPlayMode?: BgmPlayMode;
   ambientEnabled: boolean;
   ambientSound: AmbientSoundId;
   ambientVolume: number;

@@ -703,6 +703,7 @@ export function createInitialState(): GameState {
     bgmEnabled: true,
     bgmTrack: 'sanctum',
     bgmVolume: 0.35,
+    bgmPlayMode: 'shuffle',
     ambientEnabled: true,
     ambientSound: 'campfire',
     ambientVolume: 0.55,

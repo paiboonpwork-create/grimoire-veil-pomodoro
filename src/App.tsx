@@ -113,6 +113,7 @@ import {
 } from './services/nativeBridge';
 import type {
   ActiveJourneyQuest,
+  BgmPlayMode,
   AdventureMode,
   AppLanguage,
   ArmoryItem,
@@ -345,9 +346,58 @@ export function App() {
     document.title = tx(curLang, 'GRIMOIRE VEIL — RPG Pomodoro จอมเวทย์', 'GRIMOIRE VEIL — Mage RPG Pomodoro');
     audioEngine.setVolume(state.ambientVolume);
     audioEngine.setBgmVolume(state.bgmVolume);
+    audioEngine.setBgmLoopSingle((state.bgmPlayMode ?? 'shuffle') === 'single');
     audioEngine.setSfxEnabled(state.sfxEnabled);
     audioEngine.setCombatSfxEnabled(state.combatSfxEnabled);
   }, [state]);
+
+  const recentShuffleBgmRef = useRef<BgmTrackId[]>([]);
+
+  const pickNextBgmTrack = useCallback(
+    (currentTrack: BgmTrackId, mode: BgmPlayMode, tracksList: CustomAudioTrack[]): BgmTrackId | null => {
+      const allIds: BgmTrackId[] = [
+        ...tracksList.filter((t) => t.kind === 'bgm').map((t) => t.id as BgmTrackId),
+        ...BGM_TRACKS.filter((t) => t.id !== 'off').map((t) => t.id),
+      ];
+      if (allIds.length === 0) return null;
+      if (allIds.length === 1) return allIds[0];
+
+      if (mode === 'shuffle') {
+        const recent = recentShuffleBgmRef.current;
+        const avoidCount = Math.min(6, Math.max(1, allIds.length - 2));
+        const avoidSet = new Set<BgmTrackId>([currentTrack, ...recent.slice(-avoidCount)]);
+        let pool = allIds.filter((id) => !avoidSet.has(id));
+        if (pool.length === 0) {
+          pool = allIds.filter((id) => id !== currentTrack);
+        }
+        const picked = pool[Math.floor(Math.random() * pool.length)] ?? allIds[0];
+        recentShuffleBgmRef.current = [...recent.slice(-8), picked];
+        return picked;
+      }
+
+      // Sequential (or manual Next while in single mode)
+      const curIdx = allIds.findIndex((id) => id === currentTrack);
+      return allIds[(curIdx + 1) % allIds.length];
+    },
+    []
+  );
+
+  // Auto-advance to next BGM track when current song finishes (Shuffle or Sequential)
+  useEffect(() => {
+    audioEngine.setOnBgmTrackEnded(() => {
+      const s = stateRef.current;
+      if (!s.bgmEnabled || s.bgmTrack === 'off') return;
+      const mode: BgmPlayMode = s.bgmPlayMode ?? 'shuffle';
+      if (mode === 'single') return;
+      const nextId = pickNextBgmTrack(s.bgmTrack, mode, customTracks);
+      if (!nextId) return;
+      setState((prev) => (prev.bgmEnabled ? { ...prev, bgmTrack: nextId } : prev));
+      audioEngine.startBgm(nextId);
+    });
+    return () => {
+      audioEngine.setOnBgmTrackEnded(null);
+    };
+  }, [customTracks, pickNextBgmTrack]);
 
   // Unlock Web Audio and auto-start gentle RPG BGM on first user gesture
   useEffect(() => {
@@ -355,6 +405,8 @@ export function App() {
       audioEngine.unlockAudio();
       const s = stateRef.current;
       if (s.bgmEnabled && s.bgmTrack !== 'off' && !audioEngine.isBgmPlaying()) {
+        const mode: BgmPlayMode = s.bgmPlayMode ?? 'shuffle';
+        audioEngine.setBgmLoopSingle(mode === 'single');
         audioEngine.startBgm(s.bgmTrack);
       }
     };
@@ -2179,6 +2231,19 @@ export function App() {
     void triggerHaptic('light');
   };
 
+  const handleChangeBgmPlayMode = (mode: BgmPlayMode) => {
+    setState((prev) => ({ ...prev, bgmPlayMode: mode }));
+    audioEngine.setBgmLoopSingle(mode === 'single');
+    const modeLabel =
+      mode === 'shuffle'
+        ? tx(lang, 'โหมด BGM: สุ่มเพลง (Shuffle)', 'BGM Mode: Shuffle')
+        : mode === 'sequential'
+          ? tx(lang, 'โหมด BGM: ไล่ตามเพลง (เรียงลำดับ)', 'BGM Mode: Play In Order')
+          : tx(lang, 'โหมด BGM: วนเพลงเดียว (Repeat 1)', 'BGM Mode: Repeat Single Track');
+    showToast(modeLabel, mode === 'shuffle' ? 'shuffle' : mode === 'sequential' ? 'list-music' : 'repeat-1');
+    void triggerHaptic('light');
+  };
+
   const handleToggleAmbientEnabled = () => {
     const nextEnabled = !state.ambientEnabled;
     const sound = state.ambientSound === 'off' ? 'campfire' : state.ambientSound;
@@ -2741,14 +2806,51 @@ export function App() {
           </button>
 
           <button
+            id="globalBgmModeBtn"
+            onClick={() => {
+              const cur: BgmPlayMode = state.bgmPlayMode ?? 'shuffle';
+              const next: BgmPlayMode = cur === 'shuffle' ? 'sequential' : cur === 'sequential' ? 'single' : 'shuffle';
+              handleChangeBgmPlayMode(next);
+            }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '4px 7px',
+              borderRadius: 999,
+              fontSize: 10,
+              fontWeight: 700,
+              flexShrink: 0,
+              background: 'var(--bg-inset)',
+              border: '1px solid var(--border-subtle)',
+              color: 'var(--text-gold-accent)',
+            }}
+            title={
+              (state.bgmPlayMode ?? 'shuffle') === 'shuffle'
+                ? tx(lang, 'โหมด: สุ่มเพลง (แตะเพื่อเปลี่ยน)', 'Mode: Shuffle (tap to cycle)')
+                : (state.bgmPlayMode ?? 'shuffle') === 'sequential'
+                  ? tx(lang, 'โหมด: ไล่ตามเพลง (แตะเพื่อเปลี่ยน)', 'Mode: Sequential (tap to cycle)')
+                  : tx(lang, 'โหมด: วนเพลงเดียว (แตะเพื่อเปลี่ยน)', 'Mode: Repeat 1 (tap to cycle)')
+            }
+            aria-label={tx(lang, 'สลับโหมดเล่นเพลง BGM', 'Cycle BGM play mode')}
+          >
+            <Icon
+              name={
+                (state.bgmPlayMode ?? 'shuffle') === 'shuffle'
+                  ? 'shuffle'
+                  : (state.bgmPlayMode ?? 'shuffle') === 'sequential'
+                    ? 'list-music'
+                    : 'repeat-1'
+              }
+              size={12}
+            />
+          </button>
+
+          <button
             id="globalNextBgmBtn"
             onClick={() => {
-              const allIds: BgmTrackId[] = [
-                ...customTracks.filter((t) => t.kind === 'bgm').map((t) => t.id as BgmTrackId),
-                ...BGM_TRACKS.filter((t) => t.id !== 'off').map((t) => t.id),
-              ];
-              const curIdx = allIds.findIndex((id) => id === state.bgmTrack);
-              const nextId = allIds[(curIdx + 1) % allIds.length];
+              const mode: BgmPlayMode = state.bgmPlayMode ?? 'shuffle';
+              const nextId = pickNextBgmTrack(state.bgmTrack, mode, customTracks);
               if (nextId) handleSelectBgmTrack(nextId);
             }}
             style={{
@@ -3017,6 +3119,7 @@ export function App() {
         onToggleBgm={handleToggleBgm}
         onSelectBgmTrack={handleSelectBgmTrack}
         onChangeBgmVolume={(vol) => setState((prev) => ({ ...prev, bgmVolume: vol }))}
+        onChangeBgmPlayMode={handleChangeBgmPlayMode}
         onToggleAmbientEnabled={handleToggleAmbientEnabled}
         onSelectAmbient={handleSelectAmbient}
         onToggleAmbientPreview={handleToggleAmbientPreview}

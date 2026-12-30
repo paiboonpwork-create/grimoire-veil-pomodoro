@@ -249,6 +249,14 @@ class AudioEngineService {
     this.lofiBgm.start(this.ctx, track);
   }
 
+  public setBgmLoopSingle(loop: boolean) {
+    this.lofiBgm.setLoopSingle(loop);
+  }
+
+  public setOnBgmTrackEnded(cb: (() => void) | null) {
+    this.lofiBgm.setOnTrackEnded(cb);
+  }
+
   // =========================================================================
   // POMODORO FOCUS SOUNDSCAPE & WHITE NOISE ENGINE (40 PROFILES + CUSTOM MP3s)
   // =========================================================================

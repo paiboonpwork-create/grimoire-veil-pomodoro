@@ -21,7 +21,7 @@ import {
   type CustomAudioKind,
   type CustomAudioTrack,
 } from '../services/customAudioStore';
-import type { AppLanguage, GameState } from '../types/game';
+import type { AppLanguage, BgmPlayMode, GameState } from '../types/game';
 import { Icon } from './Icon';
 
 interface AudioMixerModalProps {
@@ -34,6 +34,7 @@ interface AudioMixerModalProps {
   onToggleBgm: () => void;
   onSelectBgmTrack: (track: BgmTrackId) => void;
   onChangeBgmVolume: (vol: number) => void;
+  onChangeBgmPlayMode: (mode: BgmPlayMode) => void;
   onToggleAmbientEnabled: () => void;
   onSelectAmbient: (sound: AmbientSoundId) => void;
   onToggleAmbientPreview: () => void;
@@ -53,6 +54,7 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
   onToggleBgm,
   onSelectBgmTrack,
   onChangeBgmVolume,
+  onChangeBgmPlayMode,
   onToggleAmbientEnabled,
   onSelectAmbient,
   onToggleAmbientPreview,
@@ -231,6 +233,79 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                   {state.bgmEnabled ? tx(lang, 'เปิดอยู่', 'ON') : tx(lang, 'ปิดอยู่', 'OFF')}
                 </button>
               </div>
+            </div>
+
+            {/* BGM Playback Mode Selector (Shuffle / Sequential / Single Loop) */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                flexWrap: 'wrap',
+                padding: '6px 8px',
+                borderRadius: 10,
+                background: 'var(--card-item-bg)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', marginRight: 2 }}>
+                {tx(lang, 'โหมดเล่น:', 'Mode:')}
+              </span>
+              {(
+                [
+                  {
+                    id: 'shuffle' as BgmPlayMode,
+                    icon: 'shuffle',
+                    th: 'สุ่มเพลง',
+                    en: 'Shuffle',
+                    descTh: 'สุ่มเปลี่ยนเพลงถัดไปอัตโนมัติเมื่อจบเพลง',
+                    descEn: 'Auto-shuffle to a new track when each song ends',
+                  },
+                  {
+                    id: 'sequential' as BgmPlayMode,
+                    icon: 'list-music',
+                    th: 'ไล่ตามเพลง',
+                    en: 'In Order',
+                    descTh: 'เล่นเรียงตามลำดับเพลงถัดไปอัตโนมัติ',
+                    descEn: 'Play tracks sequentially in playlist order',
+                  },
+                  {
+                    id: 'single' as BgmPlayMode,
+                    icon: 'repeat-1',
+                    th: 'วนเพลงเดียว',
+                    en: 'Repeat 1',
+                    descTh: 'เล่นวนเพลงที่เลือกอยู่ซ้ำต่อเนื่อง',
+                    descEn: 'Loop the currently selected track continuously',
+                  },
+                ] as const
+              ).map((m) => {
+                const currentMode: BgmPlayMode = state.bgmPlayMode ?? 'shuffle';
+                const active = currentMode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    id={`bgmPlayMode_${m.id}`}
+                    type="button"
+                    onClick={() => onChangeBgmPlayMode(m.id)}
+                    title={tx(lang, m.descTh, m.descEn)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      padding: '4px 9px',
+                      borderRadius: 999,
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                      background: active ? 'var(--chip-gold-bg)' : 'transparent',
+                      border: `1px solid ${active ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
+                      color: active ? 'var(--chip-gold-text)' : 'var(--text-secondary)',
+                    }}
+                  >
+                    <Icon name={m.icon} size={11} />
+                    <span>{tx(lang, m.th, m.en)}</span>
+                  </button>
+                );
+              })}
             </div>
 
             {/* BGM Category Filter Pills */}
