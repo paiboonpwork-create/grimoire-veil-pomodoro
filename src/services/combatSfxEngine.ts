@@ -22,7 +22,8 @@ export type CombatSfxFamily =
   | 'card'
   | 'ink'
   | 'mech'
-  | 'dragon';
+  | 'dragon'
+  | 'harp';
 
 export interface CombatSfxProfileInfo {
   family: CombatSfxFamily;
@@ -51,6 +52,7 @@ export const COMBAT_SFX_PROFILES: Record<CombatSfxFamily, CombatSfxProfileInfo> 
   ink: { family: 'ink', thLabel: 'พู่กันหมึกเวทย์', enLabel: 'Calligraphy Ink' },
   mech: { family: 'mech', thLabel: 'จักรกลและปืนใหญ่อีเธอร์', enLabel: 'Magitech & Aether Cannon' },
   dragon: { family: 'dragon', thLabel: 'เพลิงมังกรบรรพกาล', enLabel: 'Dragonfire & Roar' },
+  harp: { family: 'harp', thLabel: 'พิณฮาร์ปและท่วงทำนอง', enLabel: 'Celestial Harp & Melody' },
 };
 
 /**
@@ -123,6 +125,7 @@ export function resolveCombatSfxFamily(
       case 'alchemist':
         return kind === 'fire_vortex' ? 'fire' : 'nature';
       case 'arcanebard':
+        return 'harp';
       case 'summoner':
         return kind === 'holy_pillar' ? 'holy' : 'sonic';
       case 'illusionist':
@@ -199,9 +202,10 @@ export function resolveProjectileSfxFamily(vfxKind: Pixel32VfxKind, customVfxKey
   if (key.includes('mirror') || key.includes('prism')) return 'mirror';
   if (key.includes('fate') || key.includes('tarot') || key.includes('card')) return 'card';
   if (key.includes('artificer') || key.includes('mech') || key.includes('turret') || key.includes('cannon')) return 'mech';
+  if (key.includes('bard') || key.includes('harp') || key.includes('melody')) return 'harp';
   if (key.includes('paladin') || key.includes('holy')) return 'holy';
   if (key.includes('druid') || key.includes('alch') || key.includes('blossom')) return 'nature';
-  if (key.includes('bard') || key.includes('illusion') || key.includes('summon') || key.includes('empath') || key.includes('sonic')) return 'sonic';
+  if (key.includes('illusion') || key.includes('summon') || key.includes('empath') || key.includes('sonic')) return 'sonic';
   if (key.includes('chrono')) return 'chrono';
 
   switch (vfxKind) {
@@ -276,6 +280,8 @@ const STUDIO_SFX_FILES: Record<CombatSfxSampleKey, string> = {
   mech_impact: 'sfx_mech_impact.mp3',
   dragon_cast: 'sfx_dragon_cast.mp3',
   dragon_impact: 'sfx_dragon_impact.mp3',
+  harp_cast: 'sfx_harp_cast.mp3',
+  harp_impact: 'sfx_harp_impact.mp3',
   crit_overlay: 'sfx_crit_overlay.mp3',
   guard_block: 'sfx_guard_block.mp3',
   mirror_reflect: 'sfx_mirror_reflect.mp3',

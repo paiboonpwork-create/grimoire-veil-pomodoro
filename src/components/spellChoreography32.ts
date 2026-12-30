@@ -668,20 +668,76 @@ export function drawSpellChoreography32(
     }
 
     case 'sonic_waves': {
-      // Expanding golden-aqua soundwave rings + pixel music notes!
-      const waves = cast.tier >= 3 ? 4 : 3;
-      for (let w = 0; w < waves; w++) {
-        const wp = Math.max(0, Math.min(1, p * 1.6 - w * 0.18));
-        if (wp <= 0) continue;
-        const wx = ox + (tx - ox) * wp;
-        const h = Math.round(6 + wp * (14 + cast.tier * 2));
-        lpx(ctx, wx, oy - h / 2, 2, h, w % 2 === 0 ? '#fde047' : cMain);
-        lpx(ctx, wx + 2, oy - h / 2 + 2, 1, Math.max(2, h - 4), '#ffffff');
-        // Pixel eighth-note floating above wave
-        const ny = oy - h / 2 - 4 + Math.sin(tick * 0.3 + w) * 2;
-        lpx(ctx, wx, ny, 2, 2, '#fef08a');
-        lpx(ctx, wx + 1, ny - 4, 1, 4, '#fef08a');
-        lpx(ctx, wx + 2, ny - 4, 2, 1, '#fef08a');
+      // Flowing barrage of glowing pixel musical notes (♫, ♪, ♩) riding a melody wave + note burst on impact!
+      const noteCount = cast.tier >= 3 ? 5 : cast.tier >= 1 ? 4 : 3;
+      const palette = ['#fde047', cMain, '#7dd3fc', '#f472b6', '#fef08a'];
+
+      // Subtle glowing 3-line musical staff ribbon trailing behind the melody
+      if (p < 0.78) {
+        const staffEnd = ox + (tx - ox) * Math.min(1, p * 1.45);
+        for (let s = 0; s < 3; s++) {
+          const sy = oy - 6 + s * 5 + Math.sin(tick * 0.22 + s) * 1.5;
+          lpx(ctx, ox + 4, sy, Math.max(4, staffEnd - ox - 4), 1, s === 1 ? 'rgba(253, 224, 71, 0.35)' : 'rgba(236, 72, 153, 0.28)');
+        }
+      }
+
+      for (let w = 0; w < noteCount; w++) {
+        const wp = Math.max(0, Math.min(1, p * 1.55 - w * 0.14));
+        if (wp <= 0 || wp >= 0.99) continue;
+
+        const nx = Math.round(ox + (tx - ox) * wp);
+        const baseY = oy + (ty - 14 - oy) * wp;
+        const ny = Math.round(baseY + Math.sin(wp * Math.PI * 2.4 + w * 1.45 + tick * 0.12) * (6 + (w % 2) * 3));
+        const col = palette[w % palette.length];
+        const noteType = w % 3;
+
+        // Soft sparkle trail behind each flying note
+        lpx(ctx, nx - 6, ny + 1, 2, 1, 'rgba(254, 240, 138, 0.55)');
+        lpx(ctx, nx - 10, ny + (w % 2 === 0 ? -1 : 2), 1, 1, 'rgba(255, 255, 255, 0.5)');
+
+        if (noteType === 0) {
+          // ♫ Beamed double eighth-note (โน้ตเขบ็ตคู่)
+          lpx(ctx, nx - 5, ny, 4, 3, col);
+          lpx(ctx, nx - 4, ny + 1, 2, 1, '#ffffff');
+          lpx(ctx, nx + 1, ny - 1, 4, 3, col);
+          lpx(ctx, nx + 2, ny, 2, 1, '#ffffff');
+          lpx(ctx, nx - 2, ny - 8, 1, 9, col);
+          lpx(ctx, nx + 4, ny - 9, 1, 9, col);
+          lpx(ctx, nx - 2, ny - 9, 7, 2, col);
+          lpx(ctx, nx - 1, ny - 9, 5, 1, '#ffffff');
+        } else if (noteType === 1) {
+          // ♪ Flagged eighth-note (โน้ตเขบ็ตชั้นเดียว)
+          lpx(ctx, nx - 2, ny, 4, 3, col);
+          lpx(ctx, nx - 1, ny + 1, 2, 1, '#ffffff');
+          lpx(ctx, nx + 1, ny - 8, 2, 9, col);
+          lpx(ctx, nx + 3, ny - 8, 3, 2, col);
+          lpx(ctx, nx + 4, ny - 6, 2, 2, '#fef08a');
+          lpx(ctx, nx + 2, ny - 7, 2, 1, '#ffffff');
+        } else {
+          // ♩ Bold quarter-note with musical twinkle
+          lpx(ctx, nx - 2, ny, 5, 3, col);
+          lpx(ctx, nx - 1, ny + 1, 2, 1, '#ffffff');
+          lpx(ctx, nx + 2, ny - 8, 2, 9, col);
+          lpx(ctx, nx - 4, ny - 5, 1, 3, '#ffffff');
+          lpx(ctx, nx - 5, ny - 4, 3, 1, '#fef08a');
+        }
+      }
+
+      // Musical note scatter burst when melody hits the enemy!
+      if (p >= 0.52) {
+        const bp = Math.min(1, (p - 0.52) / 0.48);
+        const burstNotes = cast.tier >= 3 ? 6 : 4;
+        for (let b = 0; b < burstNotes; b++) {
+          const ang = (b / burstNotes) * Math.PI * 2 + 0.4;
+          const dist = 5 + bp * (14 + cast.tier * 2);
+          const bx = Math.round(tx + Math.cos(ang) * dist);
+          const by = Math.round(ty - 14 + Math.sin(ang) * dist * 0.75 - bp * 6);
+          const bCol = palette[b % palette.length];
+          // Mini floating eighth-note sparkle
+          lpx(ctx, bx, by, 3, 2, bCol);
+          lpx(ctx, bx + 2, by - 4, 1, 5, bCol);
+          lpx(ctx, bx + 3, by - 4, 2, 1, '#ffffff');
+        }
       }
       break;
     }
