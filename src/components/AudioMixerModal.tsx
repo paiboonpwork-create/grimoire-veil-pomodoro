@@ -64,7 +64,10 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
   onAddCustomAudio,
 }) => {
   const [bgmCat, setBgmCat] = useState<BgmCategoryId | 'all' | 'custom'>('all');
+  const [bgmQuery, setBgmQuery] = useState('');
+  const [inspectedBgmId, setInspectedBgmId] = useState<BgmTrackId | null>(null);
   const [ambientCat, setAmbientCat] = useState<AmbientCategoryId | 'all' | 'custom'>('all');
+  const [inspectedAmbientId, setInspectedAmbientId] = useState<AmbientSoundId | null>(null);
   const bgmInputRef = useRef<HTMLInputElement | null>(null);
   const ambientInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -158,7 +161,7 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
         >
           <div>
             <p className="eyebrow">
-              ARCANE SOUNDSTUDIO · {builtinBgmTracks.length + customBgmItems.length} BGM & {40 + customAmbientItems.length} NOISE
+              ARCANE SOUNDSTUDIO · {builtinBgmTracks.length + customBgmItems.length} BGM & {builtinAmbients.length + customAmbientItems.length} NOISE
             </p>
             <h2 className="font-display" style={{ fontSize: 23, fontWeight: 700, margin: '2px 0 0' }}>
               {tx(lang, 'เพลงประกอบและคลื่นโฟกัส', 'Music & Focus Soundscapes')}
@@ -354,87 +357,184 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
               </button>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 220, overflowY: 'auto', paddingRight: 2 }}>
-              {playableBgmTracks.length === 0 ? (
-                <div
+            {/* Quick Search Input for Large BGM Libraries */}
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+              <input
+                type="text"
+                value={bgmQuery}
+                onChange={(e) => setBgmQuery(e.target.value)}
+                placeholder={tx(lang, 'ค้นหาชื่อเพลง...', 'Search tracks...')}
+                aria-label={tx(lang, 'ค้นหาชื่อเพลง BGM', 'Search BGM tracks')}
+                style={{
+                  width: '100%',
+                  padding: '6px 28px 6px 10px',
+                  borderRadius: 9,
+                  fontSize: 11,
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-main)',
+                  outline: 'none',
+                }}
+              />
+              {bgmQuery && (
+                <button
+                  type="button"
+                  onClick={() => setBgmQuery('')}
+                  aria-label={tx(lang, 'ล้างคำค้นหา', 'Clear search')}
                   style={{
-                    padding: '14px 10px',
-                    borderRadius: 11,
-                    background: 'var(--card-item-bg)',
-                    border: '1px dashed var(--border-subtle)',
-                    textAlign: 'center',
-                    fontSize: 11,
+                    position: 'absolute',
+                    right: 6,
+                    padding: 2,
+                    borderRadius: 999,
+                    background: 'transparent',
+                    border: 'none',
                     color: 'var(--text-muted)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
                   }}
                 >
-                  {tx(
-                    lang,
-                    'ยังไม่มีเพลง BGM ส่วนตัว กดปุ่ม "+ MP3" ด้านบนหรือเพิ่มในหน้าตั้งค่าได้เลย',
-                    'No custom BGM yet. Tap "+ MP3" above or add files in Settings.'
-                  )}
-                </div>
-              ) : (
-                playableBgmTracks.map((track) => {
-                  const selected = state.bgmTrack === track.id;
-                  return (
-                    <button
-                      key={track.id}
-                      onClick={() => onSelectBgmTrack(track.id)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 10,
-                        padding: '8px 10px',
-                        borderRadius: 11,
-                        textAlign: 'left',
-                        background: selected ? 'var(--chip-gold-bg)' : 'var(--card-item-bg)',
-                        border: `1px solid ${selected ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
-                      }}
-                    >
-                      <Icon name={track.icon} size={15} style={{ color: selected ? 'var(--chip-gold-text)' : 'var(--text-muted)', flexShrink: 0 }} />
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                          <span
-                            style={{
-                              fontSize: 12,
-                              fontWeight: 700,
-                              color: selected ? 'var(--chip-gold-text)' : 'var(--text-main)',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {track.label}
-                          </span>
-                          {track.isCustom && (
-                            <span
-                              style={{
-                                fontSize: 9,
-                                fontWeight: 800,
-                                padding: '1px 5px',
-                                borderRadius: 999,
-                                background: 'var(--chip-gold-bg)',
-                                border: '1px solid var(--chip-gold-border)',
-                                color: 'var(--chip-gold-text)',
-                                flexShrink: 0,
-                              }}
-                            >
-                              MP3
-                            </span>
-                          )}
-                        </div>
-                        <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 1 }}>{track.desc}</div>
-                      </div>
-                      {selected && state.bgmEnabled && (
-                        <span style={{ fontSize: 10, color: 'var(--chip-gold-text)', fontWeight: 800, flexShrink: 0 }}>
-                          ♪ {tx(lang, 'เล่นอยู่', 'Playing')}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })
+                  <Icon name="x" size={12} />
+                </button>
               )}
             </div>
+
+            {(() => {
+              const q = bgmQuery.trim().toLowerCase();
+              const filteredBgmTracks = q
+                ? playableBgmTracks.filter(
+                    (t) => t.label.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q)
+                  )
+                : playableBgmTracks;
+              return (
+                <>
+                  <div
+                    style={{
+                      padding: 6,
+                      borderRadius: 12,
+                      background: 'var(--bg-surface)',
+                      border: '1px solid var(--border-subtle)',
+                      display: filteredBgmTracks.length === 0 ? 'block' : 'grid',
+                      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                      gap: 6,
+                      maxHeight: 240,
+                      overflowY: 'auto',
+                      overflowX: 'hidden',
+                    }}
+                  >
+                    {filteredBgmTracks.length === 0 ? (
+                      <div
+                        style={{
+                          padding: '14px 10px',
+                          textAlign: 'center',
+                          fontSize: 11,
+                          color: 'var(--text-muted)',
+                        }}
+                      >
+                        {q
+                          ? tx(lang, `ไม่พบเพลงที่ตรงกับ "${bgmQuery}"`, `No tracks matching "${bgmQuery}"`)
+                          : tx(
+                              lang,
+                              'ยังไม่มีเพลง BGM ส่วนตัว กดปุ่ม "+ MP3" ด้านบนหรือเพิ่มในหน้าตั้งค่าได้เลย',
+                              'No custom BGM yet. Tap "+ MP3" above or add files in Settings.'
+                            )}
+                      </div>
+                    ) : (
+                      filteredBgmTracks.map((track) => {
+                        const selected = state.bgmTrack === track.id;
+                        return (
+                          <button
+                            key={track.id}
+                            onClick={() => {
+                              setInspectedBgmId(track.id);
+                              onSelectBgmTrack(track.id);
+                            }}
+                            style={{
+                              minWidth: 0,
+                              width: '100%',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 6,
+                              padding: '7px 8px',
+                              borderRadius: 9,
+                              textAlign: 'left',
+                              background: selected ? 'var(--chip-gold-bg)' : 'var(--bg-inset)',
+                              border: `1.5px solid ${selected ? 'var(--chip-gold-border)' : 'var(--border-subtle)'}`,
+                            }}
+                          >
+                            <Icon
+                              name={selected && state.bgmEnabled ? 'music' : track.icon}
+                              size={13}
+                              style={{ color: selected ? 'var(--chip-gold-text)' : 'var(--text-muted)', flexShrink: 0 }}
+                            />
+                            <span
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 700,
+                                color: selected ? 'var(--chip-gold-text)' : 'var(--text-main)',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                                flex: 1,
+                                minWidth: 0,
+                              }}
+                            >
+                              {track.label}
+                            </span>
+                            {selected && state.bgmEnabled ? (
+                              <span style={{ fontSize: 10, color: 'var(--chip-gold-text)', fontWeight: 800, flexShrink: 0 }}>
+                                ♪
+                              </span>
+                            ) : track.isCustom ? (
+                              <span
+                                style={{
+                                  fontSize: 8,
+                                  fontWeight: 800,
+                                  padding: '1px 4px',
+                                  borderRadius: 999,
+                                  background: 'var(--chip-gold-bg)',
+                                  border: '1px solid var(--chip-gold-border)',
+                                  color: 'var(--chip-gold-text)',
+                                  flexShrink: 0,
+                                }}
+                              >
+                                MP3
+                              </span>
+                            ) : null}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {(() => {
+                    if (!inspectedBgmId) return null;
+                    const info =
+                      builtinBgmTracks.find((t) => t.id === inspectedBgmId) ||
+                      customBgmItems.find((t) => t.id === inspectedBgmId);
+                    if (!info) return null;
+                    return (
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: 8,
+                          padding: '7px 10px',
+                          borderRadius: 10,
+                          background: 'var(--chip-gold-bg)',
+                          border: '1px solid var(--chip-gold-border)',
+                        }}
+                      >
+                        <Icon name={info.icon} size={13} style={{ color: 'var(--chip-gold-text)', marginTop: 2, flexShrink: 0 }} />
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--chip-gold-text)' }}>{info.label}</div>
+                          <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 1, lineHeight: 1.35 }}>{info.desc}</div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </>
+              );
+            })()}
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingTop: 2 }}>
               <span style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, minWidth: 74 }}>
@@ -464,8 +564,8 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                   <div style={{ fontSize: 13, fontWeight: 700 }}>
                     {tx(
                       lang,
-                      `White Noise & บรรยากาศโฟกัส (${40 + customAmbientItems.length} เสียง)`,
-                      `White Noise & Focus Ambience (${40 + customAmbientItems.length} Sounds)`
+                      `White Noise & บรรยากาศโฟกัส (${builtinAmbients.length + customAmbientItems.length} เสียง)`,
+                      `White Noise & Focus Ambience (${builtinAmbients.length + customAmbientItems.length} Sounds)`
                     )}
                   </div>
                   <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
@@ -599,15 +699,18 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                   return (
                     <button
                       key={sound.id}
-                      onClick={() => onSelectAmbient(sound.id)}
+                      onClick={() => {
+                        setInspectedAmbientId(sound.id);
+                        onSelectAmbient(sound.id);
+                      }}
                       style={{
                         minWidth: 0,
                         width: '100%',
                         display: 'flex',
-                        alignItems: 'flex-start',
+                        alignItems: 'center',
                         gap: 7,
                         padding: '8px 9px',
-                        borderRadius: 11,
+                        borderRadius: 10,
                         textAlign: 'left',
                         background: selected ? 'var(--chip-sky-bg)' : 'var(--bg-inset)',
                         border: `1.5px solid ${selected ? 'var(--chip-sky-border)' : 'var(--border-subtle)'}`,
@@ -615,49 +718,71 @@ export const AudioMixerModal: React.FC<AudioMixerModalProps> = ({
                     >
                       <Icon
                         name={sound.icon}
-                        size={15}
-                        style={{ color: selected ? 'var(--text-sky-accent)' : 'var(--text-muted)', marginTop: 1, flexShrink: 0 }}
+                        size={14}
+                        style={{ color: selected ? 'var(--text-sky-accent)' : 'var(--text-muted)', flexShrink: 0 }}
                       />
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                          <span
-                            style={{
-                              fontSize: 11,
-                              fontWeight: 700,
-                              color: selected ? 'var(--chip-sky-text)' : 'var(--text-main)',
-                              whiteSpace: 'nowrap',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                            }}
-                          >
-                            {sound.shortLabel}
-                          </span>
-                          {sound.isCustom && (
-                            <span
-                              style={{
-                                fontSize: 8.5,
-                                fontWeight: 800,
-                                padding: '1px 4px',
-                                borderRadius: 999,
-                                background: 'var(--chip-sky-bg)',
-                                border: '1px solid var(--chip-sky-border)',
-                                color: 'var(--chip-sky-text)',
-                                flexShrink: 0,
-                              }}
-                            >
-                              MP3
-                            </span>
-                          )}
-                        </div>
-                        <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.35 }}>
-                          {sound.desc}
-                        </div>
-                      </div>
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 700,
+                          color: selected ? 'var(--chip-sky-text)' : 'var(--text-main)',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          flex: 1,
+                          minWidth: 0,
+                        }}
+                      >
+                        {sound.shortLabel}
+                      </span>
+                      {sound.isCustom && (
+                        <span
+                          style={{
+                            fontSize: 8.5,
+                            fontWeight: 800,
+                            padding: '1px 4px',
+                            borderRadius: 999,
+                            background: 'var(--chip-sky-bg)',
+                            border: '1px solid var(--chip-sky-border)',
+                            color: 'var(--chip-sky-text)',
+                            flexShrink: 0,
+                          }}
+                        >
+                          MP3
+                        </span>
+                      )}
                     </button>
                   );
                 })
               )}
             </div>
+
+            {(() => {
+              if (!inspectedAmbientId) return null;
+              const info =
+                builtinAmbients.find((s) => s.id === inspectedAmbientId) ||
+                customAmbientItems.find((s) => s.id === inspectedAmbientId);
+              if (!info) return null;
+              return (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 8,
+                    padding: '8px 10px',
+                    borderRadius: 10,
+                    background: 'var(--chip-sky-bg)',
+                    border: '1px solid var(--chip-sky-border)',
+                  }}
+                >
+                  <Icon name={info.icon} size={14} style={{ color: 'var(--text-sky-accent)', marginTop: 2, flexShrink: 0 }} />
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--chip-sky-text)' }}>{info.label}</div>
+                    <div style={{ fontSize: 10.5, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.4 }}>{info.desc}</div>
+                  </div>
+                </div>
+              );
+            })()}
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingTop: 2 }}>
               <button
