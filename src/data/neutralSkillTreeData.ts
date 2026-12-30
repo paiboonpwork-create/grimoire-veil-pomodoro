@@ -522,6 +522,61 @@ export const NEUTRAL_SKILL_TREE: NeutralSkillNodeDef[] = [
   },
 
   // =========================================================================
+  // MID-TIER CROSS-BRANCH FUSIONS (3 — diagonal web nodes between columns)
+  // =========================================================================
+  {
+    id: 'aether_leech',
+    branch: 'bridge',
+    type: 'passive',
+    maxRank: 1,
+    requires: ['spell_shatter', 'arcane_barrier'],
+    gridPos: { col: 0.5, row: 4.5 },
+    icon: 'sparkles',
+    emoji: '💠',
+    accent: '#ec4899',
+    thName: 'ดูดกลืนพลังเวทย์',
+    enName: 'Aether Leech',
+    thDesc: 'ผสานกลางสาย (ทำลายล้าง + พิทักษ์): ดาเมจเวทย์กลาง +14% และฟื้นฟู +8 MP / +6% HP หลังจบรอบโฟกัส',
+    enDesc: 'Mid-Fusion (Destruction + Sustain): +14% Neutral DMG and restore +8 MP & +6% HP after each focus session.',
+    thShortEffect: '+14% เวทย์กลาง · คืน +8 MP / +6% HP',
+    enShortEffect: '+14% Neutral DMG · +8 MP / +6% HP',
+  },
+  {
+    id: 'flow_sanctuary',
+    branch: 'bridge',
+    type: 'passive',
+    maxRank: 1,
+    requires: ['arcane_barrier', 'scholars_chant'],
+    gridPos: { col: 1.5, row: 4.5 },
+    icon: 'hourglass',
+    emoji: '🌌',
+    accent: '#38bdf8',
+    thName: 'ห้วงสมาธิไร้สิ้นสุด',
+    enName: 'Flow Sanctuary',
+    thDesc: 'ผสานกลางสาย (พิทักษ์ + กลยุทธ์): โฟกัสยาวตั้งแต่ 40 นาทีขึ้นไป ได้ +18% Job XP และลดค่า MP เวทย์กลาง -15%',
+    enDesc: 'Mid-Fusion (Sustain + Tactician): 40m+ deep focus grants +18% Job XP and -15% Neutral spell MP cost.',
+    thShortEffect: '40m+ +18% Job XP · -15% MP เวทย์กลาง',
+    enShortEffect: '40m+ +18% Job XP · -15% Neutral MP',
+  },
+  {
+    id: 'tactical_overdrive',
+    branch: 'bridge',
+    type: 'passive',
+    maxRank: 1,
+    requires: ['neutral_prism', 'dualcast'],
+    gridPos: { col: 0.5, row: 7.5 },
+    icon: 'zap',
+    emoji: '🎯',
+    accent: '#f59e0b',
+    thName: 'จู่โจมยุทธวิธี',
+    enName: 'Tactical Overdrive',
+    thDesc: 'ผสานขั้นสูง (ทำลายล้าง + กลยุทธ์): เมื่อตั้ง Gambit AI อย่างน้อย 1 เวทย์ เพิ่มดาเมจเวทย์กลางต่อบอส +20% และ +10% Shards',
+    enDesc: 'High-Fusion (Destruction + Tactician): With any Gambit AI set, +20% Neutral Boss DMG and +10% Shards.',
+    thShortEffect: 'Gambit AI: +20% ตีบอส · +10% Shards',
+    enShortEffect: 'Gambit AI: +20% Boss DMG · +10% Shards',
+  },
+
+  // =========================================================================
   // CROSS-BRANCH SYNERGY BRIDGES (3 — require Tier 4+ from both branches)
   // =========================================================================
   {
@@ -628,8 +683,8 @@ export const NEUTRAL_SKILL_TREE: NeutralSkillNodeDef[] = [
     accent: '#f59e0b',
     thName: 'พหูสูตแห่งมหาเวทย์',
     enName: 'Polymath',
-    thDesc: 'คีย์สโตน (12+ แต้มเวทย์กลาง): เพิ่มดาเมจเวทย์กลาง +4% ต่อทุกอาชีพที่ Master (Rank III) จากทั้ง 30 อาชีพ (สูงสุด +40%)',
-    enDesc: 'Apex Keystone (12+ Neutral pts): +4% Neutral DMG per Mastered (Rank III) class across the 30-class roster (cap +40%).',
+    thDesc: 'คีย์สโตน (12+ แต้มเวทย์กลาง): เพิ่มดาเมจเวทย์กลาง +4% ต่อทุกอาชีพที่ Master (Rank III) จากทั้ง 34 อาชีพ (สูงสุด +40%)',
+    enDesc: 'Apex Keystone (12+ Neutral pts): +4% Neutral DMG per Mastered (Rank III) class across the 34-class roster (cap +40%).',
     thShortEffect: '+4% DMG/อาชีพ Rank III (Max +40%)',
     enShortEffect: '+4% DMG/Rank III Class (Cap +40%)',
   },
@@ -700,6 +755,9 @@ export interface NeutralTreeComputedBonuses {
   magicPenPct: number; // from spell_piercing (+0.06/rank)
   mpRegenPctPerTurn: number; // from aether_flow (+0.03/rank)
   spellEchoChance: number; // from spell_echo (+0.06/rank)
+  hasAetherLeech: boolean;
+  hasFlowSanctuary: boolean;
+  hasTacticalOverdrive: boolean;
   hasSiphonNova: boolean;
   hasTacticalWard: boolean;
   hasChromaticConvergence: boolean;
@@ -720,6 +778,9 @@ export function getNeutralTreeBonuses(
   const flowRank = getNeutralNodeRank(state, 'aether_flow');
   const echoRank = getNeutralNodeRank(state, 'spell_echo');
 
+  const hasAetherLeech = getNeutralNodeRank(state, 'aether_leech') >= 1;
+  const hasFlowSanctuary = getNeutralNodeRank(state, 'flow_sanctuary') >= 1;
+  const hasTacticalOverdrive = getNeutralNodeRank(state, 'tactical_overdrive') >= 1;
   const hasSiphonNova = getNeutralNodeRank(state, 'siphon_nova') >= 1;
   const hasTacticalWard = getNeutralNodeRank(state, 'tactical_ward') >= 1;
   const hasChromaticConvergence = getNeutralNodeRank(state, 'chromatic_convergence') >= 1;
@@ -734,7 +795,7 @@ export function getNeutralTreeBonuses(
   const masteredCount = getMasteredClassCount(state);
   const polymathDmgBonus = ks === 'polymath' ? Math.min(0.4, masteredCount * 0.04) : 0;
   const keystoneDmgBonus = ks === 'overload' ? 0.45 : polymathDmgBonus;
-  const keystoneMpCostMult = ks === 'overload' ? 1.35 : 1.0;
+  const keystoneMpCostMult = (ks === 'overload' ? 1.35 : 1.0) * (hasFlowSanctuary ? 0.85 : 1.0);
   const keystoneMaxHpMult = ks === 'overload' ? 0.85 : 1.0;
   const canBloodPactCast = ks === 'blood_pact';
 
@@ -743,6 +804,9 @@ export function getNeutralTreeBonuses(
     magicPenPct: pierceRank * 0.06,
     mpRegenPctPerTurn: flowRank * 0.03,
     spellEchoChance: echoRank * 0.06,
+    hasAetherLeech,
+    hasFlowSanctuary,
+    hasTacticalOverdrive,
     hasSiphonNova,
     hasTacticalWard,
     hasChromaticConvergence,

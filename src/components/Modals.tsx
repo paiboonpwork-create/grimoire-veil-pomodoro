@@ -33,6 +33,8 @@ interface ClassModalProps {
   initialClassId: MageClassId;
   rankSkillChoices?: Partial<Record<MageClassId, ClassRankChoice>>;
   apocalypseUnlocked?: boolean;
+  isClassLocked?: (classId: MageClassId) => boolean;
+  getUnlockHint?: (classId: MageClassId) => string | null;
   testMode?: boolean;
   onUnlockApocalypseTest?: () => void;
   onSelectRankSkillPath?: (classId: MageClassId, rank: 2 | 3, path: RankSkillPath) => void;
@@ -54,9 +56,12 @@ const CLASS_FILTER_GROUPS: Record<Exclude<ClassFilterId, 'all'>, MageClassId[]> 
     'gravimancer',
     'plaguemage',
     'apocalypse',
+    'lawmage',
+    'weathercaller',
+    'godshard',
   ],
-  xp: ['chronomancer', 'cryomancer', 'paladin_sage', 'astromancer', 'druid', 'arcanebard', 'inkmage', 'riftwalker'],
-  shards: ['runesmith', 'alchemist', 'illusionist', 'necromancer', 'artificer', 'fatemage'],
+  xp: ['chronomancer', 'cryomancer', 'paladin_sage', 'astromancer', 'druid', 'arcanebard', 'inkmage', 'riftwalker', 'memorymage', 'weathercaller'],
+  shards: ['runesmith', 'alchemist', 'illusionist', 'necromancer', 'artificer', 'fatemage', 'lawmage'],
   utility: [
     'summoner',
     'hydromancer',
@@ -67,6 +72,9 @@ const CLASS_FILTER_GROUPS: Record<Exclude<ClassFilterId, 'all'>, MageClassId[]> 
     'hexwarlock',
     'shadowarch',
     'empathmage',
+    'lawmage',
+    'memorymage',
+    'godshard',
   ],
 };
 
@@ -78,6 +86,8 @@ export const ClassModal: React.FC<ClassModalProps> = ({
   initialClassId,
   rankSkillChoices,
   apocalypseUnlocked = false,
+  isClassLocked,
+  getUnlockHint,
   testMode = false,
   onUnlockApocalypseTest,
   onSelectRankSkillPath,
@@ -95,9 +105,13 @@ export const ClassModal: React.FC<ClassModalProps> = ({
   const visibleClasses =
     filter === 'all' ? MAGE_CLASSES : MAGE_CLASSES.filter((c) => CLASS_FILTER_GROUPS[filter].includes(c.id));
 
+  const checkLocked = (cid: MageClassId) =>
+    isClassLocked ? isClassLocked(cid) : cid === 'apocalypse' && !apocalypseUnlocked;
+
   const selectedRaw = MAGE_CLASSES.find((c) => c.id === selectedId) || MAGE_CLASSES[0];
   const sel = localizeClass(selectedRaw, lang);
-  const isSelLocked = sel.id === 'apocalypse' && !apocalypseUnlocked;
+  const isSelLocked = checkLocked(sel.id);
+  const selUnlockHint = getUnlockHint ? getUnlockHint(sel.id) : null;
   const [evo2, evo3] = sel.evolutions;
   const selChoice: ClassRankChoice = {
     ...(rankSkillChoices?.[sel.id] || {}),
@@ -129,7 +143,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <div style={{ minWidth: 0 }}>
               <p className="eyebrow" style={{ margin: 0 }}>
-                {tx(lang, 'ARCANE ACADEMY · 30 สายจอมเวทย์', 'ARCANE ACADEMY · 30 MAGE CLASSES')}
+                {tx(lang, `ARCANE ACADEMY · ${MAGE_CLASSES.length} สายจอมเวทย์`, `ARCANE ACADEMY · ${MAGE_CLASSES.length} MAGE CLASSES`)}
               </p>
               <h2 className="font-display" style={{ fontSize: 21, fontWeight: 700, margin: '2px 0 0' }}>
                 {tx(lang, 'เลือกเส้นทางจอมเวทย์', 'Choose Your Mage Path')}
@@ -206,7 +220,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
             {visibleClasses.map((rawCls) => {
               const c = localizeClass(rawCls, lang);
               const selected = c.id === selectedId;
-              const isLocked = c.id === 'apocalypse' && !apocalypseUnlocked;
+              const isLocked = checkLocked(c.id);
               const shortName = isLocked
                 ? tx(lang, '??? อาชีพลับ', '??? Hidden')
                 : lang === 'en'
@@ -364,6 +378,29 @@ export const ClassModal: React.FC<ClassModalProps> = ({
             </div>
           </div>
 
+          {isSelLocked && (
+            <div
+              style={{
+                padding: '7px 10px',
+                borderRadius: 9,
+                background: 'rgba(127, 29, 29, 0.22)',
+                border: '1px solid rgba(248, 113, 113, 0.45)',
+                color: '#fecaca',
+                fontSize: 10.5,
+                fontWeight: 700,
+                lineHeight: 1.4,
+              }}
+            >
+              🔒{' '}
+              {getUnlockHint?.(sel.id) ||
+                tx(
+                  lang,
+                  'ปลดล็อก: เคลียร์บทที่ X (THE COSMIC THRONE)',
+                  'Unlock: Clear Chapter X (THE COSMIC THRONE)',
+                )}
+            </div>
+          )}
+
           {/* 2-Tab Detail Switcher */}
           <div className="segmented-bar" style={{ gridTemplateColumns: '1fr 1fr', padding: 2 }}>
             <button
@@ -507,7 +544,7 @@ export const ClassModal: React.FC<ClassModalProps> = ({
                   border: '1px solid rgba(239, 68, 68, 0.45)',
                 }}
               >
-                🔒 {tx(lang, 'อาชีพลับ: เคลียร์บทที่ 10 (THE COSMIC THRONE) เพื่อปลดล็อก', 'Hidden Class: Clear Chapter X (THE COSMIC THRONE) to unlock')}
+                🔒 {selUnlockHint || tx(lang, 'อาชีพลับ: เคลียร์บทที่ 10 (THE COSMIC THRONE) เพื่อปลดล็อก', 'Hidden Class: Clear Chapter X (THE COSMIC THRONE) to unlock')}
               </div>
               {testMode && onUnlockApocalypseTest && (
                 <button

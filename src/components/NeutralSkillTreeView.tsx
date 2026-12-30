@@ -89,7 +89,6 @@ const BRANCH_COLORS: Record<
   },
 };
 
-const COL_X = [50, 150, 250];
 const ROW_H = 66;
 const ROW_OFFSET = 32;
 const GRAPH_ROWS = 11; // rows 0..10 (root + 9 tiers + bridges)
@@ -320,19 +319,19 @@ export const NeutralSkillTreeView: React.FC<NeutralSkillTreeViewProps> = ({
               node.requires.map((reqId) => {
                 const parent = NEUTRAL_NODE_MAP[reqId];
                 if (!parent) return null;
-                const x1 = COL_X[parent.gridPos.col];
+                const x1 = 50 + parent.gridPos.col * 100;
                 const y1 = ROW_OFFSET + parent.gridPos.row * ROW_H;
-                const x2 = COL_X[node.gridPos.col];
+                const x2 = 50 + node.gridPos.col * 100;
                 const y2 = ROW_OFFSET + node.gridPos.row * ROW_H;
                 const pRank = getNeutralNodeRank(state, parent.id);
                 const cRank = getNeutralNodeRank(state, node.id);
                 const lit = pRank > 0 && cRank > 0;
-                const isCross = x1 !== x2;
+                const isCross = Math.abs(x1 - x2) > 1;
                 const startY = y1 + 24;
                 const endY = y2 - 27;
                 const midY = (startY + endY) / 2;
                 const d = isCross
-                  ? `M ${x1} ${startY} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${endY}`
+                  ? `M ${x1} ${startY} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${endY}`
                   : `M ${x1} ${startY} L ${x2} ${endY}`;
 
                 return (
@@ -340,8 +339,9 @@ export const NeutralSkillTreeView: React.FC<NeutralSkillTreeViewProps> = ({
                     key={`${reqId}->${node.id}`}
                     d={d}
                     fill="none"
-                    stroke={lit ? 'url(#neutralGoldArrow)' : '#334155'}
-                    strokeWidth={lit ? 4.2 : 3}
+                    stroke={lit ? 'url(#neutralGoldArrow)' : isCross ? '#475569' : '#334155'}
+                    strokeWidth={lit ? 4.2 : isCross ? 2.6 : 3}
+                    strokeDasharray={isCross && !lit ? '5 3' : undefined}
                     strokeLinejoin="round"
                     markerEnd={lit ? 'url(#neutralArrowGold)' : 'url(#neutralArrowDim)'}
                     style={lit ? { filter: 'drop-shadow(0 0 3px rgba(245,158,11,0.55))' } : undefined}
@@ -351,7 +351,7 @@ export const NeutralSkillTreeView: React.FC<NeutralSkillTreeViewProps> = ({
             )}
           </svg>
 
-          {/* Render All 29 Graph Nodes as Crisp Square Framed Icons */}
+          {/* Render All Graph Nodes as Crisp Square Framed Icons */}
           {graphNodes.map((node) => {
             const rank = getNeutralNodeRank(state, node.id);
             const unlocked = isNeutralNodeUnlocked(node, state);
@@ -361,7 +361,7 @@ export const NeutralSkillTreeView: React.FC<NeutralSkillTreeViewProps> = ({
             const bm = BRANCH_COLORS[node.branch];
             const isArmed = node.type === 'active' && armedSlots.includes(node.id as SpellSlot);
 
-            const leftPct = (COL_X[node.gridPos.col] / 300) * 100;
+            const leftPct = ((50 + node.gridPos.col * 100) / 300) * 100;
             const topPx = ROW_OFFSET + node.gridPos.row * ROW_H;
             const stateCls = !unlocked
               ? 'is-locked'

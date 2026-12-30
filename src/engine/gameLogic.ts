@@ -321,11 +321,70 @@ export function getClearedChapterCount(state: GameState): number {
   return Math.max(byIndex, byBoss);
 }
 
+function getMasteredRecallCardCount(): number {
+  try {
+    if (typeof localStorage === 'undefined') return 0;
+    const raw = localStorage.getItem('grimoire_flashcards_v1');
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as { cards?: Array<{ box?: number }> };
+    if (!Array.isArray(parsed?.cards)) return 0;
+    return parsed.cards.filter((c) => (c?.box ?? 0) >= 3).length;
+  } catch {
+    return 0;
+  }
+}
+
 export function isClassUnlocked(state: GameState, classId: MageClassId): boolean {
-  if (classId !== 'apocalypse') return true;
-  if (state.apocalypseUnlocked) return true;
-  if ((state.defeatedBossIds || []).includes('c10_boss')) return true;
-  return getClearedChapterCount(state) >= 10;
+  if (state.demoFastMode) return true;
+  if (classId === 'apocalypse' || classId === 'godshard') {
+    if (state.apocalypseUnlocked) return true;
+    if ((state.defeatedBossIds || []).includes('c10_boss')) return true;
+    return getClearedChapterCount(state) >= 10;
+  }
+  const jp = state.jobProgress || {};
+  const masteryLv = EXPANSION_UNLOCK_GATES.jobRank3Level;
+  const isMastered = (cid: MageClassId) => Boolean(jp[cid]?.mastered) || (jp[cid]?.jobLevel ?? 0) >= masteryLv;
+  if (classId === 'lawmage') {
+    return isMastered('runesmith') && isMastered('inkmage');
+  }
+  if (classId === 'memorymage') {
+    const recallMastered = getMasteredRecallCardCount();
+    return (isMastered('chronomancer') && isMastered('illusionist')) || recallMastered >= 50;
+  }
+  if (classId === 'weathercaller') {
+    return isMastered('stormcaller') && isMastered('cryomancer');
+  }
+  return true;
+}
+
+export function getClassUnlockHint(state: GameState, classId: MageClassId, lang: 'th' | 'en'): string | null {
+  if (isClassUnlocked(state, classId)) return null;
+  const jp = state.jobProgress || {};
+  const masteryLv = EXPANSION_UNLOCK_GATES.jobRank3Level;
+  const lv = (cid: MageClassId) => Math.min(masteryLv, jp[cid]?.jobLevel ?? 0);
+  if (classId === 'lawmage') {
+    return lang === 'en'
+      ? `Unlock: Master Runic Scholar (Lv.${lv('runesmith')}/${masteryLv}) + Ink Mage (Lv.${lv('inkmage')}/${masteryLv})`
+      : `ปลดล็อก: Master คัมภีร์รูน (Lv.${lv('runesmith')}/${masteryLv}) + จอมเวทย์หมึก (Lv.${lv('inkmage')}/${masteryLv})`;
+  }
+  if (classId === 'memorymage') {
+    const recallMastered = getMasteredRecallCardCount();
+    return lang === 'en'
+      ? `Unlock: Master Chronomancer (Lv.${lv('chronomancer')}/${masteryLv}) + Illusionist (Lv.${lv('illusionist')}/${masteryLv}) OR ${recallMastered}/50 Recall cards`
+      : `ปลดล็อก: Master กาลเวลา (Lv.${lv('chronomancer')}/${masteryLv}) + ภาพลวงตา (Lv.${lv('illusionist')}/${masteryLv}) หรือ Recall ${recallMastered}/50 ใบ`;
+  }
+  if (classId === 'weathercaller') {
+    return lang === 'en'
+      ? `Unlock: Master Stormcaller (Lv.${lv('stormcaller')}/${masteryLv}) + Cryomancer (Lv.${lv('cryomancer')}/${masteryLv})`
+      : `ปลดล็อก: Master อัสนี (Lv.${lv('stormcaller')}/${masteryLv}) + เหมันต์ (Lv.${lv('cryomancer')}/${masteryLv})`;
+  }
+  if (classId === 'godshard' || classId === 'apocalypse') {
+    const cleared = getClearedChapterCount(state);
+    return lang === 'en'
+      ? `Unlock: Clear Chapter X: The Cosmic Throne (${cleared}/10)`
+      : `ปลดล็อก: ผ่านบทที่ X (บัลลังก์แห่งจักรวาล) (${cleared}/10)`;
+  }
+  return null;
 }
 
 export function getPartyUnlockStatus(state: GameState): {
@@ -642,6 +701,8 @@ export function createInitialState(): GameState {
     neutralTreeRanks: {},
     activeNeutralKeystone: null,
     activeArcaneKeystone: null,
+    arcaneTempoSpec: null,
+    arcaneGoalSpec: null,
     totalMinutes: 0,
     totalSessions: 0,
     todayDate: getTodayStr(),
@@ -2040,6 +2101,48 @@ export function calculateSessionRewards(
       dmgMult += 0.3;
       notes.push('Boss Aura (Lv.3): ช่วงท้ายโฟกัส +30% ดาเมจทั้งหมด');
     }
+  } else if (cls.id === 'lawmage') {
+    dmgMult += 0.16;
+    if (isBossOrMini) dmgMult += 0.15;
+    if (state.spellGambits && Object.keys(state.spellGambits).length > 0) {
+      dmgMult += 0.1;
+    }
+    notes.push('Codex of Order: +16% ดาเมจ (+15% บอส · +10% Gambit AI)');
+    if (isMastery) {
+      if (isBossOrMini) dmgMult += 0.12;
+      shardMult += 0.1;
+    }
+  } else if (cls.id === 'memorymage') {
+    xpMult += 0.2;
+    const recallMastered = getMasteredRecallCardCount();
+    const recallBonus = Math.min(0.3, recallMastered * 0.01);
+    if (recallBonus > 0) xpMult += recallBonus;
+    notes.push(`Eidetic Echo: +20% XP${recallBonus > 0 ? ` (+${Math.round(recallBonus * 100)}% Recall Mastery)` : ''}`);
+    if (isMastery) {
+      xpMult += 0.15;
+    }
+  } else if (cls.id === 'weathercaller') {
+    dmgMult += 0.16;
+    xpMult += 0.15;
+    if (state.ambientEnabled && state.ambientSound !== 'off') {
+      dmgMult += 0.14;
+      xpMult += 0.1;
+      notes.push('Atmospheric Attunement (Weather Sync): +30% ดาเมจ, +25% XP');
+    } else {
+      notes.push('Atmospheric Attunement: +16% ดาเมจ, +15% XP');
+    }
+    if (isMastery) {
+      dmgMult += 0.12;
+      shardMult += 0.12;
+    }
+  } else if (cls.id === 'godshard') {
+    dmgMult += 0.22;
+    if (isBossOrMini) dmgMult += 0.15;
+    xpMult += 0.15;
+    notes.push('Fractured Divinity: +22% ดาเมจ, +15% ดาเมจบอส, +15% XP');
+    if (isMastery) {
+      dmgMult += 0.15;
+    }
   }
 
   // Active Spell I (Basic) or Ultimate Spell II (Lv.5)
@@ -2226,6 +2329,22 @@ export function calculateSessionRewards(
       dmgMult += 0.4;
       flatDmg += 30;
       notes.push(`✦ เวทย์ ${cls.activeSpell.name}: ศรลางร้าย (+2 Omen) +40% ดาเมจ, +30 HP`);
+    } else if (cls.id === 'lawmage') {
+      dmgMult += 0.34;
+      if (isBossOrMini) dmgMult += 0.2;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: ศรพิพากษา +34% ดาเมจ (+20% บอส)`);
+    } else if (cls.id === 'memorymage') {
+      dmgMult += 0.32;
+      bonusManaRestore += 12;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: ลบล้างความทรงจำ +32% ดาเมจ, ขโมย +12 MP`);
+    } else if (cls.id === 'weathercaller') {
+      dmgMult += 0.36;
+      flatDmg += 16;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: วายุสายฟ้า +36% ดาเมจ, +16 HP`);
+    } else if (cls.id === 'godshard') {
+      dmgMult += 0.4;
+      flatDmg += 24;
+      notes.push(`✦ เวทย์ ${cls.activeSpell.name}: หอกเศษเทพ +40% ดาเมจ, +24 True DMG`);
     }
   } else if (spellSlot === 'ultimate') {
     if (cls.id === 'pyromancer') {
@@ -2372,6 +2491,31 @@ export function calculateSessionRewards(
       isCrit = true;
       critMultiplier = Math.max(critMultiplier, 2.4);
       notes.push(`☄️ ท่าไม้ตาย ${cls.ultimateSpell.name}: มหาวินาศกาล (เผาผลาญ Omen ทั้งหมด) +110 HP, +85% ดาเมจ, คริ x2.4`);
+    } else if (cls.id === 'lawmage') {
+      flatDmg += 60;
+      dmgMult += 0.62;
+      isCrit = true;
+      critMultiplier = Math.max(critMultiplier, 2.25);
+      notes.push(`⚖️ ท่าไม้ตาย ${cls.ultimateSpell.name}: ประหารตามบัญญัติสูงสุด +60 True DMG, +62% ดาเมจ, คริ x2.25`);
+    } else if (cls.id === 'memorymage') {
+      flatDmg += 45;
+      dmgMult += 0.58;
+      bonusManaRestore += 25;
+      isCrit = true;
+      critMultiplier = Math.max(critMultiplier, 2.15);
+      notes.push(`🔮 ท่าไม้ตาย ${cls.ultimateSpell.name}: ลบเลือนนิรันดร์ +45 HP, +58% ดาเมจ, ขโมย +25 MP, คริ x2.15`);
+    } else if (cls.id === 'weathercaller') {
+      flatDmg += 65;
+      dmgMult += 0.6;
+      isCrit = true;
+      critMultiplier = Math.max(critMultiplier, 2.25);
+      notes.push(`🌪️ ท่าไม้ตาย ${cls.ultimateSpell.name}: ไซโคลนถล่มนภา +65 HP, +60% ดาเมจ, คริ x2.25`);
+    } else if (cls.id === 'godshard') {
+      flatDmg += 85;
+      dmgMult += 0.68;
+      isCrit = true;
+      critMultiplier = Math.max(critMultiplier, 2.35);
+      notes.push(`✨ ท่าไม้ตาย ${cls.ultimateSpell.name}: พิพากษาทลายสวรรค์ +85 True DMG, +68% ดาเมจ, คริ x2.35`);
     }
   } else if (spellSlot === 'rank2' && classRank >= 2) {
     applyRankEffect(rankSkills.rank2Active.effect);
@@ -2710,6 +2854,45 @@ export function calculateSessionRewards(
         '📚 Grand Scholar Keystone: +50% XP & +35% Shards!'
       )
     );
+  }
+
+  // Neutral Tree Mid-Tier Cross-Branch Fusion Nodes
+  const neutralFusion = getNeutralTreeBonuses(state);
+  if (neutralFusion.hasAetherLeech) {
+    dmgMult += 0.14;
+    bonusManaRestore += 8;
+    notes.push(tx(curLang, '💠 ดูดกลืนพลังเวทย์: +14% ดาเมจ & ฟื้น +8 MP', '💠 Aether Leech: +14% DMG & +8 MP'));
+  }
+  if (neutralFusion.hasFlowSanctuary && minutes >= 40) {
+    xpMult += 0.18;
+    notes.push(tx(curLang, '🌌 ห้วงสมาธิไร้สิ้นสุด (40m+): +18% XP/Job XP', '🌌 Flow Sanctuary (40m+): +18% XP/Job XP'));
+  }
+  if (neutralFusion.hasTacticalOverdrive && state.spellGambits && Object.keys(state.spellGambits).length > 0) {
+    if (isBossOrMini) dmgMult += 0.2;
+    shardMult += 0.1;
+    notes.push(tx(curLang, '🎯 จู่โจมยุทธวิธี (Gambit): +20% ตีบอส · +10% Shards', '🎯 Tactical Overdrive: +20% Boss DMG · +10% Shards'));
+  }
+
+  // Arcane Pomodoro Specialization Forks (Free-Swap)
+  if (state.arcaneTempoSpec === 'sprint_caster' && minutes <= 25) {
+    dmgMult += 0.22;
+    critChance += 0.1;
+    notes.push(tx(curLang, '⚡ จอมเวทย์สปรินต์ (≤25m): +22% ดาเมจ · +10% คริ', '⚡ Sprint Caster (≤25m): +22% DMG · +10% Crit'));
+  } else if (state.arcaneTempoSpec === 'deep_focus' && minutes >= 45) {
+    xpMult += 0.25;
+    bonusManaRestore += 15;
+    notes.push(tx(curLang, '⏳ มหาปราชญ์สมาธิลึก (≥45m): +25% XP · +15 MP', '⏳ Deep Focus Archmage (≥45m): +25% XP · +15 MP'));
+  }
+  if (state.arcaneGoalSpec === 'recall_scholar') {
+    xpMult += 0.12;
+    if (categoryId === 'study' || categoryId === 'exam' || categoryId === 'reading') {
+      xpMult += 0.18;
+    }
+    notes.push(tx(curLang, '📖 ปราชญ์ทบทวนความทรงจำ: +12% XP (+18% อ่าน/สอบ)', '📖 Recall Scholar: +12% XP (+18% Study/Exam)'));
+  } else if (state.arcaneGoalSpec === 'boss_executioner' && isBossOrMini) {
+    dmgMult += 0.25;
+    shardMult += 0.2;
+    notes.push(tx(curLang, '⚔️ เพชฌฆาตล่าบอส: +25% ดาเมจบอส · +20% Shards', '⚔️ Boss Executioner: +25% Boss DMG · +20% Shards'));
   }
 
   // Active Daily Dungeon Unique Battle Modifier (scales with Normal / Heroic / Mythic tier!)

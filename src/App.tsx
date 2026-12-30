@@ -56,6 +56,7 @@ import {
   getBreakManaRestore,
   getClassDisplayInfo,
   getClassRank,
+  getClassUnlockHint,
   getCurrentEncounter,
   getEffectiveMaxMana,
   getEncounterXpModifier,
@@ -1979,6 +1980,32 @@ export function App() {
     );
   };
 
+  const handleSelectArcaneSpec = (
+    fork: 'tempo' | 'goal',
+    specId: 'sprint_caster' | 'deep_focus' | 'recall_scholar' | 'boss_executioner'
+  ) => {
+    if (timerRunning) {
+      showToast(tx(lang, 'สลับสายเฉพาะทางได้เฉพาะตอนไม่ได้จับเวลา', 'Specializations can only be switched outside combat'), 'lock');
+      return;
+    }
+    const arcaneSpent = getTotalSpentSkillPoints(state) - getNeutralTreeSpentPoints(state);
+    const reqSp = fork === 'tempo' ? 5 : 10;
+    if (!state.demoFastMode && arcaneSpent < reqSp) {
+      showToast(tx(lang, `ต้องใช้แต้มอาร์เคนอย่างน้อย ${reqSp} SP`, `Requires ${reqSp}+ Arcane SP`), 'lock');
+      return;
+    }
+    setState((prev) => {
+      if (fork === 'tempo') {
+        const val = specId as 'sprint_caster' | 'deep_focus';
+        return { ...prev, arcaneTempoSpec: prev.arcaneTempoSpec === val ? null : val };
+      }
+      const val = specId as 'recall_scholar' | 'boss_executioner';
+      return { ...prev, arcaneGoalSpec: prev.arcaneGoalSpec === val ? null : val };
+    });
+    audioEngine.playPotion();
+    void triggerHaptic('light');
+  };
+
   const handleResetTalents = () => {
     const spent = getTotalSpentSkillPoints(state);
     if (spent <= 0) return;
@@ -3073,6 +3100,7 @@ export function App() {
             onUpgradeTalent={handleUpgradeTalent}
             onResetTalents={handleResetTalents}
             onToggleArcaneKeystone={handleToggleArcaneKeystone}
+            onSelectArcaneSpec={handleSelectArcaneSpec}
             onUpgradeNeutralNode={handleUpgradeNeutralNode}
             onToggleNeutralKeystone={handleToggleNeutralKeystone}
             onResetNeutralTree={handleResetNeutralTree}
@@ -3137,6 +3165,8 @@ export function App() {
         initialClassId={state.classId}
         rankSkillChoices={state.rankSkillChoices}
         apocalypseUnlocked={isClassUnlocked(state, 'apocalypse')}
+        isClassLocked={(cid) => !isClassUnlocked(state, cid)}
+        getUnlockHint={(cid) => getClassUnlockHint(state, cid, lang)}
         testMode={Boolean(state.demoFastMode)}
         onSelectRankSkillPath={(classId, rank, path) => {
           setState((prev) => ({

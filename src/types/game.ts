@@ -32,7 +32,11 @@ export type MageClassId =
   | 'hexwarlock'
   | 'shadowarch'
   | 'empathmage'
-  | 'apocalypse';
+  | 'apocalypse'
+  | 'lawmage'
+  | 'memorymage'
+  | 'weathercaller'
+  | 'godshard';
 
 export type FocusCategoryId = 'study' | 'exam' | 'reading' | 'work' | 'notes' | 'open';
 
@@ -653,6 +657,8 @@ export interface GameState {
   neutralTreeRanks?: Record<string, number>;
   activeNeutralKeystone?: NeutralKeystoneId | null;
   activeArcaneKeystone?: ArcaneKeystoneId | null;
+  arcaneTempoSpec?: 'sprint_caster' | 'deep_focus' | null;
+  arcaneGoalSpec?: 'recall_scholar' | 'boss_executioner' | null;
   armedSpellSlot: SpellSlot;
   armedSpellSlots?: SpellSlot[];
   armedSupportSlots?: NeutralSpellId[];

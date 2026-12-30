@@ -23,7 +23,11 @@ export type CombatSfxFamily =
   | 'ink'
   | 'mech'
   | 'dragon'
-  | 'harp';
+  | 'harp'
+  | 'law'
+  | 'memory'
+  | 'weather'
+  | 'divine';
 
 export interface CombatSfxProfileInfo {
   family: CombatSfxFamily;
@@ -53,6 +57,10 @@ export const COMBAT_SFX_PROFILES: Record<CombatSfxFamily, CombatSfxProfileInfo> 
   mech: { family: 'mech', thLabel: 'จักรกลและปืนใหญ่อีเธอร์', enLabel: 'Magitech & Aether Cannon' },
   dragon: { family: 'dragon', thLabel: 'เพลิงมังกรบรรพกาล', enLabel: 'Dragonfire & Roar' },
   harp: { family: 'harp', thLabel: 'พิณฮาร์ปและท่วงทำนอง', enLabel: 'Celestial Harp & Melody' },
+  law: { family: 'law', thLabel: 'ค้อนพิพากษาและบัญญัติกฎ', enLabel: 'Judicial Gavel & Decree' },
+  memory: { family: 'memory', thLabel: 'ย้อนความทรงจำอาคาชิก', enLabel: 'Akashic Memory Rewind' },
+  weather: { family: 'weather', thLabel: 'มรสุมและพายุสี่ฤดู', enLabel: 'Typhoon & Sky Tempest' },
+  divine: { family: 'divine', thLabel: 'ระฆังสวรรค์และเศษเสี้ยวเทพ', enLabel: 'Celestial Bell & Godshard' },
 };
 
 /**
@@ -138,6 +146,14 @@ export function resolveCombatSfxFamily(
         return 'mech';
       case 'astromancer':
         return 'arcane';
+      case 'lawmage':
+        return 'law';
+      case 'memorymage':
+        return 'memory';
+      case 'weathercaller':
+        return 'weather';
+      case 'godshard':
+        return 'divine';
     }
   }
 
@@ -187,6 +203,10 @@ export function resolveCombatSfxFamily(
  */
 export function resolveProjectileSfxFamily(vfxKind: Pixel32VfxKind, customVfxKey?: string): CombatSfxFamily {
   const key = (customVfxKey || '').toLowerCase();
+  if (key.includes('lawmage') || key.includes('verdict') || key.includes('gavel')) return 'law';
+  if (key.includes('memorymage') || key.includes('akashic')) return 'memory';
+  if (key.includes('weathercaller') || key.includes('typhoon') || key.includes('cyclone')) return 'weather';
+  if (key.includes('godshard') || key.includes('apotheosis') || key.includes('divine')) return 'divine';
   if (key.includes('dragon') || key.includes('wyrm')) return 'dragon';
   if (key.includes('pyro') || key.includes('apocalypse') || key.includes('flame') || key.includes('fire')) return 'fire';
   if (key.includes('cryo') || key.includes('frost') || key.includes('ice')) return 'ice';
@@ -282,6 +302,14 @@ const STUDIO_SFX_FILES: Record<CombatSfxSampleKey, string> = {
   dragon_impact: 'sfx_dragon_impact.mp3',
   harp_cast: 'sfx_harp_cast.mp3',
   harp_impact: 'sfx_harp_impact.mp3',
+  law_cast: 'sfx_law_cast.mp3',
+  law_impact: 'sfx_law_impact.mp3',
+  memory_cast: 'sfx_memory_cast.mp3',
+  memory_impact: 'sfx_memory_impact.mp3',
+  weather_cast: 'sfx_weather_cast.mp3',
+  weather_impact: 'sfx_weather_impact.mp3',
+  divine_cast: 'sfx_divine_cast.mp3',
+  divine_impact: 'sfx_divine_impact.mp3',
   crit_overlay: 'sfx_crit_overlay.mp3',
   guard_block: 'sfx_guard_block.mp3',
   mirror_reflect: 'sfx_mirror_reflect.mp3',

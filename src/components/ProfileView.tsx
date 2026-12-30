@@ -44,6 +44,10 @@ interface ProfileViewProps {
   onUpgradeTalent: (id: TalentId) => void;
   onResetTalents: () => void;
   onToggleArcaneKeystone: (keystoneId: ArcaneKeystoneId) => void;
+  onSelectArcaneSpec: (
+    fork: 'tempo' | 'goal',
+    specId: 'sprint_caster' | 'deep_focus' | 'recall_scholar' | 'boss_executioner'
+  ) => void;
   onUpgradeNeutralNode: (nodeId: string) => void;
   onToggleNeutralKeystone: (keystoneId: 'overload' | 'blood_pact' | 'polymath') => void;
   onResetNeutralTree: () => void;
@@ -77,6 +81,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onUpgradeTalent,
   onResetTalents,
   onToggleArcaneKeystone,
+  onSelectArcaneSpec,
   onUpgradeNeutralNode,
   onToggleNeutralKeystone,
   onResetNeutralTree,
@@ -606,6 +611,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             onUpgradeTalent={onUpgradeTalent}
             onResetTalents={onResetTalents}
             onToggleArcaneKeystone={onToggleArcaneKeystone}
+            onSelectArcaneSpec={onSelectArcaneSpec}
             onUpgradeNeutralNode={onUpgradeNeutralNode}
             onToggleNeutralKeystone={onToggleNeutralKeystone}
             onResetNeutralTree={onResetNeutralTree}

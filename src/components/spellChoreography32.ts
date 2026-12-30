@@ -217,6 +217,18 @@ export function resolveSpellChoreography(
     case 'apocalypse':
       kind = tier >= 3 ? 'meteor_rain' : tier === 2 ? 'chrono_clock' : 'fire_vortex';
       break;
+    case 'lawmage':
+      kind = tier >= 3 ? 'runic_hammer' : tier === 2 ? 'holy_pillar' : 'aether_beam';
+      break;
+    case 'memorymage':
+      kind = tier >= 3 ? 'chrono_clock' : tier === 2 ? 'void_singularity' : 'soul_mirror';
+      break;
+    case 'weathercaller':
+      kind = tier >= 3 ? 'lightning_chain' : tier === 2 ? 'ice_spires' : 'tidal_surge';
+      break;
+    case 'godshard':
+      kind = tier >= 3 ? 'meteor_rain' : tier === 2 ? 'holy_pillar' : 'aether_beam';
+      break;
     default:
       kind = 'fire_vortex';
   }

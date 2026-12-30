@@ -22,6 +22,10 @@ interface SkillTreePanelProps {
   onUpgradeTalent: (id: TalentId) => void;
   onResetTalents: () => void;
   onToggleArcaneKeystone: (keystoneId: ArcaneKeystoneId) => void;
+  onSelectArcaneSpec: (
+    fork: 'tempo' | 'goal',
+    specId: 'sprint_caster' | 'deep_focus' | 'recall_scholar' | 'boss_executioner'
+  ) => void;
   onUpgradeNeutralNode: (nodeId: string) => void;
   onToggleNeutralKeystone: (keystoneId: NeutralKeystoneId) => void;
   onResetNeutralTree: () => void;
@@ -117,6 +121,7 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
   onUpgradeTalent,
   onResetTalents,
   onToggleArcaneKeystone,
+  onSelectArcaneSpec,
   onUpgradeNeutralNode,
   onToggleNeutralKeystone,
   onResetNeutralTree,
@@ -563,6 +568,162 @@ export const SkillTreePanel: React.FC<SkillTreePanelProps> = ({
                 </div>
               );
             })()}
+
+          {/* Pomodoro Specialization Forks (2 Mutually Exclusive Pairs · Free Swap) */}
+          {(() => {
+            const arcaneSpent = spentSp - neutralSpent;
+            const tempoUnlocked = state.demoFastMode || arcaneSpent >= 5;
+            const goalUnlocked = state.demoFastMode || arcaneSpent >= 10;
+            const tempoChoices = [
+              {
+                id: 'sprint_caster' as const,
+                emoji: '⚡',
+                thName: 'จอมเวทย์สปรินต์',
+                enName: 'Sprint Caster',
+                thDesc: 'รอบสั้น ≤25 นาที: +22% ดาเมจ · +10% คริ',
+                enDesc: '≤25m sprints: +22% DMG · +10% Crit',
+                accent: '#f97316',
+              },
+              {
+                id: 'deep_focus' as const,
+                emoji: '⏳',
+                thName: 'มหาปราชญ์สมาธิลึก',
+                enName: 'Deep Focus Archmage',
+                thDesc: 'รอบยาว ≥45 นาที: +25% XP · +20% Job XP · +15 MP',
+                enDesc: '≥45m deep focus: +25% XP · +20% Job XP · +15 MP',
+                accent: '#38bdf8',
+              },
+            ];
+            const goalChoices = [
+              {
+                id: 'recall_scholar' as const,
+                emoji: '📖',
+                thName: 'ปราชญ์ทบทวนความทรงจำ',
+                enName: 'Recall Scholar',
+                thDesc: 'Grimoire Recall & Study +30% · +12% XP ถาวร',
+                enDesc: '+30% Recall & Study bonus · +12% XP',
+                accent: '#a855f7',
+              },
+              {
+                id: 'boss_executioner' as const,
+                emoji: '⚔️',
+                thName: 'เพชฌฆาตล่าบอส',
+                enName: 'Boss Executioner',
+                thDesc: 'ตีมินิบอส/บอส/เรด +25% · +20% Shards บอส',
+                enDesc: '+25% Boss/Raid DMG · +20% Boss Shards',
+                accent: '#ef4444',
+              },
+            ];
+            return (
+              <div
+                className="surface-card"
+                style={{
+                  padding: '10px 11px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: '#38bdf8', letterSpacing: '0.03em' }}>
+                    {tx(lang, '🎯 สายเฉพาะทาง Pomodoro (เลือกได้ 1 ข้าง/คู่ · สลับฟรี)', '🎯 POMODORO SPECIALIZATIONS (FREE SWAP)')}
+                  </span>
+                  <span className="tabular-nums" style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--text-muted)' }}>
+                    {arcaneSpent} SP
+                  </span>
+                </div>
+
+                {/* Fork 1: Focus Tempo (5+ SP) */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9.5, fontWeight: 700, color: 'var(--text-secondary)' }}>
+                    <span>{tx(lang, 'ทางแยกที่ 1 · จังหวะเวลาโฟกัส', 'Fork I · Focus Tempo')}</span>
+                    <span style={{ color: tempoUnlocked ? '#34d399' : 'var(--text-muted)' }}>
+                      {tempoUnlocked ? tx(lang, '✓ ปลดล็อกแล้ว', '✓ Unlocked') : `${arcaneSpent}/5 SP`}
+                    </span>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                    {tempoChoices.map((opt) => {
+                      const active = state.arcaneTempoSpec === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={!tempoUnlocked || timerRunning}
+                          onClick={() => onSelectArcaneSpec('tempo', opt.id)}
+                          style={{
+                            textAlign: 'left',
+                            padding: '7px 8px',
+                            borderRadius: 10,
+                            opacity: tempoUnlocked ? 1 : 0.5,
+                            background: active ? `${opt.accent}24` : 'var(--bg-inset)',
+                            border: `1.5px solid ${active ? opt.accent : 'var(--border-subtle)'}`,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 2,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+                            <span style={{ fontSize: 10.5, fontWeight: 800, color: active ? opt.accent : 'var(--text-main)' }}>
+                              {opt.emoji} {lang === 'en' ? opt.enName : opt.thName}
+                            </span>
+                            {active && <span style={{ fontSize: 8.5, fontWeight: 900, color: opt.accent }}>ON</span>}
+                          </div>
+                          <span style={{ fontSize: 9.2, color: 'var(--text-secondary)', lineHeight: 1.3 }}>
+                            {lang === 'en' ? opt.enDesc : opt.thDesc}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Fork 2: Playstyle Goal (10+ SP) */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9.5, fontWeight: 700, color: 'var(--text-secondary)' }}>
+                    <span>{tx(lang, 'ทางแยกที่ 2 · เป้าหมายการผจญภัย', 'Fork II · Adventure Goal')}</span>
+                    <span style={{ color: goalUnlocked ? '#34d399' : 'var(--text-muted)' }}>
+                      {goalUnlocked ? tx(lang, '✓ ปลดล็อกแล้ว', '✓ Unlocked') : `${arcaneSpent}/10 SP`}
+                    </span>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                    {goalChoices.map((opt) => {
+                      const active = state.arcaneGoalSpec === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={!goalUnlocked || timerRunning}
+                          onClick={() => onSelectArcaneSpec('goal', opt.id)}
+                          style={{
+                            textAlign: 'left',
+                            padding: '7px 8px',
+                            borderRadius: 10,
+                            opacity: goalUnlocked ? 1 : 0.5,
+                            background: active ? `${opt.accent}24` : 'var(--bg-inset)',
+                            border: `1.5px solid ${active ? opt.accent : 'var(--border-subtle)'}`,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 2,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+                            <span style={{ fontSize: 10.5, fontWeight: 800, color: active ? opt.accent : 'var(--text-main)' }}>
+                              {opt.emoji} {lang === 'en' ? opt.enName : opt.thName}
+                            </span>
+                            {active && <span style={{ fontSize: 8.5, fontWeight: 900, color: opt.accent }}>ON</span>}
+                          </div>
+                          <span style={{ fontSize: 9.2, color: 'var(--text-secondary)', lineHeight: 1.3 }}>
+                            {lang === 'en' ? opt.enDesc : opt.thDesc}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Dedicated 3-Card Apex Keystones Banner (Matches Neutral Keystones Banner) */}
           <div

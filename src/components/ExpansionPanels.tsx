@@ -18,6 +18,7 @@ import {
   getGlobalMasteryPassives,
   getPartyUnlockStatus,
   getTodayStr,
+  getClassUnlockHint,
   isClassUnlocked,
   jobXpNeededForLevel,
 } from '../engine/gameLogic';
@@ -1085,7 +1086,7 @@ export const JobPartyPanel: React.FC<JobPartyPanelProps> = ({
                   <div className="tabular-nums" style={{ fontSize: 10, color: 'var(--text-secondary)', fontWeight: 700 }}>
                     {unlocked
                       ? `Job Lv.${jp.jobLevel} · R${rank}${jp.mastered ? ' ★' : ''}`
-                      : tx(lang, 'เคลียร์บทที่ 10 เพื่อปลดล็อก', 'Clear Chapter X')}
+                      : tx(lang, '🔒 อาชีพลับที่ยังล็อก', '🔒 Locked Hidden Class')}
                   </div>
                 </div>
               </div>
@@ -1100,13 +1101,15 @@ export const JobPartyPanel: React.FC<JobPartyPanelProps> = ({
                     style={{
                       fontSize: 9.5,
                       fontWeight: 700,
-                      padding: '3px 7px',
+                      padding: '4px 7px',
                       borderRadius: 7,
                       background: 'rgba(127, 29, 29, 0.22)',
-                      color: '#fca5a5',
+                      border: '1px solid rgba(248, 113, 113, 0.35)',
+                      color: '#fecaca',
+                      lineHeight: 1.35,
                     }}
                   >
-                    🔒 {tx(lang, 'บทที่ 10: THE COSMIC THRONE', 'Ch.10: THE COSMIC THRONE')}
+                    🔒 {getClassUnlockHint(state, rawCls.id, lang) || tx(lang, 'ผ่านบทที่ X (THE COSMIC THRONE)', 'Clear Chapter X')}
                   </span>
                 ) : isMain ? (
                   <span

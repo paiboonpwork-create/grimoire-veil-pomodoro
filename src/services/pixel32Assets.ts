@@ -337,6 +337,18 @@ const CUSTOM_SPELL_VFX_KEYS = new Set<string>([
   'apocalypse_basic_b',
   'apocalypse_rank2_b',
   'apocalypse_rank3_b',
+  'lawmage_basic_b',
+  'lawmage_rank2_b',
+  'lawmage_rank3_b',
+  'memorymage_basic_b',
+  'memorymage_rank2_b',
+  'memorymage_rank3_b',
+  'weathercaller_basic_b',
+  'weathercaller_rank2_b',
+  'weathercaller_rank3_b',
+  'godshard_basic_b',
+  'godshard_rank2_b',
+  'godshard_rank3_b',
   'neutral_bolt',
   'neutral_nova',
   'neutral_starfall',
@@ -474,9 +486,21 @@ const CUSTOM_SPELL_VFX_KEYS = new Set<string>([
   'apocalypse_omen_bolt',
   'apocalypse_seventh_seal',
   'apocalypse_final_calamity',
+  'lawmage_basic',
+  'lawmage_rank2',
+  'lawmage_rank3',
+  'memorymage_basic',
+  'memorymage_rank2',
+  'memorymage_rank3',
+  'weathercaller_basic',
+  'weathercaller_rank2',
+  'weathercaller_rank3',
+  'godshard_basic',
+  'godshard_rank2',
+  'godshard_rank3',
 ]);
 
-// Named spell VFX mapping for Classes 21-30 (maps basic / rank2 / ultimate / rank3 slots to bespoke strips)
+// Named spell VFX mapping for Classes 21-34 (maps basic / rank2 / ultimate / rank3 slots to bespoke strips)
 const EXPANSION_SPELL_VFX_MAP: Partial<Record<MageClassId, { basic: string; rank2: string; ultimate: string; rank3: string }>> = {
   inkmage: {
     basic: 'inkmage_calligraphy_slash',
@@ -537,6 +561,30 @@ const EXPANSION_SPELL_VFX_MAP: Partial<Record<MageClassId, { basic: string; rank
     rank2: 'apocalypse_seventh_seal',
     ultimate: 'apocalypse_final_calamity',
     rank3: 'apocalypse_final_calamity',
+  },
+  lawmage: {
+    basic: 'lawmage_basic',
+    rank2: 'lawmage_rank2',
+    ultimate: 'lawmage_rank3',
+    rank3: 'lawmage_rank3',
+  },
+  memorymage: {
+    basic: 'memorymage_basic',
+    rank2: 'memorymage_rank2',
+    ultimate: 'memorymage_rank3',
+    rank3: 'memorymage_rank3',
+  },
+  weathercaller: {
+    basic: 'weathercaller_basic',
+    rank2: 'weathercaller_rank2',
+    ultimate: 'weathercaller_rank3',
+    rank3: 'weathercaller_rank3',
+  },
+  godshard: {
+    basic: 'godshard_basic',
+    rank2: 'godshard_rank2',
+    ultimate: 'godshard_rank3',
+    rank3: 'godshard_rank3',
   },
 };
 
@@ -625,6 +673,8 @@ export function getClassVfxKind(classId: MageClassId): Pixel32VfxKind {
     case 'paladin_sage':
     case 'astromancer':
     case 'mirrormage':
+    case 'lawmage':
+    case 'weathercaller':
       return 'lightning';
     case 'spellblade':
     case 'bloodmage':
@@ -642,6 +692,7 @@ export function getClassVfxKind(classId: MageClassId): Pixel32VfxKind {
     case 'gravimancer':
     case 'riftwalker':
     case 'hexwarlock':
+    case 'memorymage':
       return 'portal';
     case 'druid':
     case 'alchemist':
@@ -649,6 +700,7 @@ export function getClassVfxKind(classId: MageClassId): Pixel32VfxKind {
     case 'fatemage':
     case 'plaguemage':
     case 'empathmage':
+    case 'godshard':
       return 'sparkle';
     case 'necromancer':
     case 'summoner':
