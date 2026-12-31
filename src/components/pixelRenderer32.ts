@@ -1533,7 +1533,8 @@ export function drawEnemy32(
   const dy = Math.round(feetY - drawLogicalSize + (isLarge ? 6 : 2));
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = srcW >= 80;
+  if (srcW >= 80) ctx.imageSmoothingQuality = 'high';
   if (hitFlashFrames > 0 && hitFlashFrames % 3 !== 0) {
     ctx.filter = 'brightness(2.2) contrast(1.2)';
   }
