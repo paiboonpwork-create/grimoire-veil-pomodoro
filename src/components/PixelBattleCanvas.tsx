@@ -619,9 +619,35 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let hitStopFrames = 0;
     let lastFrameTs = performance.now();
     let frameAccMs = 0;
-    let attackCooldown = 42;
     let petAttackCooldown = 96;
-    let enemyCounterCooldown = 78;
+    // Active Time Battle (ATB), Casting Bar, Per-Spell Cooldown & Time Haste/Slow State
+    let heroAtb = 35; // 0..100
+    let heroCastTimer = 0;
+    let heroCastMax = 0;
+    let heroCastTier: 1 | 2 | 3 = 1;
+    let heroCastPendingSpell: SpellSlot | null = null;
+    let heroCastPendingBoss = false;
+    let heroHasteTurns = 0;
+    const spellTurnCooldowns: Partial<Record<SpellSlot, number>> = {};
+    let enemyAtb = 18; // 0..100
+    let enemyCastTimer = 0;
+    let enemyCastMax = 0;
+    let enemyCastPendingBoss = false;
+    let enemySlowFrames = 0;
+    let enemySlowRatio = 0;
+    let enemySlowTag = '';
+    const resetAtbForEncounter = (startHeroAtb = 40, startEnemyAtb = 16) => {
+      heroAtb = startHeroAtb;
+      heroCastTimer = 0;
+      heroCastMax = 0;
+      heroCastPendingSpell = null;
+      enemyAtb = startEnemyAtb;
+      enemyCastTimer = 0;
+      enemyCastMax = 0;
+      enemySlowFrames = 0;
+      enemySlowRatio = 0;
+      enemySlowTag = '';
+    };
     let petAttackCount = 0;
     let enemyAttackCount = 0;
     let heroGuardBoost = 0;
@@ -850,7 +876,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           }
         }
         if (skill.hasteHeroTicks) {
-          attackCooldown = Math.max(8, attackCooldown - skill.hasteHeroTicks);
+          heroAtb = Math.min(100, heroAtb + skill.hasteHeroTicks * 1.4);
           if (visibleNow) {
             pops.push({ x: HERO_X - 4, y: HERO_FEET_Y - 28, vy: -0.45, gravity: 0.012, text: 'HASTE!', color: '#facc15', life: 32, maxLife: 32 });
           }
@@ -1045,7 +1071,50 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       return liveManaTracker;
     };
 
-    const launchHeroSkirmishSpell = (isBossFight = false) => {
+    const getSpellCastMeta = (sl: SpellSlot, classId: MageClass['id'], totSec: number): { frames: number; tier: 1 | 2 | 3; cdTurns: number } => {
+      let tier: 1 | 2 | 3 = 1;
+      let frames = 30;
+      let cdTurns = 1;
+      if (
+        sl === 'ultimate' ||
+        sl === 'rank3' ||
+        sl === 'neutral_starfall' ||
+        sl === 'neutral_eclipse' ||
+        sl === 'supernova_singularity' ||
+        sl === 'grimoire_overdrive'
+      ) {
+        tier = 3;
+        frames = 62;
+        cdTurns = 3;
+      } else if (
+        sl === 'rank2' ||
+        sl === 'neutral_nova' ||
+        sl === 'spell_shatter' ||
+        sl === 'comet_barrage' ||
+        sl === 'neutral_prism' ||
+        sl === 'dualcast' ||
+        sl === 'aether_sanctuary' ||
+        sl === 'chrono_bookmark' ||
+        sl === 'phoenix_veil'
+      ) {
+        tier = 2;
+        frames = 46;
+        cdTurns = 2;
+      } else if (sl === 'quickstep' || sl === 'aether_mend' || sl === 'arcane_barrier' || sl === 'soul_mirror' || sl === 'mana_tap') {
+        tier = 1;
+        frames = 28;
+        cdTurns = 2;
+      }
+      if (classId === 'chronomancer') frames = Math.round(frames * 0.8);
+      if (overdriveTurns > 0) {
+        frames = Math.round(frames * 0.5);
+        cdTurns = Math.max(1, Math.floor(cdTurns / 2));
+      }
+      if (totSec <= 20) frames = Math.max(12, Math.round(frames * 0.55));
+      return { frames, tier, cdTurns };
+    };
+
+    const launchHeroSkirmishSpell = (isBossFight = false, forcedSpell?: SpellSlot | null) => {
       const {
         mageClass: mc,
         classRank: rank,
@@ -1063,6 +1132,16 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       const manaPct = curMana / maxMp;
       const enemyHpPct = monsterHp / Math.max(1, monsterMaxHp);
 
+      // Tick per-spell cooldowns & Haste turns once per Hero ATB turn (not on cast release)
+      if (!forcedSpell) {
+        for (const k of Object.keys(spellTurnCooldowns) as SpellSlot[]) {
+          const v = spellTurnCooldowns[k] || 0;
+          if (v > 1) spellTurnCooldowns[k] = v - 1;
+          else delete spellTurnCooldowns[k];
+        }
+        if (heroHasteTurns > 0) heroHasteTurns -= 1;
+      }
+
       const attackPool: SpellSlot[] =
         armedSlots && armedSlots.length > 0
           ? armedSlots.filter((s) => s !== 'none')
@@ -1070,11 +1149,13 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
             ? [fallbackSpell]
             : [];
       const supportPool: SpellSlot[] = (propsRef.current.armedSupportSlots || []).filter(Boolean);
-      const rawPool: SpellSlot[] = Array.from(new Set([...attackPool, ...supportPool]));
+      const rawPool: SpellSlot[] = Array.from(new Set([...attackPool, ...supportPool])).filter(
+        (sl) => (spellTurnCooldowns[sl] || 0) <= 0
+      );
       const gambitMap = propsRef.current.spellGambits || {};
 
       // Smart Hero AI + Custom Gambit Rules
-      let spell: SpellSlot = 'none';
+      let spell: SpellSlot = forcedSpell || 'none';
       let liveCastCost = 0;
 
       const nRanks = propsRef.current.neutralTreeRanks || {};
@@ -1092,50 +1173,52 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       );
       const hpPctForAi = curMaxHpForAi > 0 ? heroHp / curMaxHpForAi : 1;
 
-      // Passive Aether Flow MP regen per cast turn (+3%/6%/9% Max MP)
-      const aetherFlowRank = nRanks.aether_flow || 0;
-      if (aetherFlowRank > 0) {
-        const flowGain = Math.max(1, Math.round(maxMana * aetherFlowRank * 0.03));
-        liveManaTracker = Math.min(maxMana, liveManaTracker + flowGain);
-      }
+      if (!forcedSpell) {
+        // Passive Aether Flow MP regen per cast turn (+3%/6%/9% Max MP)
+        const aetherFlowRank = nRanks.aether_flow || 0;
+        if (aetherFlowRank > 0) {
+          const flowGain = Math.max(1, Math.round(maxMana * aetherFlowRank * 0.03));
+          liveManaTracker = Math.min(maxMana, liveManaTracker + flowGain);
+        }
 
-      // Tick Aether Sanctuary ground circle (+10% HP & +10% MP per turn)
-      if (sanctuaryTurns > 0) {
-        sanctuaryTurns -= 1;
-        heroHp = Math.min(curMaxHpForAi, heroHp + Math.round(curMaxHpForAi * 0.1));
-        liveManaTracker = Math.min(maxMana, liveManaTracker + Math.round(maxMana * 0.1));
-      }
+        // Tick Aether Sanctuary ground circle (+10% HP & +10% MP per turn)
+        if (sanctuaryTurns > 0) {
+          sanctuaryTurns -= 1;
+          heroHp = Math.min(curMaxHpForAi, heroHp + Math.round(curMaxHpForAi * 0.1));
+          liveManaTracker = Math.min(maxMana, liveManaTracker + Math.round(maxMana * 0.1));
+        }
 
-      // Tick Chrono Bookmark rewind (after 3 turns restore higher HP/MP + grant +25% ATK)
-      if (chronoBookmarkTurns > 0) {
-        chronoBookmarkTurns -= 1;
-        if (chronoBookmarkTurns === 0) {
-          heroHp = Math.min(curMaxHpForAi, Math.max(heroHp, chronoBookmarkHp));
-          liveManaTracker = Math.min(maxMana, Math.max(liveManaTracker, chronoBookmarkMp));
-          chronoAtkBoostTurns = 3;
-          if (visibleNow) {
-            pops.push({
-              x: HERO_X - 8,
-              y: HERO_FEET_Y - 46,
-              vy: -0.5,
-              gravity: 0.015,
-              text: '⏳ REWIND +25% ATK!',
-              color: '#c4b5fd',
-              life: 38,
-              maxLife: 38,
-              isBig: true,
-            });
+        // Tick Chrono Bookmark rewind (after 3 turns restore higher HP/MP + grant +25% ATK)
+        if (chronoBookmarkTurns > 0) {
+          chronoBookmarkTurns -= 1;
+          if (chronoBookmarkTurns === 0) {
+            heroHp = Math.min(curMaxHpForAi, Math.max(heroHp, chronoBookmarkHp));
+            liveManaTracker = Math.min(maxMana, Math.max(liveManaTracker, chronoBookmarkMp));
+            chronoAtkBoostTurns = 3;
+            if (visibleNow) {
+              pops.push({
+                x: HERO_X - 8,
+                y: HERO_FEET_Y - 46,
+                vy: -0.5,
+                gravity: 0.015,
+                text: '⏳ REWIND +25% ATK!',
+                color: '#c4b5fd',
+                life: 38,
+                maxLife: 38,
+                isBig: true,
+              });
+            }
           }
         }
-      }
 
-      if (manaTapCdTurns > 0) manaTapCdTurns -= 1;
-      if (phoenixVeilTurns > 0) phoenixVeilTurns -= 1;
-      if (chronoAtkBoostTurns > 0) chronoAtkBoostTurns -= 1;
+        if (manaTapCdTurns > 0) manaTapCdTurns -= 1;
+        if (phoenixVeilTurns > 0) phoenixVeilTurns -= 1;
+        if (chronoAtkBoostTurns > 0) chronoAtkBoostTurns -= 1;
 
-      // Bosses periodically raise an arcane barrier so Spell Shatter shines
-      if (isBossFight && heroCastCount > 0 && heroCastCount % 5 === 0) {
-        enemyHasShieldBuff = true;
+        // Bosses periodically raise an arcane barrier so Spell Shatter shines
+        if (isBossFight && heroCastCount > 0 && heroCastCount % 5 === 0) {
+          enemyHasShieldBuff = true;
+        }
       }
 
       const canAffordSlot = (sl: SpellSlot, cost: number) => {
@@ -1149,7 +1232,20 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         return false;
       };
 
-      if (rawPool.length > 0) {
+      if (forcedSpell && forcedSpell !== 'none') {
+        liveCastCost =
+          overdriveTurns > 0 &&
+          forcedSpell !== 'basic' &&
+          forcedSpell !== 'rank2' &&
+          forcedSpell !== 'ultimate' &&
+          forcedSpell !== 'rank3'
+            ? 0
+            : getLiveCastManaCost(mc, forcedSpell, lvl, rank, activeKs);
+        if (!canAffordSlot(forcedSpell, liveCastCost)) {
+          spell = 'none';
+          liveCastCost = 0;
+        }
+      } else if (rawPool.length > 0) {
         const scored = rawPool
           .map((sl) => ({
             slot: sl,
@@ -1260,6 +1356,73 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 liveCastCost = pick.cost;
                 castRotationIdx += 1;
               }
+            }
+          }
+        }
+      }
+
+      // If a spell was selected on ATB fill (not yet cast-released), enter Casting Bar windup first!
+      if (!forcedSpell && spell !== 'none') {
+        const meta = getSpellCastMeta(spell, mc.id, propsRef.current.totalSeconds || 1500);
+        heroCastTimer = meta.frames;
+        heroCastMax = meta.frames;
+        heroCastTier = meta.tier;
+        heroCastPendingSpell = spell;
+        heroCastPendingBoss = isBossFight;
+        return;
+      }
+
+      // Register Per-Spell Cooldown + Time Haste / Enemy ATB Slow & Delay when spell actually releases
+      if (spell !== 'none') {
+        const meta = getSpellCastMeta(spell, mc.id, propsRef.current.totalSeconds || 1500);
+        spellTurnCooldowns[spell] = meta.cdTurns;
+
+        // Hero Haste buffs (Quickstep, Chrono Bookmark)
+        if (spell === 'quickstep') {
+          heroHasteTurns = Math.max(heroHasteTurns, 3);
+          if (visibleNow) {
+            pops.push({ x: HERO_X - 8, y: HERO_FEET_Y - 46, vy: -0.45, gravity: 0.015, text: '⚡ HASTE +25% ATB', color: '#67e8f9', life: 36, maxLife: 36 });
+          }
+        } else if (spell === 'chrono_bookmark') {
+          heroHasteTurns = Math.max(heroHasteTurns, 2);
+        }
+
+        // Time / Frost / Gravity / Law / Memory enemy ATB Slow & Pushback effects
+        if (monsterHp > 0) {
+          if (mc.id === 'chronomancer') {
+            enemySlowFrames = Math.max(enemySlowFrames, 240);
+            enemySlowRatio = Math.max(enemySlowRatio, isBossFight ? 0.25 : 0.36);
+            enemySlowTag = '⏳ SLOW';
+            const pushback = isBossFight ? 12 : 20;
+            enemyAtb = Math.max(0, enemyAtb - pushback);
+            if (enemyCastTimer > 0) enemyCastTimer = Math.min(enemyCastMax, enemyCastTimer + (isBossFight ? 8 : 14));
+            if (visibleNow) {
+              pops.push({ x: monsterX - 18, y: ENEMY_FEET_Y - 38, vy: -0.45, gravity: 0.015, text: '⏳ TIME DELAY!', color: '#93c5fd', life: 34, maxLife: 34 });
+            }
+          } else if (mc.id === 'cryomancer' || (mc.id === 'weathercaller' && rank >= 2)) {
+            enemySlowFrames = Math.max(enemySlowFrames, 200);
+            enemySlowRatio = Math.max(enemySlowRatio, isBossFight ? 0.18 : 0.26);
+            enemySlowTag = '❄️ CHILL';
+          } else if (mc.id === 'gravimancer') {
+            enemySlowFrames = Math.max(enemySlowFrames, 220);
+            enemySlowRatio = Math.max(enemySlowRatio, isBossFight ? 0.22 : 0.32);
+            enemySlowTag = '🌑 GRAVITY';
+            if (enemyCastTimer > 0) enemyCastTimer = Math.min(enemyCastMax, enemyCastTimer + 10);
+          } else if (mc.id === 'lawmage' || mc.id === 'memorymage') {
+            const pushback = isBossFight ? 10 : 16;
+            enemyAtb = Math.max(0, enemyAtb - pushback);
+            if (enemyCastTimer > 0) enemyCastTimer = Math.min(enemyCastMax, enemyCastTimer + 8);
+            if (visibleNow && meta.tier >= 2) {
+              pops.push({
+                x: monsterX - 16,
+                y: ENEMY_FEET_Y - 38,
+                vy: -0.45,
+                gravity: 0.015,
+                text: mc.id === 'lawmage' ? '⚖️ SEAL DELAY!' : '🌀 FORGET!',
+                color: mc.id === 'lawmage' ? '#fde047' : '#5eead4',
+                life: 32,
+                maxLife: 32,
+              });
             }
           }
         }
@@ -1442,7 +1605,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       }
       if (quickstepNextReady && spell !== 'quickstep') {
         quickstepNextReady = false;
-        attackCooldown = Math.max(18, Math.round(attackCooldown * 0.72));
+        heroAtb = Math.min(100, heroAtb + 28);
       }
 
       // Classes 21-30 live combat mechanics
@@ -1460,7 +1623,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         if (rank >= 2 && monsterMaxHp > 0 && monsterHp > monsterMaxHp * 0.5) extraMult += 0.18;
         if (rank >= 3) extraMult += Math.min(5, heroCastCount) * 0.05; // Event Horizon
         if (spell === 'basic' || spell === 'ultimate' || spell === 'rank3') {
-          enemyCounterCooldown += spell === 'basic' ? 14 : 26; // Heavy slow
+          enemyAtb = Math.max(0, enemyAtb - (spell === 'basic' ? 14 : 24)); // Heavy gravity ATB pushback
         }
         if (spell === 'rank2' && monsterHp > 0) {
           // Demi: 12% of target's current HP, capped appropriately for Raid/Bosses
@@ -2003,9 +2166,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 ? 1.24
                 : 0.95;
         monsterAtk = Math.max(8, Math.round(chapterBaseAtk * tierAtkBonus));
-        attackCooldown = totSec <= 20 ? 22 : 34;
+        resetAtbForEncounter(totSec <= 20 ? 55 : 42, 18);
         petAttackCooldown = totSec <= 20 ? 52 : 76;
-        enemyCounterCooldown = totSec <= 20 ? 50 : 70;
         projectiles.length = 0;
         for (let i = 0; i < passingProps.length; i++) {
           if (passingProps[i].x > 130 && passingProps[i].fadeLife === undefined) {
@@ -2206,9 +2368,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 phase = 'skirmish';
                 phaseTimer = 0;
                 monsterX = LOGICAL_W + 68;
-                attackCooldown = 34;
+                resetAtbForEncounter(42, 16);
                 petAttackCooldown = 78;
-                enemyCounterCooldown = 68;
                 latestLogTh = `⚔️ เจอ${monsterNameTh}กลางทาง! เข้าปะทะทันที`;
                 latestLogEn = `⚔️ Ambush! Fighting ${monsterNameEn} on the road`;
                 pushHud();
@@ -2454,10 +2615,31 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 pushHud();
               }
             } else {
-              attackCooldown -= 1;
-              if (attackCooldown <= 0) {
-                launchHeroSkirmishSpell(false);
-                attackCooldown = spell !== 'none' ? 54 : 70;
+              // Hero ATB & Cast Bar Tick (Skirmish)
+              if (heroCastTimer > 0) {
+                heroAction = 'cast';
+                heroCastTimer -= 1;
+                if (heroCastTimer <= 0) {
+                  const pending = heroCastPendingSpell;
+                  heroCastPendingSpell = null;
+                  heroCastMax = 0;
+                  heroAtb = 0;
+                  launchHeroSkirmishSpell(heroCastPendingBoss, pending);
+                }
+              } else {
+                const fastMul = totSec <= 20 ? 1.55 : 1.0;
+                const classSpeedMul =
+                  mc.id === 'chronomancer'
+                    ? rank >= 3 ? 1.3 : rank >= 2 ? 1.24 : 1.18
+                    : mc.id === 'stormcaller' || mc.id === 'weathercaller' || mc.id === 'riftwalker'
+                      ? 1.12
+                      : 1.0;
+                const hasteMul = (heroHasteTurns > 0 ? 1.25 : 1.0) * (overdriveTurns > 0 ? 1.35 : 1.0);
+                heroAtb = Math.min(100, heroAtb + 0.92 * fastMul * classSpeedMul * hasteMul);
+                if (heroAtb >= 100) {
+                  launchHeroSkirmishSpell(false);
+                  if (heroCastTimer <= 0) heroAtb = 0;
+                }
               }
 
               // Pet Companion fires elemental bolt or Signature Skill (every 2nd attack)!
@@ -2469,7 +2651,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 }
               }
 
-              // FFV Party Allies periodically contribute scaled assist spells (35-50% hero output)
+              // Party Allies periodically contribute scaled assist spells (35-50% hero output)
               const activeAllies = propsRef.current.partyAllies || [];
               for (let ai = 0; ai < Math.min(2, activeAllies.length); ai++) {
                 allyCooldowns[ai] -= 1;
@@ -2479,10 +2661,37 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 }
               }
 
-              enemyCounterCooldown -= 1;
-              if (enemyCounterCooldown <= 0) {
-                launchEnemyCombatAttack(false, visible);
-                enemyCounterCooldown = 84 + Math.floor(Math.random() * 34);
+              // Enemy ATB & Charging Cast Bar Tick (Skirmish)
+              if (enemySlowFrames > 0) {
+                enemySlowFrames -= 1;
+                if (enemySlowFrames <= 0) {
+                  enemySlowRatio = 0;
+                  enemySlowTag = '';
+                }
+              }
+              if (enemyCastTimer > 0) {
+                enemyCastTimer -= 1;
+                if (enemyCastTimer <= 0) {
+                  enemyCastMax = 0;
+                  enemyAtb = 0;
+                  launchEnemyCombatAttack(enemyCastPendingBoss, visible);
+                }
+              } else {
+                const eSpeed = 0.64 * (totSec <= 20 ? 1.45 : 1.0) * (1 - enemySlowRatio);
+                enemyAtb = Math.min(100, enemyAtb + eSpeed);
+                if (enemyAtb >= 100) {
+                  const nextIsSig = (enemyAttackCount + 1) % 2 === 0;
+                  if (nextIsSig) {
+                    const gravMul = enemySlowTag === '🌑 GRAVITY' ? 1.25 : 1.0;
+                    const eCast = Math.max(18, Math.round(50 * gravMul * (totSec <= 20 ? 0.6 : 1.0)));
+                    enemyCastTimer = eCast;
+                    enemyCastMax = eCast;
+                    enemyCastPendingBoss = false;
+                  } else {
+                    enemyAtb = 0;
+                    launchEnemyCombatAttack(false, visible);
+                  }
+                }
               }
             }
           }
@@ -2525,12 +2734,31 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               pushHud();
             }
           } else {
-            heroAction = castAnimFrames > 0 ? 'cast' : 'idle';
-            attackCooldown -= 1;
-            if (attackCooldown <= 0) {
-              launchHeroSkirmishSpell(true);
-              attackCooldown =
-                totSec <= 20 ? (spell !== 'none' ? 32 : 42) : spell !== 'none' ? 56 : 70;
+            heroAction = castAnimFrames > 0 || heroCastTimer > 0 ? 'cast' : 'idle';
+            // Hero ATB & Cast Bar Tick (Stage Boss)
+            if (heroCastTimer > 0) {
+              heroCastTimer -= 1;
+              if (heroCastTimer <= 0) {
+                const pending = heroCastPendingSpell;
+                heroCastPendingSpell = null;
+                heroCastMax = 0;
+                heroAtb = 0;
+                launchHeroSkirmishSpell(heroCastPendingBoss, pending);
+              }
+            } else {
+              const fastMul = totSec <= 20 ? 1.65 : 1.0;
+              const classSpeedMul =
+                mc.id === 'chronomancer'
+                  ? rank >= 3 ? 1.3 : rank >= 2 ? 1.24 : 1.18
+                  : mc.id === 'stormcaller' || mc.id === 'weathercaller' || mc.id === 'riftwalker'
+                    ? 1.12
+                    : 1.0;
+              const hasteMul = (heroHasteTurns > 0 ? 1.25 : 1.0) * (overdriveTurns > 0 ? 1.35 : 1.0);
+              heroAtb = Math.min(100, heroAtb + 0.96 * fastMul * classSpeedMul * hasteMul);
+              if (heroAtb >= 100) {
+                launchHeroSkirmishSpell(true);
+                if (heroCastTimer <= 0) heroAtb = 0;
+              }
             }
 
             if (petId) {
@@ -2550,11 +2778,37 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               }
             }
 
-            enemyCounterCooldown -= 1;
-            if (enemyCounterCooldown <= 0) {
-              launchEnemyCombatAttack(true, visible);
-              enemyCounterCooldown =
-                totSec <= 20 ? 58 + Math.floor(Math.random() * 18) : 86 + Math.floor(Math.random() * 28);
+            // Enemy ATB & Charging Cast Bar Tick (Stage Boss)
+            if (enemySlowFrames > 0) {
+              enemySlowFrames -= 1;
+              if (enemySlowFrames <= 0) {
+                enemySlowRatio = 0;
+                enemySlowTag = '';
+              }
+            }
+            if (enemyCastTimer > 0) {
+              enemyCastTimer -= 1;
+              if (enemyCastTimer <= 0) {
+                enemyCastMax = 0;
+                enemyAtb = 0;
+                launchEnemyCombatAttack(enemyCastPendingBoss, visible);
+              }
+            } else {
+              const eSpeed = 0.76 * (totSec <= 20 ? 1.48 : 1.0) * (1 - enemySlowRatio);
+              enemyAtb = Math.min(100, enemyAtb + eSpeed);
+              if (enemyAtb >= 100) {
+                const nextIsSig = (enemyAttackCount + 1) % 2 === 0;
+                if (nextIsSig) {
+                  const gravMul = enemySlowTag === '🌑 GRAVITY' ? 1.25 : 1.0;
+                  const eCast = Math.max(22, Math.round(62 * gravMul * (totSec <= 20 ? 0.58 : 1.0)));
+                  enemyCastTimer = eCast;
+                  enemyCastMax = eCast;
+                  enemyCastPendingBoss = true;
+                } else {
+                  enemyAtb = 0;
+                  launchEnemyCombatAttack(true, visible);
+                }
+              }
             }
           }
         }
@@ -2753,7 +3007,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                 }
               }
               if (p.slowHeroTicks && !(mc.id === 'apocalypse' && rank >= 3)) {
-                attackCooldown += p.slowHeroTicks;
+                heroAtb = Math.max(0, heroAtb - p.slowHeroTicks * 0.85);
               }
               if (visible) {
                 if (p.customImpactVfxKey) {
@@ -2819,7 +3073,10 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               phase === 'stage_boss' ? Math.max(2, Math.round(p.damage * petBossScale * bossArmorMult)) : p.damage;
             monsterHp = Math.max(0, monsterHp - appliedDmg);
             if (p.delayEnemyTicks) {
-              enemyCounterCooldown += p.delayEnemyTicks;
+              enemyAtb = Math.max(0, enemyAtb - p.delayEnemyTicks * 0.9);
+              enemySlowFrames = Math.max(enemySlowFrames, 140);
+              enemySlowRatio = Math.max(enemySlowRatio, 0.2);
+              if (!enemySlowTag) enemySlowTag = '❄️ CHILL';
               if (visible) {
                 pops.push({ x: monsterX - 12, y: 24, vy: -0.4, gravity: 0.01, text: 'CHILL!', color: '#67e8f9', life: 30, maxLife: 30 });
               }
@@ -3373,9 +3630,17 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         const heroDrawX = HERO_X + castMotion.dx;
         const heroDrawY = HERO_FEET_Y + castMotion.dy;
 
-        if (castMotion.showMagicCircle) {
+        if (castMotion.showMagicCircle || heroCastTimer > 0) {
           const pal = getMagePalette64(mc.id);
-          drawCastingCircle32(ctx, heroDrawX, HERO_FEET_Y, castMotion.circleColor, pal.magicCore, tick, latestCast?.tier || 1);
+          drawCastingCircle32(
+            ctx,
+            heroDrawX,
+            HERO_FEET_Y,
+            heroCastTimer > 0 ? (heroCastTier >= 3 ? '#e879f9' : '#fbbf24') : castMotion.circleColor,
+            pal.magicCore,
+            tick,
+            heroCastTimer > 0 ? heroCastTier : latestCast?.tier || 1
+          );
         }
 
         // Dash ghost afterimages for Spellblade!
@@ -3447,6 +3712,54 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               isBossVisual ? '#f59e0b' : '#f43f5e',
               monsterTrailHp / Math.max(1, monsterMaxHp)
             );
+
+            // Compact 32-bit ATB & Casting Bars under Hero & Enemy
+            const drawGaugeBar = (cx: number, gy: number, gw: number, pct: number, fillCol: string, tag?: string, tagCol?: string) => {
+              const bx = Math.round(cx - gw / 2);
+              lpx(ctx, bx - 1, gy - 1, gw + 2, 5, 'rgba(9, 12, 22, 0.88)');
+              lpx(ctx, bx, gy, gw, 3, '#1e293b');
+              const fw = Math.max(0, Math.min(gw, Math.round(gw * Math.max(0, Math.min(1, pct)))));
+              if (fw > 0) {
+                lpx(ctx, bx, gy, fw, 3, fillCol);
+                lpx(ctx, bx, gy, fw, 1, 'rgba(255, 255, 255, 0.35)');
+              }
+              if (tag) {
+                ctx.save();
+                ctx.font = `800 ${Math.round(5.4 * PIXEL_SCALE)}px "Chakra Petch", sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#090c16';
+                ctx.fillText(tag, Math.round(cx * PIXEL_SCALE) + 1, Math.round((gy + 9) * PIXEL_SCALE) + 1);
+                ctx.fillStyle = tagCol || fillCol;
+                ctx.fillText(tag, Math.round(cx * PIXEL_SCALE), Math.round((gy + 9) * PIXEL_SCALE));
+                ctx.restore();
+              }
+            };
+
+            const heroCasting = heroCastTimer > 0 && heroCastMax > 0;
+            const heroPct = heroCasting ? 1 - heroCastTimer / heroCastMax : heroAtb / 100;
+            const heroHasted = heroHasteTurns > 0 || overdriveTurns > 0 || mc.id === 'chronomancer';
+            const heroCol = heroCasting
+              ? heroCastTier >= 3
+                ? '#e879f9'
+                : '#fbbf24'
+              : heroHasted
+                ? '#67e8f9'
+                : '#38bdf8';
+            const heroTag = heroCasting ? 'CAST' : heroHasteTurns > 0 || overdriveTurns > 0 ? '⚡HASTE' : undefined;
+            drawGaugeBar(HERO_X, HERO_FEET_Y + 4, 34, heroPct, heroCol, heroTag, heroCol);
+
+            const enemyCasting = enemyCastTimer > 0 && enemyCastMax > 0;
+            const enemyPct = enemyCasting ? 1 - enemyCastTimer / enemyCastMax : enemyAtb / 100;
+            const enemySlowed = enemySlowFrames > 0;
+            const enemyCol = enemyCasting
+              ? tick % 10 < 5
+                ? '#ef4444'
+                : '#fca5a5'
+              : enemySlowed
+                ? '#60a5fa'
+                : '#f97316';
+            const enemyTag = enemyCasting ? '⚠CAST' : enemySlowed ? enemySlowTag || 'SLOW' : undefined;
+            drawGaugeBar(drawMonsterX, ENEMY_FEET_Y + 4, isBossVisual ? 46 : 34, enemyPct, enemyCol, enemyTag, enemyCol);
           }
         }
 
