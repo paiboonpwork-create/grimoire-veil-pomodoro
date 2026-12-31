@@ -340,6 +340,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
 
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fsControlsVisible, setFsControlsVisible] = useState(true);
+  const [isPortraitViewport, setIsPortraitViewport] = useState(
+    () => typeof window !== 'undefined' && window.innerHeight > window.innerWidth
+  );
 
   const toggleFullscreen = (next?: boolean) => {
     setIsFullscreen((prev) => {
@@ -352,22 +355,23 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
 
   useEffect(() => {
     if (!isFullscreen) return;
+    const updateOrient = () => {
+      setIsPortraitViewport(window.innerHeight > window.innerWidth);
+    };
+    updateOrient();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsFullscreen(false);
         void setNativeFullscreen(false);
       }
     };
-    const onFsChange = () => {
-      if (typeof document !== 'undefined' && !document.fullscreenElement) {
-        // Keep CSS fullscreen working even if browser exits native fullscreen; no forced close needed unless triggered by Escape
-      }
-    };
+    window.addEventListener('resize', updateOrient);
+    window.addEventListener('orientationchange', updateOrient);
     window.addEventListener('keydown', onKey);
-    document.addEventListener('fullscreenchange', onFsChange);
     return () => {
+      window.removeEventListener('resize', updateOrient);
+      window.removeEventListener('orientationchange', updateOrient);
       window.removeEventListener('keydown', onKey);
-      document.removeEventListener('fullscreenchange', onFsChange);
     };
   }, [isFullscreen]);
 
@@ -4151,16 +4155,31 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           <div
             style={
               isFullscreen
-                ? {
-                    position: 'fixed',
-                    inset: 0,
-                    zIndex: 9999,
-                    background: '#050811',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    overflow: 'hidden',
-                  }
+                ? isPortraitViewport
+                  ? {
+                      position: 'fixed',
+                      top: '50%',
+                      left: '50%',
+                      width: '100dvh',
+                      height: '100dvw',
+                      transform: 'translate(-50%, -50%) rotate(90deg)',
+                      zIndex: 9999,
+                      background: '#050811',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      overflow: 'hidden',
+                    }
+                  : {
+                      position: 'fixed',
+                      inset: 0,
+                      zIndex: 9999,
+                      background: '#050811',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      overflow: 'hidden',
+                    }
                 : { position: 'relative' }
             }
           >
@@ -4177,7 +4196,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                       height: '100%',
                       objectFit: 'contain',
                       display: 'block',
-                      imageRendering: 'pixelated',
+                      imageRendering: 'auto',
                       cursor: 'pointer',
                     }
                   : {
@@ -4185,7 +4204,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                       height: 'auto',
                       aspectRatio: `${CANVAS_W_32} / ${CANVAS_H_32}`,
                       display: 'block',
-                      imageRendering: 'pixelated',
+                      imageRendering: 'auto',
                     }
               }
             />

@@ -55,9 +55,7 @@ export async function setNativeFullscreen(enabled: boolean): Promise<void> {
       } else {
         await StatusBar.show();
       }
-      return;
-    }
-    if (typeof document !== 'undefined') {
+    } else if (typeof document !== 'undefined') {
       if (enabled && !document.fullscreenElement && document.documentElement.requestFullscreen) {
         await document.documentElement.requestFullscreen();
       } else if (!enabled && document.fullscreenElement && document.exitFullscreen) {
@@ -65,7 +63,19 @@ export async function setNativeFullscreen(enabled: boolean): Promise<void> {
       }
     }
   } catch {
-    // Fullscreen API or StatusBar hide may be unavailable in embedded previews; CSS fixed overlay still works!
+    // Fullscreen API or StatusBar hide may be unavailable; CSS fixed overlay still works
+  }
+  try {
+    const orient = typeof screen !== 'undefined' ? (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void>; unlock?: () => void }) : null;
+    if (orient) {
+      if (enabled && typeof orient.lock === 'function') {
+        await orient.lock('landscape');
+      } else if (!enabled && typeof orient.unlock === 'function') {
+        orient.unlock();
+      }
+    }
+  } catch {
+    // Orientation lock may be blocked by OS portrait lock; PixelBattleCanvas rotates 90deg in CSS automatically!
   }
 }
 

@@ -30,9 +30,9 @@ import {
 // Every pixel in this renderer is a crisp 2x2 physical canvas block with zero anti-aliasing.
 export const LOGICAL_W = 384;
 export const LOGICAL_H = 204;
-export const PIXEL_SCALE = 2;
-export const CANVAS_W_32 = LOGICAL_W * PIXEL_SCALE; // 768
-export const CANVAS_H_32 = LOGICAL_H * PIXEL_SCALE; // 408
+export const PIXEL_SCALE = 3;
+export const CANVAS_W_32 = LOGICAL_W * PIXEL_SCALE; // 1152
+export const CANVAS_H_32 = LOGICAL_H * PIXEL_SCALE; // 612
 export const FLOOR_Y_32 = 158; // Logical ground contact line (316px on 768x408 canvas)
 
 // Ordered 4x4 Bayer threshold matrix (normalized 0..15) for authentic 32-bit dithered skies
@@ -1388,8 +1388,8 @@ export function drawGroundShadow32(
 }
 
 /** Resolve Hero logical draw size (48x48 on the 384x204 32-bit JRPG stage). */
-export function getHeroLogicalSize32(srcFrameW: number): number {
-  return srcFrameW >= 64 ? 56 : 48;
+export function getHeroLogicalSize32(_srcFrameW: number): number {
+  return 48;
 }
 
 /** Resolve Enemy/Boss logical draw size cleanly by role (48 standard, 64 elite/miniboss, 96 large boss). */
@@ -1469,7 +1469,8 @@ export function drawHero32(
   const fpsDiv = action === 'cast' ? 4 : action === 'walk' ? 6 : 9;
   const frameIdx = Math.floor(tick / fpsDiv) % 6;
 
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = srcW >= 80;
+  if (srcW >= 80) ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(
     sheet,
     frameIdx * srcW,
