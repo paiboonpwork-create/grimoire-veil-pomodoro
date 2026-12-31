@@ -354,6 +354,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
   };
 
   useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.body.classList.toggle('battle-fullscreen-active', isFullscreen);
+    }
     if (!isFullscreen) return;
     const updateOrient = () => {
       setIsPortraitViewport(window.innerHeight > window.innerWidth);
@@ -377,6 +380,9 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
 
   useEffect(() => {
     return () => {
+      if (typeof document !== 'undefined') {
+        document.body.classList.remove('battle-fullscreen-active');
+      }
       void setNativeFullscreen(false);
     };
   }, []);
@@ -4196,7 +4202,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                       height: '100%',
                       objectFit: 'contain',
                       display: 'block',
-                      imageRendering: 'auto',
+                      imageRendering: 'pixelated',
                       cursor: 'pointer',
                     }
                   : {
@@ -4204,7 +4210,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                       height: 'auto',
                       aspectRatio: `${CANVAS_W_32} / ${CANVAS_H_32}`,
                       display: 'block',
-                      imageRendering: 'auto',
+                      imageRendering: 'pixelated',
                     }
               }
             />
@@ -4214,8 +4220,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               <div
                 style={{
                   position: 'absolute',
-                  top: 'max(12px, env(safe-area-inset-top))',
-                  left: 'max(12px, env(safe-area-inset-left))',
+                  top: 14,
+                  left: 20,
                   zIndex: 10,
                   padding: '6px 10px',
                   borderRadius: 12,
@@ -4226,7 +4232,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 3,
-                  maxWidth: '48vw',
+                  maxWidth: '45%',
                   pointerEvents: 'none',
                 }}
               >
@@ -4245,8 +4251,8 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               <div
                 style={{
                   position: 'absolute',
-                  top: 'max(12px, env(safe-area-inset-top))',
-                  right: 'max(12px, env(safe-area-inset-right))',
+                  top: 14,
+                  right: 22,
                   zIndex: 10,
                   display: 'flex',
                   flexDirection: 'column',

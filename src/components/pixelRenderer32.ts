@@ -1469,8 +1469,7 @@ export function drawHero32(
   const fpsDiv = action === 'cast' ? 4 : action === 'walk' ? 6 : 9;
   const frameIdx = Math.floor(tick / fpsDiv) % 6;
 
-  ctx.imageSmoothingEnabled = srcW >= 80;
-  if (srcW >= 80) ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingEnabled = false;
   ctx.drawImage(
     sheet,
     frameIdx * srcW,
@@ -1533,8 +1532,7 @@ export function drawEnemy32(
   const dy = Math.round(feetY - drawLogicalSize + (isLarge ? 6 : 2));
 
   ctx.save();
-  ctx.imageSmoothingEnabled = srcW >= 80;
-  if (srcW >= 80) ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingEnabled = false;
   if (hitFlashFrames > 0 && hitFlashFrames % 3 !== 0) {
     ctx.filter = 'brightness(2.2) contrast(1.2)';
   }

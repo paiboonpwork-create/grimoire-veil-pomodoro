@@ -1088,5 +1088,15 @@ input[type='range'].gold-slider::-webkit-slider-thumb {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+/* Full Screen Battle Mode: hide bottom nav & prevent page scroll so nothing overlaps HUD */
+body.battle-fullscreen-active {
+  overflow: hidden !important;
+}
+
+body.battle-fullscreen-active .bottom-nav {
+  display: none !important;
+}
+
+
 
 
