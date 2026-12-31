@@ -47,6 +47,28 @@ export async function initNativeShell(mode: 'light' | 'dark' = 'light'): Promise
   await applyNativeTheme(mode);
 }
 
+export async function setNativeFullscreen(enabled: boolean): Promise<void> {
+  try {
+    if (isNativePlatform()) {
+      if (enabled) {
+        await StatusBar.hide();
+      } else {
+        await StatusBar.show();
+      }
+      return;
+    }
+    if (typeof document !== 'undefined') {
+      if (enabled && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      } else if (!enabled && document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen();
+      }
+    }
+  } catch {
+    // Fullscreen API or StatusBar hide may be unavailable in embedded previews; CSS fixed overlay still works!
+  }
+}
+
 export async function triggerHaptic(kind: 'light' | 'medium' | 'heavy' | 'success' | 'warning'): Promise<void> {
   try {
     if (isNativePlatform()) {

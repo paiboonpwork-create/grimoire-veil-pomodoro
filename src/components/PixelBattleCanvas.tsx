@@ -6,6 +6,7 @@ import { getEncounterXpModifier, getHeroMaxHp, getLiveCastManaCost } from '../en
 import { localizeEncounter, tx } from '../i18n/translations';
 import { audioEngine } from '../services/audioEngine';
 import { resolveCombatSfxFamily, resolveProjectileSfxFamily } from '../services/combatSfxEngine';
+import { setNativeFullscreen } from '../services/nativeBridge';
 import {
   getBattleBackground,
   getCustomSpellVfxSheet,
@@ -336,6 +337,45 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     encounter.raidArenaTheme,
     encounter.endlessRealmTheme
   );
+
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fsControlsVisible, setFsControlsVisible] = useState(true);
+
+  const toggleFullscreen = (next?: boolean) => {
+    setIsFullscreen((prev) => {
+      const target = typeof next === 'boolean' ? next : !prev;
+      if (target) setFsControlsVisible(true);
+      void setNativeFullscreen(target);
+      return target;
+    });
+  };
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsFullscreen(false);
+        void setNativeFullscreen(false);
+      }
+    };
+    const onFsChange = () => {
+      if (typeof document !== 'undefined' && !document.fullscreenElement) {
+        // Keep CSS fullscreen working even if browser exits native fullscreen; no forced close needed unless triggered by Escape
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('fullscreenchange', onFsChange);
+    };
+  }, [isFullscreen]);
+
+  useEffect(() => {
+    return () => {
+      void setNativeFullscreen(false);
+    };
+  }, []);
 
   const [hud, setHud] = useState<HudSnapshot>({
     phase: initialPhase,
@@ -4091,94 +4131,359 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         </div>
       </div>
 
-      {/* Crisp 32-Bit Living Adventure Canvas + Quick Battle Audio Controls */}
-      <div style={{ position: 'relative' }}>
-        <canvas
-          ref={canvasRef}
-          id="pixelBattleCanvas"
-          width={CANVAS_W_32}
-          height={CANVAS_H_32}
-          style={{
-            width: '100%',
-            height: 'auto',
-            aspectRatio: `${CANVAS_W_32} / ${CANVAS_H_32}`,
-            display: 'block',
-            imageRendering: 'pixelated',
-          }}
-        />
-        {(onToggleBgm || onToggleCombatSfx) && (
+      {/* Crisp 32-Bit Living Adventure Canvas + Quick Battle Audio & Fullscreen Controls */}
+      {(() => {
+        const safeRem = Math.max(0, Math.floor(remainingSeconds || 0));
+        const mm = String(Math.floor(safeRem / 60)).padStart(2, '0');
+        const ss = String(safeRem % 60).padStart(2, '0');
+        const timerProgressPct =
+          totalSeconds > 0 ? Math.max(0, Math.min(100, Math.round(((totalSeconds - safeRem) / totalSeconds) * 100))) : 0;
+        const timerAccent = isBreak ? '#34d399' : timerPaused ? '#38bdf8' : timerRunning ? '#fbbf24' : '#cbd5e1';
+        const timerModeLabel = isBreak
+          ? tx(lang, '● พักผ่อน', '● BREAK')
+          : timerPaused
+            ? tx(lang, '⏸ พักชั่วคราว', '⏸ PAUSED')
+            : timerRunning
+              ? tx(lang, '● โฟกัส', '● FOCUS')
+              : tx(lang, 'พร้อมลุย', 'READY');
+
+        return (
           <div
-            style={{
-              position: 'absolute',
-              top: 6,
-              right: 6,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4,
-              zIndex: 4,
-            }}
+            style={
+              isFullscreen
+                ? {
+                    position: 'fixed',
+                    inset: 0,
+                    zIndex: 9999,
+                    background: '#050811',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    overflow: 'hidden',
+                  }
+                : { position: 'relative' }
+            }
           >
-            {onToggleBgm && (
-              <button
-                type="button"
-                id="battleQuickBgmBtn"
-                onClick={onToggleBgm}
-                aria-label={tx(lang, 'เปิด/ปิดเสียง BGM', 'Toggle BGM')}
-                title={tx(lang, 'เปิด/ปิดเสียงเพลง BGM', 'Toggle BGM')}
+            <canvas
+              ref={canvasRef}
+              id="pixelBattleCanvas"
+              width={CANVAS_W_32}
+              height={CANVAS_H_32}
+              onClick={isFullscreen ? () => setFsControlsVisible((v) => !v) : undefined}
+              style={
+                isFullscreen
+                  ? {
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'contain',
+                      display: 'block',
+                      imageRendering: 'pixelated',
+                      cursor: 'pointer',
+                    }
+                  : {
+                      width: '100%',
+                      height: 'auto',
+                      aspectRatio: `${CANVAS_W_32} / ${CANVAS_H_32}`,
+                      display: 'block',
+                      imageRendering: 'pixelated',
+                    }
+              }
+            />
+
+            {/* Fullscreen Top-Left Minimal Stage & HP Status (tap canvas to hide/show) */}
+            {isFullscreen && fsControlsVisible && (
+              <div
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
+                  position: 'absolute',
+                  top: 'max(12px, env(safe-area-inset-top))',
+                  left: 'max(12px, env(safe-area-inset-left))',
+                  zIndex: 10,
+                  padding: '6px 10px',
+                  borderRadius: 12,
+                  background: 'rgba(9, 13, 24, 0.72)',
+                  border: '1px solid rgba(148, 163, 184, 0.28)',
+                  backdropFilter: 'blur(8px)',
+                  WebkitBackdropFilter: 'blur(8px)',
+                  display: 'flex',
+                  flexDirection: 'column',
                   gap: 3,
-                  padding: '3px 7px',
-                  borderRadius: 999,
-                  fontSize: 9.5,
-                  fontWeight: 800,
-                  letterSpacing: '0.02em',
-                  backdropFilter: 'blur(6px)',
-                  WebkitBackdropFilter: 'blur(6px)',
-                  background: bgmEnabled ? 'rgba(217, 119, 6, 0.86)' : 'rgba(15, 23, 42, 0.72)',
-                  border: `1px solid ${bgmEnabled ? 'rgba(253, 224, 71, 0.75)' : 'rgba(148, 163, 184, 0.35)'}`,
-                  color: bgmEnabled ? '#fffbeb' : '#94a3b8',
-                  boxShadow: bgmEnabled ? '0 2px 8px rgba(217, 119, 6, 0.35)' : '0 2px 6px rgba(0, 0, 0, 0.3)',
-                  cursor: 'pointer',
+                  maxWidth: '48vw',
+                  pointerEvents: 'none',
                 }}
               >
-                <Icon name={bgmEnabled ? 'music' : 'volume-x'} size={11} />
-                <span>BGM</span>
-              </button>
+                <div style={{ fontSize: 10.5, fontWeight: 800, color: '#f8fafc', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {tx(lang, `บท ${encounter.chapterRoman} · ${hud.subZoneTh}`, `Ch.${encounter.chapterRoman} · ${hud.subZoneEn}`)}
+                </div>
+                <div className="tabular-nums" style={{ fontSize: 9.5, fontWeight: 700, color: '#cbd5e1', display: 'flex', gap: 8 }}>
+                  <span style={{ color: '#6ee7b7' }}>HP {hud.heroHp}/{hud.heroMaxHp}</span>
+                  <span style={{ color: '#fca5a5' }}>BOSS {bossRemainHp}/{encounter.maxHp}</span>
+                </div>
+              </div>
             )}
-            {onToggleCombatSfx && (
-              <button
-                type="button"
-                id="battleQuickCombatSfxBtn"
-                onClick={onToggleCombatSfx}
-                aria-label={tx(lang, 'เปิด/ปิดเสียงเอฟเฟคตอนโจมตี', 'Toggle Combat Attack SFX')}
-                title={tx(lang, 'เปิด/ปิดเสียงเอฟเฟคสกิลตอนโจมตี', 'Toggle Combat Attack SFX')}
+
+            {/* Fullscreen Top-Right Always-Visible Running Pomodoro Timer + Collapsible Controls */}
+            {isFullscreen ? (
+              <div
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 3,
-                  padding: '3px 7px',
-                  borderRadius: 999,
-                  fontSize: 9.5,
-                  fontWeight: 800,
-                  letterSpacing: '0.02em',
-                  backdropFilter: 'blur(6px)',
-                  WebkitBackdropFilter: 'blur(6px)',
-                  background: combatSfxEnabled ? 'rgba(14, 116, 144, 0.86)' : 'rgba(15, 23, 42, 0.72)',
-                  border: `1px solid ${combatSfxEnabled ? 'rgba(103, 232, 249, 0.75)' : 'rgba(148, 163, 184, 0.35)'}`,
-                  color: combatSfxEnabled ? '#ecfeff' : '#94a3b8',
-                  boxShadow: combatSfxEnabled ? '0 2px 8px rgba(6, 182, 212, 0.32)' : '0 2px 6px rgba(0, 0, 0, 0.3)',
-                  cursor: 'pointer',
+                  position: 'absolute',
+                  top: 'max(12px, env(safe-area-inset-top))',
+                  right: 'max(12px, env(safe-area-inset-right))',
+                  zIndex: 10,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'flex-end',
+                  gap: 6,
                 }}
               >
-                <Icon name={combatSfxEnabled ? 'swords' : 'volume-x'} size={11} />
-                <span>{tx(lang, 'เอฟเฟค', 'SFX')}</span>
-              </button>
+                {/* Floating Running Timer Card (Always Visible!) */}
+                <div
+                  id="fullscreenTimerHud"
+                  style={{
+                    padding: '7px 12px 8px',
+                    borderRadius: 14,
+                    background: 'rgba(9, 13, 24, 0.78)',
+                    border: `1.5px solid ${timerAccent}66`,
+                    backdropFilter: 'blur(10px)',
+                    WebkitBackdropFilter: 'blur(10px)',
+                    boxShadow: `0 4px 18px rgba(0, 0, 0, 0.45), 0 0 12px ${timerAccent}22`,
+                    minWidth: 112,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'flex-end',
+                    gap: 2,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 9, fontWeight: 800, letterSpacing: '0.06em', color: timerAccent }}>
+                    <span>{timerModeLabel}</span>
+                    <span className="tabular-nums" style={{ color: '#94a3b8' }}>⚔️{hud.skirmishWins}</span>
+                  </div>
+                  <div
+                    className="font-display tabular-nums"
+                    style={{
+                      fontSize: 26,
+                      fontWeight: 800,
+                      lineHeight: 1.05,
+                      letterSpacing: '0.04em',
+                      color: '#f8fafc',
+                      textShadow: `0 0 12px ${timerAccent}55`,
+                    }}
+                  >
+                    {mm}:{ss}
+                  </div>
+                  <div style={{ width: '100%', height: 3, borderRadius: 999, background: 'rgba(148, 163, 184, 0.22)', overflow: 'hidden', marginTop: 2 }}>
+                    <div style={{ width: `${timerProgressPct}%`, height: '100%', background: timerAccent, transition: 'width 0.4s linear' }} />
+                  </div>
+                </div>
+
+                {/* Collapsible Fullscreen Action Pill Bar */}
+                {fsControlsVisible && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    {onToggleBgm && (
+                      <button
+                        type="button"
+                        onClick={onToggleBgm}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 3,
+                          padding: '5px 8px',
+                          borderRadius: 999,
+                          fontSize: 10,
+                          fontWeight: 800,
+                          backdropFilter: 'blur(8px)',
+                          WebkitBackdropFilter: 'blur(8px)',
+                          background: bgmEnabled ? 'rgba(217, 119, 6, 0.88)' : 'rgba(15, 23, 42, 0.78)',
+                          border: `1px solid ${bgmEnabled ? 'rgba(253, 224, 71, 0.75)' : 'rgba(148, 163, 184, 0.35)'}`,
+                          color: bgmEnabled ? '#fffbeb' : '#94a3b8',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Icon name={bgmEnabled ? 'music' : 'volume-x'} size={12} />
+                        <span>BGM</span>
+                      </button>
+                    )}
+                    {onToggleCombatSfx && (
+                      <button
+                        type="button"
+                        onClick={onToggleCombatSfx}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 3,
+                          padding: '5px 8px',
+                          borderRadius: 999,
+                          fontSize: 10,
+                          fontWeight: 800,
+                          backdropFilter: 'blur(8px)',
+                          WebkitBackdropFilter: 'blur(8px)',
+                          background: combatSfxEnabled ? 'rgba(14, 116, 144, 0.88)' : 'rgba(15, 23, 42, 0.78)',
+                          border: `1px solid ${combatSfxEnabled ? 'rgba(103, 232, 249, 0.75)' : 'rgba(148, 163, 184, 0.35)'}`,
+                          color: combatSfxEnabled ? '#ecfeff' : '#94a3b8',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Icon name={combatSfxEnabled ? 'swords' : 'volume-x'} size={12} />
+                        <span>{tx(lang, 'เอฟเฟค', 'SFX')}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      id="battleExitFullscreenBtn"
+                      onClick={() => toggleFullscreen(false)}
+                      aria-label={tx(lang, 'ออกจากเต็มจอ', 'Exit Full Screen')}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        padding: '5px 10px',
+                        borderRadius: 999,
+                        fontSize: 10,
+                        fontWeight: 800,
+                        backdropFilter: 'blur(8px)',
+                        WebkitBackdropFilter: 'blur(8px)',
+                        background: 'rgba(15, 23, 42, 0.85)',
+                        border: '1px solid rgba(248, 113, 113, 0.55)',
+                        color: '#fecaca',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Icon name="x" size={12} />
+                      <span>{tx(lang, 'ย่อจอ', 'Exit')}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* Normal Mode Top-Right Quick Audio & Fullscreen Buttons */
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 6,
+                  right: 6,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  zIndex: 4,
+                }}
+              >
+                {onToggleBgm && (
+                  <button
+                    type="button"
+                    id="battleQuickBgmBtn"
+                    onClick={onToggleBgm}
+                    aria-label={tx(lang, 'เปิด/ปิดเสียง BGM', 'Toggle BGM')}
+                    title={tx(lang, 'เปิด/ปิดเสียงเพลง BGM', 'Toggle BGM')}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 3,
+                      padding: '3px 7px',
+                      borderRadius: 999,
+                      fontSize: 9.5,
+                      fontWeight: 800,
+                      letterSpacing: '0.02em',
+                      backdropFilter: 'blur(6px)',
+                      WebkitBackdropFilter: 'blur(6px)',
+                      background: bgmEnabled ? 'rgba(217, 119, 6, 0.86)' : 'rgba(15, 23, 42, 0.72)',
+                      border: `1px solid ${bgmEnabled ? 'rgba(253, 224, 71, 0.75)' : 'rgba(148, 163, 184, 0.35)'}`,
+                      color: bgmEnabled ? '#fffbeb' : '#94a3b8',
+                      boxShadow: bgmEnabled ? '0 2px 8px rgba(217, 119, 6, 0.35)' : '0 2px 6px rgba(0, 0, 0, 0.3)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Icon name={bgmEnabled ? 'music' : 'volume-x'} size={11} />
+                    <span>BGM</span>
+                  </button>
+                )}
+                {onToggleCombatSfx && (
+                  <button
+                    type="button"
+                    id="battleQuickCombatSfxBtn"
+                    onClick={onToggleCombatSfx}
+                    aria-label={tx(lang, 'เปิด/ปิดเสียงเอฟเฟคตอนโจมตี', 'Toggle Combat Attack SFX')}
+                    title={tx(lang, 'เปิด/ปิดเสียงเอฟเฟคสกิลตอนโจมตี', 'Toggle Combat Attack SFX')}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 3,
+                      padding: '3px 7px',
+                      borderRadius: 999,
+                      fontSize: 9.5,
+                      fontWeight: 800,
+                      letterSpacing: '0.02em',
+                      backdropFilter: 'blur(6px)',
+                      WebkitBackdropFilter: 'blur(6px)',
+                      background: combatSfxEnabled ? 'rgba(14, 116, 144, 0.86)' : 'rgba(15, 23, 42, 0.72)',
+                      border: `1px solid ${combatSfxEnabled ? 'rgba(103, 232, 249, 0.75)' : 'rgba(148, 163, 184, 0.35)'}`,
+                      color: combatSfxEnabled ? '#ecfeff' : '#94a3b8',
+                      boxShadow: combatSfxEnabled ? '0 2px 8px rgba(6, 182, 212, 0.32)' : '0 2px 6px rgba(0, 0, 0, 0.3)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Icon name={combatSfxEnabled ? 'swords' : 'volume-x'} size={11} />
+                    <span>{tx(lang, 'เอฟเฟค', 'SFX')}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  id="battleFullscreenBtn"
+                  onClick={() => toggleFullscreen(true)}
+                  aria-label={tx(lang, 'ขยายเต็มจอ', 'Full Screen Mode')}
+                  title={tx(lang, 'ขยายเต็มจอพร้อมนาฬิกาวิ่งมุมขวาบน', 'Full Screen with top-right timer')}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 3,
+                    padding: '3px 7px',
+                    borderRadius: 999,
+                    fontSize: 9.5,
+                    fontWeight: 800,
+                    backdropFilter: 'blur(6px)',
+                    WebkitBackdropFilter: 'blur(6px)',
+                    background: 'rgba(15, 23, 42, 0.78)',
+                    border: '1px solid rgba(148, 163, 184, 0.45)',
+                    color: '#e2e8f0',
+                    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.32)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span>⛶</span>
+                </button>
+              </div>
+            )}
+
+            {/* Fullscreen Bottom Live Log Toast (tap canvas to hide/show) */}
+            {isFullscreen && fsControlsVisible && (
+              <div
+                style={{
+                  position: 'absolute',
+                  bottom: 'max(14px, env(safe-area-inset-bottom))',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  zIndex: 10,
+                  padding: '5px 12px',
+                  borderRadius: 999,
+                  background: 'rgba(9, 13, 24, 0.72)',
+                  border: '1px solid rgba(148, 163, 184, 0.25)',
+                  backdropFilter: 'blur(8px)',
+                  WebkitBackdropFilter: 'blur(8px)',
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  color: '#e2e8f0',
+                  maxWidth: '90vw',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  pointerEvents: 'none',
+                }}
+              >
+                {(lang === 'en' ? hud.logEn : hud.logTh) || tx(lang, 'แตะฉากเพื่อซ่อน/แสดงปุ่มควบคุม', 'Tap scene to hide/show controls')}
+              </div>
             )}
           </div>
-        )}
-      </div>
+        );
+      })()}
 
       {/* Footer: Live Adventure Log + Stage Boss HP (locked height for zero layout shift!) */}
       <div
