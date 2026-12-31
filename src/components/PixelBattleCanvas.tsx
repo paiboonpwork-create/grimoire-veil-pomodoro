@@ -697,19 +697,25 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let spellBannerText = '';
     let spellBannerFrames = 0;
     let spellBannerTier: 1 | 2 | 3 = 1;
-    const resolveSpellBannerName = (sl: SpellSlot, mc: MageClass, curLang: AppLanguage): string => {
+    const resolveSpellBannerName = (sl: SpellSlot, mc: MageClass, curLang: AppLanguage, forceEnglish = false): string => {
       if (sl === 'none') return '';
+      const useEn = forceEnglish || curLang === 'en';
       const neutral = NEUTRAL_NODE_MAP[sl];
-      if (neutral) return curLang === 'en' ? neutral.enName : neutral.thName;
+      if (neutral) return useEn ? neutral.enName : neutral.thName;
       const rs = getClassRankSkills(mc.id, propsRef.current.rankSkillChoice);
       const r1b = getClassRank1Variant(mc.id, propsRef.current.rankSkillChoice);
-      const cleanName = (raw: string) => (curLang === 'en' ? raw.split(' (')[0] : raw.split(' (')[0]);
+      const extractEn = (raw: string) => {
+        const before = raw.split(' (')[0].trim();
+        if (!/[ก-๙]/.test(before)) return before;
+        const m = raw.match(/\(([^)]+)\)/);
+        return m ? m[1].trim() : before;
+      };
       if (sl === 'basic') {
-        if (r1b) return curLang === 'en' ? r1b.active.enName : r1b.active.thName.split(' (')[0];
-        return cleanName(mc.activeSpell.name);
+        if (r1b) return useEn ? r1b.active.enName : r1b.active.thName.split(' (')[0];
+        return useEn ? extractEn(mc.activeSpell.name) : mc.activeSpell.name.split(' (')[0];
       }
-      if (sl === 'rank2') return curLang === 'en' ? rs.rank2Active.enName : rs.rank2Active.thName.split(' (')[0];
-      if (sl === 'rank3' || sl === 'ultimate') return curLang === 'en' ? rs.rank3Active.enName : rs.rank3Active.thName.split(' (')[0];
+      if (sl === 'rank2') return useEn ? rs.rank2Active.enName : rs.rank2Active.thName.split(' (')[0];
+      if (sl === 'rank3' || sl === 'ultimate') return useEn ? rs.rank3Active.enName : rs.rank3Active.thName.split(' (')[0];
       return '';
     };
     const spellTurnCooldowns: Partial<Record<SpellSlot, number>> = {};
@@ -1453,7 +1459,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         heroCastTier = meta.tier;
         heroCastPendingSpell = spell;
         heroCastPendingBoss = isBossFight;
-        const bName = resolveSpellBannerName(spell, mc, propsRef.current.lang);
+        const bName = resolveSpellBannerName(
+          spell,
+          mc,
+          propsRef.current.lang,
+          typeof document !== 'undefined' && document.body.classList.contains('battle-fullscreen-active')
+        );
         if (bName) {
           spellBannerText = bName;
           spellBannerTier = meta.tier;
@@ -1466,7 +1477,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       if (spell !== 'none') {
         const meta = getSpellCastMeta(spell, mc.id, propsRef.current.totalSeconds || 1500);
         spellTurnCooldowns[spell] = meta.cdTurns;
-        const bName = resolveSpellBannerName(spell, mc, propsRef.current.lang);
+        const bName = resolveSpellBannerName(
+          spell,
+          mc,
+          propsRef.current.lang,
+          typeof document !== 'undefined' && document.body.classList.contains('battle-fullscreen-active')
+        );
         if (bName) {
           spellBannerText = bName;
           spellBannerTier = meta.tier;
