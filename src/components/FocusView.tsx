@@ -2287,13 +2287,14 @@ export const FocusView: React.FC<FocusViewProps> = ({
       {/* Zero-Layout-Shift Floating Overlay for Mid-Focus Journey Quest & Loot Outcome */}
       {!isBreak && (activeJourneyQuest || latestExpeditionOutcome) && (
         <div
+          className="journey-event-overlay"
           style={{
             position: 'fixed',
             left: '50%',
             transform: 'translateX(-50%)',
             bottom: 'calc(76px + env(safe-area-inset-bottom, 0px))',
             width: 'min(calc(100vw - 24px), 416px)',
-            zIndex: 45,
+            zIndex: 55,
             pointerEvents: 'none',
           }}
         >

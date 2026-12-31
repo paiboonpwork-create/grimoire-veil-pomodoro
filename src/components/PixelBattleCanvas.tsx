@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PET_COMBAT_SKILLS, resolveEnemySignatureSkill } from '../data/combatSkillsData';
 import { getChapterEventProps, getTodayDailyDungeon } from '../data/expansionData';
+import { NEUTRAL_NODE_MAP } from '../data/neutralSkillTreeData';
 import { getClassRank1Variant, getClassRankSkills } from '../data/rankSkillsData';
 import { getEncounterXpModifier, getHeroMaxHp, getLiveCastManaCost } from '../engine/gameLogic';
 import { localizeEncounter, tx } from '../i18n/translations';
@@ -353,13 +354,20 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     });
   };
 
+  const [eventToastVisible, setEventToastVisible] = useState(false);
+
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.body.classList.toggle('battle-fullscreen-active', isFullscreen);
+      document.body.classList.toggle('battle-fullscreen-portrait', isFullscreen && isPortraitViewport);
     }
     if (!isFullscreen) return;
     const updateOrient = () => {
-      setIsPortraitViewport(window.innerHeight > window.innerWidth);
+      const portrait = window.innerHeight > window.innerWidth;
+      setIsPortraitViewport(portrait);
+      if (typeof document !== 'undefined') {
+        document.body.classList.toggle('battle-fullscreen-portrait', portrait);
+      }
     };
     updateOrient();
     const onKey = (e: KeyboardEvent) => {
@@ -376,12 +384,13 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       window.removeEventListener('orientationchange', updateOrient);
       window.removeEventListener('keydown', onKey);
     };
-  }, [isFullscreen]);
+  }, [isFullscreen, isPortraitViewport]);
 
   useEffect(() => {
     return () => {
       if (typeof document !== 'undefined') {
         document.body.classList.remove('battle-fullscreen-active');
+        document.body.classList.remove('battle-fullscreen-portrait');
       }
       void setNativeFullscreen(false);
     };
@@ -407,6 +416,13 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         ? '🥾 Journeying along the adventure road...'
         : '🏡 Ready to depart the village when Focus begins',
   });
+
+  useEffect(() => {
+    if (!hud.logTh) return;
+    setEventToastVisible(true);
+    const id = window.setTimeout(() => setEventToastVisible(false), 4200);
+    return () => window.clearTimeout(id);
+  }, [hud.logTh]);
 
   const propsRef = useRef({
     isVisible,
@@ -678,6 +694,24 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
     let heroCastPendingSpell: SpellSlot | null = null;
     let heroCastPendingBoss = false;
     let heroHasteTurns = 0;
+    let spellBannerText = '';
+    let spellBannerFrames = 0;
+    let spellBannerTier: 1 | 2 | 3 = 1;
+    const resolveSpellBannerName = (sl: SpellSlot, mc: MageClass, curLang: AppLanguage): string => {
+      if (sl === 'none') return '';
+      const neutral = NEUTRAL_NODE_MAP[sl];
+      if (neutral) return curLang === 'en' ? neutral.enName : neutral.thName;
+      const rs = getClassRankSkills(mc.id, propsRef.current.rankSkillChoice);
+      const r1b = getClassRank1Variant(mc.id, propsRef.current.rankSkillChoice);
+      const cleanName = (raw: string) => (curLang === 'en' ? raw.split(' (')[0] : raw.split(' (')[0]);
+      if (sl === 'basic') {
+        if (r1b) return curLang === 'en' ? r1b.active.enName : r1b.active.thName.split(' (')[0];
+        return cleanName(mc.activeSpell.name);
+      }
+      if (sl === 'rank2') return curLang === 'en' ? rs.rank2Active.enName : rs.rank2Active.thName.split(' (')[0];
+      if (sl === 'rank3' || sl === 'ultimate') return curLang === 'en' ? rs.rank3Active.enName : rs.rank3Active.thName.split(' (')[0];
+      return '';
+    };
     const spellTurnCooldowns: Partial<Record<SpellSlot, number>> = {};
     let enemyAtb = 18; // 0..100
     let enemyCastTimer = 0;
@@ -1419,6 +1453,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
         heroCastTier = meta.tier;
         heroCastPendingSpell = spell;
         heroCastPendingBoss = isBossFight;
+        const bName = resolveSpellBannerName(spell, mc, propsRef.current.lang);
+        if (bName) {
+          spellBannerText = bName;
+          spellBannerTier = meta.tier;
+          spellBannerFrames = meta.frames + 46;
+        }
         return;
       }
 
@@ -1426,6 +1466,12 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       if (spell !== 'none') {
         const meta = getSpellCastMeta(spell, mc.id, propsRef.current.totalSeconds || 1500);
         spellTurnCooldowns[spell] = meta.cdTurns;
+        const bName = resolveSpellBannerName(spell, mc, propsRef.current.lang);
+        if (bName) {
+          spellBannerText = bName;
+          spellBannerTier = meta.tier;
+          spellBannerFrames = Math.max(spellBannerFrames, 54);
+        }
 
         // Hero Haste buffs (Quickstep, Chrono Bookmark)
         if (spell === 'quickstep') {
@@ -2137,6 +2183,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
       if (!isFrozen) {
         if (finisherShowFrames > 0) finisherShowFrames -= 1;
         if (castAnimFrames > 0) castAnimFrames -= 1;
+        if (spellBannerFrames > 0) spellBannerFrames -= 1;
         if (heroHitFlash > 0) heroHitFlash -= 1;
         if (enemyAttackFrames > 0) enemyAttackFrames -= 1;
         if (petAttackFrames > 0) petAttackFrames -= 1;
@@ -3818,6 +3865,34 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
           drawSpellChoreography32(ctx, activeCasts[i], tick);
         }
 
+        // Classic JRPG Top-Center Spell Name Banner (shown during Cast Bar & Spell Release)
+        if (spellBannerFrames > 0 && spellBannerText) {
+          const alpha = spellBannerFrames < 14 ? Math.max(0, spellBannerFrames / 14) : 1;
+          const borderCol = spellBannerTier >= 3 ? '#e879f9' : spellBannerTier === 2 ? '#fbbf24' : '#38bdf8';
+          const label = `✦ ${spellBannerText} ✦`;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.font = `800 ${Math.round(8.2 * PIXEL_SCALE)}px "Chakra Petch", "Prompt", sans-serif`;
+          const textW = ctx.measureText(label).width;
+          const padX = Math.round(12 * PIXEL_SCALE);
+          const boxW = Math.min(CANVAS_W_32 - 32, Math.round(textW + padX * 2));
+          const boxH = Math.round(16 * PIXEL_SCALE);
+          const boxX = Math.round((CANVAS_W_32 - boxW) / 2);
+          const boxY = Math.round(8 * PIXEL_SCALE);
+          ctx.fillStyle = 'rgba(8, 12, 24, 0.84)';
+          ctx.fillRect(boxX, boxY, boxW, boxH);
+          ctx.strokeStyle = borderCol;
+          ctx.lineWidth = PIXEL_SCALE;
+          ctx.strokeRect(boxX + 1, boxY + 1, boxW - 2, boxH - 2);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#050811';
+          ctx.fillText(label, CANVAS_W_32 / 2 + 1, boxY + boxH / 2 + 1);
+          ctx.fillStyle = spellBannerTier >= 3 ? '#f5d0fe' : spellBannerTier === 2 ? '#fef08a' : '#e0f2fe';
+          ctx.fillText(label, CANVAS_W_32 / 2, boxY + boxH / 2);
+          ctx.restore();
+        }
+
         // Draw active projectiles (pet support bolts & enemy counter spells)
         for (let i = 0; i < projectiles.length; i++) {
           const p = projectiles[i];
@@ -4169,7 +4244,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                       width: '100dvh',
                       height: '100dvw',
                       transform: 'translate(-50%, -50%) rotate(90deg)',
-                      zIndex: 9999,
+                      zIndex: 40,
                       background: '#050811',
                       display: 'flex',
                       alignItems: 'center',
@@ -4179,7 +4254,7 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
                   : {
                       position: 'fixed',
                       inset: 0,
-                      zIndex: 9999,
+                      zIndex: 40,
                       background: '#050811',
                       display: 'flex',
                       alignItems: 'center',
@@ -4478,19 +4553,20 @@ export const PixelBattleCanvas: React.FC<PixelBattleCanvasProps> = ({
               </div>
             )}
 
-            {/* Fullscreen Bottom Live Log Toast (tap canvas to hide/show) */}
-            {isFullscreen && fsControlsVisible && (
+            {/* Fullscreen Bottom Live Event Banner (auto-pops 4.2s on fountains, loot, food share, boss, etc.) */}
+            {isFullscreen && (fsControlsVisible || eventToastVisible) && (
               <div
                 style={{
                   position: 'absolute',
-                  bottom: 'max(14px, env(safe-area-inset-bottom))',
+                  bottom: 16,
                   left: '50%',
                   transform: 'translateX(-50%)',
                   zIndex: 10,
-                  padding: '5px 12px',
+                  padding: '6px 14px',
                   borderRadius: 999,
-                  background: 'rgba(9, 13, 24, 0.72)',
-                  border: '1px solid rgba(148, 163, 184, 0.25)',
+                  background: 'rgba(9, 13, 24, 0.82)',
+                  border: `1px solid ${eventToastVisible ? 'rgba(251, 191, 36, 0.65)' : 'rgba(148, 163, 184, 0.28)'}`,
+                  boxShadow: eventToastVisible ? '0 4px 16px rgba(245, 158, 11, 0.28)' : 'none',
                   backdropFilter: 'blur(8px)',
                   WebkitBackdropFilter: 'blur(8px)',
                   fontSize: 10.5,

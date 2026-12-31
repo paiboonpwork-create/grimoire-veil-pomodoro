@@ -1097,6 +1097,41 @@ body.battle-fullscreen-active .bottom-nav {
   display: none !important;
 }
 
+body.battle-fullscreen-active .modal-backdrop {
+  z-index: 90 !important;
+}
+
+body.battle-fullscreen-active .journey-event-overlay {
+  z-index: 85 !important;
+  bottom: 18px !important;
+}
+
+body.battle-fullscreen-portrait .modal-backdrop,
+body.battle-fullscreen-portrait .journey-event-overlay {
+  top: 50% !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 100dvh !important;
+  height: 100dvw !important;
+  transform: translate(-50%, -50%) rotate(90deg) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 16px !important;
+}
+
+body.battle-fullscreen-portrait .journey-event-overlay > * {
+  max-width: min(420px, 84dvh) !important;
+  max-height: calc(100dvw - 36px) !important;
+  width: 100% !important;
+}
+
+body.battle-fullscreen-portrait .modal-backdrop > * {
+  max-height: calc(100dvw - 28px) !important;
+}
+
+
 
 
 
